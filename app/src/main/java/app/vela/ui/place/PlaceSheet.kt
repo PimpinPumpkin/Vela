@@ -1663,10 +1663,17 @@ fun DirectionsPanel(
     val startClick = tollCheckedStart(currentMode, activeRoute, avoidTolls, onAvoidTollsThisTrip, onStartNav)
     // The body height is HAND-DRIVEN, the place/results sheets' exact grammar (user 2026-07-11:
     // the old collapse was a 6px threshold flip - no finger tracking, no inertia): drags move it
-    // 1:1, release projects the throw's decay to the nearest end (0 = minimized, bodyMax = open)
+    // 1:1, release projects the throw's decay to the nearest stop (0 = low, half = mid, full = top)
     // and rides the coast there. The body and the minimized Start bar both fold WITH this height
     // (SheetFold), so the collapsed flip changes nothing visible.
-    val bodyMax = (LocalConfiguration.current.screenHeightDp * 0.58f).let { cap -> bodyMaxDp?.let { minOf(cap, it) } ?: cap }
+    val cfg = LocalConfiguration.current
+    val tall = googleHeader && cfg.screenHeightDp >= cfg.screenWidthDp
+    val baseHalf = (cfg.screenHeightDp * 0.58f).let { cap -> bodyMaxDp?.let { minOf(cap, it) } ?: cap }
+    val bodyFull = if (tall) maxOf(baseHalf, (cfg.screenHeightDp - 140f).coerceAtLeast(baseHalf)) else baseHalf
+    val bodyHalf = transitMidHeightDp(baseHalf = baseHalf, naturalContentDp = 0f, hugContent = false)
+    val atFull = remember(destinationName) { mutableStateOf(false) }
+    val bodyMax = if (tall && atFull.value) bodyFull else bodyHalf
+    val dirStops = rememberUpdatedState(bodyHalf to bodyFull)
     val dirH = remember(destinationName) { Animatable(if (collapsed.value) 0f else bodyMax) }
     RoutePanelBack(collapsed.value) { collapsed.value = false }
     val dirSettle = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 350f) }
@@ -1674,27 +1681,23 @@ fun DirectionsPanel(
     val dirScope = rememberCoroutineScope()
     val dirDensity = LocalDensity.current
     val dirBodyScroll = rememberScrollState()
-    LaunchedEffect(collapsed.value) {
+    LaunchedEffect(collapsed.value, atFull.value) {
         onCollapsedChange(collapsed.value)
-        val target = if (collapsed.value) 0f else bodyMax
+        val target = if (collapsed.value) 0f else if (tall && atFull.value) dirStops.value.second else dirStops.value.first
         // Skip when a drag-release settle already targets this end - restarting would zero
         // the coast velocity mid-glide (same guard as the place sheet's detent effect).
         if (dirH.targetValue != target) dirH.animateTo(target, dirSettle)
     }
     fun dragDirBy(dyPx: Float) {
         val dyDp = with(dirDensity) { dyPx.toDp().value }
-        dirScope.launch { dirH.snapTo((dirH.value - dyDp).coerceIn(0f, bodyMax)) }
+        val top = if (tall) dirStops.value.second else dirStops.value.first
+        dirScope.launch { dirH.snapTo((dirH.value - dyDp).coerceIn(0f, top)) }
     }
     fun settleDir(velocityPxPerSec: Float) {
         val vDp = with(dirDensity) { velocityPxPerSec.toDp().value }
+        val (half, full) = dirStops.value
         val naturalEnd = dirDecay.calculateTargetValue(dirH.value, -vDp)
-        // Flick = commit (see settleFromVelocity): with only two detents 58% of a screen apart,
-        // the coast test needed a huge throw - the "can't quite flick it up" report.
-        val target = when {
-            vDp < -FLING_COMMIT_DPS -> bodyMax
-            vDp > FLING_COMMIT_DPS -> 0f
-            else -> if (kotlin.math.abs(naturalEnd) < kotlin.math.abs(bodyMax - naturalEnd)) 0f else bodyMax
-        }
+        val target = transitSheetSettle(half, if (tall) full else half, dirH.value, naturalEnd, vDp, FLING_COMMIT_DPS)
         dirScope.launch {
             val towardTarget = (naturalEnd - dirH.value) * (target - dirH.value) > 0f
             if (towardTarget && kotlin.math.abs(naturalEnd - dirH.value) >= kotlin.math.abs(target - dirH.value)) {
@@ -1713,6 +1716,7 @@ fun DirectionsPanel(
             // LaunchedEffect(collapsed) into a SECOND animateTo racing this decay - the "bounces
             // off the top" on a swipe-up-to-reopen (user 2026-07-11). dirH is at target now, so
             // that effect's targetValue guard skips it.
+            if (tall && full > half + 1f) atFull.value = target == full
             collapsed.value = target == 0f
         }
     }
@@ -1724,7 +1728,8 @@ fun DirectionsPanel(
                 if (available.y > 0f && dirBodyScroll.value == 0 && dirH.value > 0f) {
                     dragging = true; dragDirBy(available.y); return available
                 }
-                if (available.y < 0f && dirH.value < bodyMax) {
+                val top = if (tall) dirStops.value.second else dirStops.value.first
+                if (available.y < 0f && dirH.value < top) {
                     dragging = true; dragDirBy(available.y); return available
                 }
                 return Offset.Zero
@@ -1735,14 +1740,17 @@ fun DirectionsPanel(
             }
         }
     }
-    // Grab the map: glide the OPEN chooser down to its Start bar, then flip collapsed - the same
-    // pan-minimize the place + results sheets do (user 2026-07-11). Consume-once guard so a
-    // remount can't replay a stale tick.
+    // Grab the map: step down one detent (TOP -> MID, MID -> LOW) matching Google's 3-stop
+    // standard. Consume-once guard so a remount can't replay a stale tick.
     val glideSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 140f) }
     var seenDirTick by remember { mutableStateOf(minimizeTick) }
     LaunchedEffect(minimizeTick) {
         if (minimizeTick == seenDirTick || collapsed.value) return@LaunchedEffect
         seenDirTick = minimizeTick
+        if (tall && atFull.value) {
+            atFull.value = false
+            return@LaunchedEffect
+        }
         if (dirH.value > 0.5f) dirH.animateTo(0f, glideSpec)
         collapsed.value = true
     }
@@ -1764,13 +1772,20 @@ fun DirectionsPanel(
                 }
                 .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
         ) {
-            // Drag handle — swipe down to minimize the chooser (peek the route on the
-            // map before you Start), swipe up or tap to bring it back.
+            // Drag handle — tap steps LOW -> MID -> TOP -> MID when 3-stop, or toggles when 2-stop.
             Box(
                 Modifier
                     .fillMaxWidth()
                     .dpadHighlight(RoundedCornerShape(3.dp)) // D-pad: OK toggles (docs/dpad.md)
-                    .clickable { collapsed.value = !collapsed.value }
+                    .clickable {
+                        if (tall) {
+                            val (nextCollapsed, nextFull) = transitSheetTap(collapsed.value, atFull.value)
+                            atFull.value = nextFull
+                            collapsed.value = nextCollapsed
+                        } else {
+                            collapsed.value = !collapsed.value
+                        }
+                    }
                     .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -2095,6 +2110,35 @@ fun DirectionsPanel(
                 }
             }
         }
+    }
+}
+
+/** 3-stop handle tap cycle for the directions sheet: LOW -> MID -> TOP -> MID.
+ *  Returns `(nextCollapsed, nextAtFull)`. */
+internal fun transitSheetTap(collapsed: Boolean, atFull: Boolean): Pair<Boolean, Boolean> = when {
+    collapsed -> false to false
+    !atFull -> false to true
+    else -> false to false
+}
+
+/** Mid-stop body height: hugs compact content when [hugContent] is true without exceeding [baseHalf]. */
+internal fun transitMidHeightDp(baseHalf: Float, naturalContentDp: Float, hugContent: Boolean): Float =
+    if (hugContent && naturalContentDp > 40f) minOf(baseHalf, naturalContentDp) else baseHalf
+
+/** 3-stop settle target among `0f` (LOW), [half] (MID), and [full] (TOP). */
+internal fun transitSheetSettle(
+    half: Float,
+    full: Float,
+    current: Float,
+    naturalEnd: Float,
+    velocityDp: Float,
+    flingCommitDps: Float,
+): Float {
+    val stops = if (full > half + 1f) listOf(0f, half, full) else listOf(0f, half)
+    return when {
+        velocityDp < -flingCommitDps -> stops.firstOrNull { it > current + 1f } ?: stops.last()
+        velocityDp > flingCommitDps -> stops.lastOrNull { it < current - 1f } ?: stops.first()
+        else -> stops.minBy { kotlin.math.abs(it - naturalEnd) }
     }
 }
 
