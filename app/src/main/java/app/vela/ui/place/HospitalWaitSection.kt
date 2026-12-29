@@ -79,12 +79,16 @@ internal fun HospitalWaitSection(place: Place, dark: Boolean, ink: Color, dim: C
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val mins = wait.waitMinutes
+            val minM = wait.waitMinMinutes
+            val maxM = wait.waitMaxMinutes
+            val statusLabel = wait.statusLabel
             val headline = when {
                 wait.isClosed -> stringResource(R.string.place_er_wait_closed)
-                wait.waitMinutes != null -> formatErWaitMinutes(wait.waitMinutes)
-                wait.waitMinMinutes != null && wait.waitMaxMinutes != null ->
-                    "${formatErWaitMinutes(wait.waitMinMinutes)} – ${formatErWaitMinutes(wait.waitMaxMinutes)}"
-                !wait.statusLabel.isNullOrBlank() -> wait.statusLabel
+                mins != null -> formatErWaitMinutes(mins)
+                minM != null && maxM != null ->
+                    "${formatErWaitMinutes(minM)} – ${formatErWaitMinutes(maxM)}"
+                !statusLabel.isNullOrBlank() -> statusLabel
                 else -> null
             }
             if (headline != null) {
