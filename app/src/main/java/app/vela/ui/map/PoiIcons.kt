@@ -282,9 +282,8 @@ object PoiIcons {
     // food results with a rating instead get a wide "speech bubble" with the rating baked into
     // the bitmap, like Google does for restaurants. Results that lose the collision fight render
     // as a small red dot (their own layer in VelaMapView) that expands into the pin on zoom-in.
-    private const val RESULT_RED = "#DB4437"
+    const val RESULT_RED = "#DB4437"
     private const val START_GREEN = "#1E8E3E"
-    const val RESULT_DOT_IMG = "vela-res-dot"
 
     /** The style-image key for a search result: a rating bubble for rated FOOD places
      *  ("vela-resb-food-45"), a fuel-PRICE bubble for gas stations that carry one
@@ -466,22 +465,6 @@ object PoiIcons {
         }
         style.addImage(key, bmp)
         return key
-    }
-
-    /** Register the collapsed-result dot (theme-independent, one image). */
-    fun addResultDot(style: Style) {
-        if (style.getImage(RESULT_DOT_IMG) != null) return
-        val s = 34
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val c = s / 2f
-        canvas.drawCircle(c, c + 1f, s * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x38000000
-            maskFilter = BlurMaskFilter(s * 0.09f, BlurMaskFilter.Blur.NORMAL)
-        })
-        canvas.drawCircle(c, c, s * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        canvas.drawCircle(c, c, s * 0.24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(RESULT_RED) })
-        return style.addImage(RESULT_DOT_IMG, bmp)
     }
 
     /** A GRAY teardrop pin with a RED circle holding the white category glyph — the app's own

@@ -7259,7 +7259,8 @@ when the feature ids match. Two requests at most.
   same `markerFitKey` test the results fit uses). The results fit is held while a place is open
   (`holdMarkerFit`), so closing never frames the whole cluster again.
 - Result markers are red circles; rated food results get a rating bubble. Pins collide by
-  result order, and losers draw as small dots.
+  result order, and losers draw as small dots. The dots have a separate source so they stay
+  visible and tappable while the map waits for label fonts.
 - Result cards show the name, a facts line, the open-or-closed line, amenity ticks, up to three
   photos from the search reply, and buttons that act without opening the place (Directions,
   Call, Website, Share, Menu). Share sends the name, the address and the link, one to a line

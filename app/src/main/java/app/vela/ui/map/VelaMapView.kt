@@ -285,9 +285,7 @@ data class RouteBubble(
 )
 private const val MARKERS_SRC = "vela-markers-src"
 private const val MARKERS_LAYER = MapLayerOrder.MARKERS
-// Collapsed search results: the same source drawn as small red dots UNDER the pins. The pin layer
-// collides (best rank wins the slot); a result whose pin is culled still shows as its dot, which
-// "expands" into the pin as you zoom in - Google's dense-results behavior.
+private const val MARKERS_DOTS_SRC = "vela-markers-dots-src"
 private const val MARKERS_DOTS_LAYER = "vela-markers-dots"
 private const val PIN_IMG = "vela-pin"
 // The saved parking spot: one teal "P" pin, tappable (opens the parked-car sheet).
@@ -3225,7 +3223,9 @@ fun VelaMapView(
                 PropertyFactory.iconSize(1.15f * sc),
                 PropertyFactory.textSize(13f * lc),
             )
-            st.getLayer(MARKERS_DOTS_LAYER)?.setProperties(PropertyFactory.iconSize(sc))
+            st.getLayer(MARKERS_DOTS_LAYER)?.setProperties(
+                PropertyFactory.circleRadius(3.5f * sc), PropertyFactory.circleStrokeWidth(sc),
+            )
             // 1.35x: measured on the Davis fixture at browse zoom, a typical POI icon's disc is 65 px
             // on screen and a prominent one 77; the list pin was 48 at 1x and 60 at 1.25x, so it read
             // smaller than every icon beside it (issue #618). 1.35x puts its ringed disc at 65.
@@ -7180,12 +7180,15 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // and the pins COLLIDE by rank instead of stacking - in a dense downtown the best
         // results keep their pins and the rest collapse to the little red dots below, expanding
         // back into pins as you zoom in. Labels sit under the pin and yield when crowded.
-        PoiIcons.addResultDot(style)
+        // Keep the tap targets on their own source. A pending glyph request can stall a
+        // whole symbol tile, including icons without text, on a weak connection.
+        style.addFedSource(MARKERS_DOTS_SRC, GeoJsonOptions().withMaxZoom(SPARSE_MAX_ZOOM))
         style.addLayer(
-            SymbolLayer(MARKERS_DOTS_LAYER, MARKERS_SRC).withProperties(
-                PropertyFactory.iconImage(PoiIcons.RESULT_DOT_IMG),
-                PropertyFactory.iconAllowOverlap(true),
-                PropertyFactory.iconIgnorePlacement(true),
+            CircleLayer(MARKERS_DOTS_LAYER, MARKERS_DOTS_SRC).withProperties(
+                PropertyFactory.circleRadius(3.5f),
+                PropertyFactory.circleColor(Expression.toColor(Expression.get("dotColor"))),
+                PropertyFactory.circleStrokeWidth(1f),
+                PropertyFactory.circleStrokeColor("#FFFFFF"),
             ),
         )
         style.addLayer(
@@ -12011,11 +12014,13 @@ private fun applyData(
                 Feature.fromGeometry(Point.fromLngLat(m.location.lng, m.location.lat)).apply {
                     addStringProperty("name", m.name)
                     addStringProperty("icon", iconKey)
+                    addStringProperty("dotColor", if (m.picked) "#1A73E8" else PoiIcons.RESULT_RED)
                     addNumberProperty("rank", if (m.picked) -1 else i)
                     addNumberProperty(MARKER_INDEX_PROP, i)
                 }
             },
         )
+        style.feed(MARKERS_DOTS_SRC, markersFc)
         style.feed(MARKERS_SRC, markersFc)
         lastAppliedMarkers = markers
     }
