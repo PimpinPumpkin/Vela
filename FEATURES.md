@@ -64,6 +64,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the local script instead where there is no English name, local names only, or local and
   English together.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
+- The map is complete on the first frame when Vela opens: it shows how it looked there last time
+  until the live map is drawn.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.
 
@@ -651,7 +653,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Updates and install
 
 - Vela needs no Google Play services. Location comes from the phone's own GPS.
-- Install from Vela's F-Droid repository, with Obtainium, or from the APK.
+- Install from Vela's F-Droid repository, with Obtainium, or from the APK. Android 16 compiles the
+  app's startup code while it installs.
 - The app checks for a release about once a day. "Check for updates on launch" turns that off.
 - "Update channel" is Stable (weekly), Nightly (daily) or Canary (development builds). On Canary
   a newer nightly is offered only once it has everything the canary build has.

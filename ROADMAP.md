@@ -706,6 +706,35 @@ Each says what a check would look at. Take one off the list when it has been see
 - "Only when it saves at least" under "Take faster routes automatically" (#1029): an offer that
   saves less goes at zero.
 
+#### Route loading
+
+- The route's line and time are drawn as Google answers, the turns follow, and the map frames the
+  trip's ends while it waits (SPEC 4.1, The early route, dial `earlyRoute`; 10.2, Framing a trip):
+  unit tests and an emulator. Check on a phone: one camera move per trip, a pick made among the
+  early routes kept, Start pressed before the turns are in, and a trip with Avoid tolls on.
+
+#### Opening the app and waiting less
+
+All of this has been seen on an emulator with software graphics and in unit tests only.
+
+- The start picture (SPEC 10.2, dial `startPicture`): check on a phone that the hand-over to the live
+  map does not show, light and dark, with wallpaper colors and with a downloaded region, that
+  the location dot does not double under it, and that no picture shows after a change of theme.
+- The splash screen's removal without its exit animation (SPEC 10.2).
+- The startup profile inside the APK (SPEC 13): Android 16 compiles from it at install on the
+  emulator (`dumpsys package dexopt` says `speed-profile`, `install`). Check a phone, and the first
+  start after an update from the in-app updater.
+- The kept manifests (`Manifests`, SPEC 7): a region built after the copy was kept is offered
+  within the hour.
+- On the first search page (SPEC 5.6, dial `earlySearch`), check that an open place stays open
+  as more pages arrive. The camera should hold when the leading pins stay the same. More branches
+  of a chain can move ahead of other places.
+- A place or search link over planned directions closes them (SPEC 5.6), and a place's Street View
+  picture comes with its first details, not seconds later (SPEC 10.7).
+- Hidden Google pages without pictures, map tiles and fonts, and the reviews reader that starts with
+  its page (SPEC 3.7, dial `leanPages`): seen on an emulator with a session in the limited view.
+  Check on a phone with the full view that a place's ten reviews come with their photos.
+
 #### Trips with stops
 
 - The stop search over the map (SPEC 4.11): seen on a phone on a standing drive in Davis, with the

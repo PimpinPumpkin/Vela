@@ -6741,6 +6741,14 @@ fun VelaMapView(
             }
         }
     }
+    if (!app.vela.core.data.LowRamMode.enabled) StartPictureLayer(
+        mapView, mapRef,
+        open = remember { (cameraTarget ?: myLocation)?.let { app.vela.ui.StartCamera(it, openZoom?.takeIf { cameraTarget != null } ?: app.vela.ui.StartView.HOME_ZOOM) } },
+        look = "v${app.vela.BuildConfig.VERSION_CODE}|$styleUri|dark=$darkTheme|amoled=$amoled|pal=${app.vela.ui.MapColors.current()}|sat=$satelliteOn|topo=$topographyOn|traffic=$trafficOn|transit=$transitOn|" +
+            "hn=${app.vela.ui.HouseNumbers.level.value}|names=${app.vela.ui.MapNames.mode.value}|${androidx.compose.ui.platform.LocalConfiguration.current.let { "${it.locales}|${it.fontScale}|${it.densityDpi}" }}",
+        plain = markers.isEmpty() && routePolyline.isEmpty() && transitPreview == null && !navMode && !navFreeDrawn && stopPins.isEmpty() &&
+            destinationPin == null && candidatePin == null && previewTarget == null && svPose == null && drawDots == null && !replaying,
+    )
     androidx.compose.foundation.layout.Box(
         // drawRect with an alpha, not graphicsLayer alpha: a layer alpha under 1 renders into an
         // offscreen buffer, a full-screen one during the cut's own tile burst.

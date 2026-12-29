@@ -53,9 +53,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        // Android's own way out of the splash screen is an animation of about 400 ms over the app's
+        // finished first frame, and over a map surface that is still black. The frame is shown at once.
+        installSplashScreen().setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && handOffToOwnTask()) return
+        app.vela.ui.map.StartPicture.load(this) // decoded beside the start, for the first frame
         enableEdgeToEdge()
         // A language change re-creates this Activity so the whole UI re-reads localized resources.
         AppLocale.onLocaleChanged = { recreate() }

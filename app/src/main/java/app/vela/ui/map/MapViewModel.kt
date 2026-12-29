@@ -1648,6 +1648,19 @@ class MapViewModel @Inject constructor(
         if (startDecided) return
         startDecided = true
         startHadPermission = locationProvider.hasPermission()
+        val next: (app.vela.ui.StartCamera) -> app.vela.ui.Start? = { left ->
+            app.vela.ui.startFor(
+                mode = app.vela.ui.StartView.mode.value,
+                taken = false,
+                locationOn = locationProvider.canLocate(),
+                fix = _state.value.myLocation,
+                last = left,
+                home = _state.value.home?.let { LatLng(it.lat, it.lng) },
+                place = app.vela.ui.StartView.place.value,
+            )
+        }
+        StartPicture.nextStart = next
+        addCloseable { if (StartPicture.nextStart === next) StartPicture.nextStart = null }
         val s = _state.value
         val start = app.vela.ui.startFor(
             mode = app.vela.ui.StartView.mode.value,
@@ -7248,19 +7261,20 @@ class MapViewModel @Inject constructor(
     // ---- Viewed places, kept for offline (PlaceCache; the storage and the setting are from PR #658) ----
     private fun placeCacheDir(): java.io.File = java.io.File(appContext.filesDir, "placecache")
 
-    /** Viewed places, viewed Street View and the kept pin addresses all go: each says where the
-     *  owner has been looking. */
+    /** Viewed places, viewed Street View, the kept pin addresses and the start picture all go:
+     *  each says where the owner has been looking. */
     fun clearViewedPlaces() {
         viewModelScope.launch(Dispatchers.IO) {
             app.vela.core.data.PlaceCache.clear(placeCacheDir())
             app.vela.core.data.StreetViewCache.clear(svCacheDir())
-            clearPinAddresses()
-            runCatching { webPopularTimes.clearCache() }
+            clearCachedTraces()
         }
     }
 
-    /** The reverse geocode's earlier answers ([app.vela.core.data.PinAddressCache]). */
-    private fun clearPinAddresses() {
+    /** Cached popular times, pin addresses and the start picture all reveal the places viewed. */
+    private fun clearCachedTraces() {
+        runCatching { webPopularTimes.clearCache() }
+        StartPicture.forget(appContext)
         runCatching { (dataSource as? app.vela.core.data.google.GoogleMapsDataSource)?.pinCache?.clear() }
     }
 
@@ -11173,13 +11187,12 @@ class MapViewModel @Inject constructor(
 
     /** Clear MapLibre's ambient (browsing) tile cache. Saved offline areas are untouched -
      *  clearAmbientCache only drops the cache the map filled while browsing. Packs the database
-     *  after, so the cleared bytes leave the file (issue #601). The kept pin addresses go too. */
+     *  after, so the cleared bytes leave the file (issue #601). The kept pin addresses and the start picture go too. */
     suspend fun clearMapCache(flash: Boolean = true): Unit = kotlinx.coroutines.withContext(Dispatchers.Main) {
         kotlinx.coroutines.withContext(Dispatchers.IO) {
             app.vela.offline.TileKeeper.clear()
             app.vela.offline.TrafficTiles.clearCache()
-            clearPinAddresses()
-            runCatching { webPopularTimes.clearCache() }
+            clearCachedTraces()
         }
         kotlinx.coroutines.suspendCancellableCoroutine { cont ->
             runCatching {

@@ -199,6 +199,8 @@ Stored locally and never transmitted:
   the same spot is not looked up twice. They are in the app's cache: Android's Clear cache
   deletes them, and so do Settings > Privacy > "Clear history" and Settings > Offline maps >
   "Clear map cache"
+- One picture of the map at the place it opens on, shown at the next start until the map is drawn.
+  It is in the app's cache too, and the same three buttons delete it
 
 Uninstalling the app removes all of it.
 

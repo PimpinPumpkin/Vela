@@ -5186,6 +5186,7 @@ by one frame in either direction.
   `live` as the picked view and selects `place`.
 - The decision reads the permission state and stored values. It requests no permission and
   sends nothing.
+- The first frame shows the map as it looked at the last start (10.2, The start picture).
 
 #### Free-drive follow
 
@@ -5863,16 +5864,18 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
 #### Plate cameras
 
 - `FlockCameras` ships a bundled floor plus a hosted update: a gzipped `lat, lon, operator,
-  direction` TSV, about 129,000 points in the bundled July 2026 snapshot, loaded off the main
-  thread into flat arrays with a 0.1-degree grid. The loader prefers the higher version and
-  deletes a download the bundled floor has passed.
+  direction` TSV, about 129,000 points in the bundled July 2026 snapshot. `PlateCameraTable` reads
+  it off the main thread straight from the bytes into flat arrays sorted by 0.1-degree cell, with
+  one string per operator (2,207 of them). The loader prefers the higher version and deletes a
+  download the bundled floor has passed.
 - The weekly bake asks Overpass for every `surveillance:type=ALPR` node as CSV (157,576 nodes,
   7 MB, in November 2026; the same reply as JSON is 59 MB and ran past the servers' gateway
   timeouts). It tries the three servers in order, twice, ten minutes apart. No answer, or one
   under 90 percent of the published count, keeps the published file and ends the run with a
   warning.
 - With a route up (chooser or drive) only cameras on a shown route draw (`FlockCameras.along`,
-  45 m and facing the road). With no route the layer shows the viewport's.
+  45 m and facing the road; `CameraFacing.Finder` holds each camera to the 32-segment pieces of the
+  line whose box it is in). With no route the layer shows the viewport's.
 - Badges cluster at 40 m: below z16 one badge per cluster, from z16 one badge and a facing cone
   per head. The badge carries no count.
 - Direction (`CameraFacing`): the camera's facing against the nearest non-degenerate route
@@ -9560,12 +9563,19 @@ applied.
 
 #### Manifest caches
 
+`core/net/Manifests` caches all published lists except grid cells under `manifests/` (2 MB each,
+550 KB across five startup files). Serialize per URL, reuse checks within a minute and send ETags
+to reuse content on 304. Map data (places, buildings, house numbers, speed limits, road features,
+stations) can use copies up to 30 days old immediately, refreshing in the background after an hour.
+Downloads and update checks wait for fresh data.
+
 `PmtilesRegionStore.manifest` runs on every camera idle. It caches a fetch for
 `MANIFEST_TTL_MS` (1 h), so a long-lived process still sees a new rev, and a failed fetch for
 `MISS_MEMO_MS` (10 min), answering an empty list meanwhile. A download, the automatic update pass,
 the rows' update check (`refreshRegionUpdates`) and the download sizes (`regionExtrasMb`) read
 `PmtilesRegionStore.manifestOrNull` and `PoiPackStore.manifestOrNull` instead: the fresh cache,
-else a fetch past the miss memo with `MANIFEST_TIMEOUT_S` (30 s) per try and a second try
+when the server confirmed it, else a fetch past the miss memo with `MANIFEST_TIMEOUT_S` (30 s) per
+try and a second try
 `MANIFEST_RETRY_MS` (2 s) later, and null when it still cannot be read. A good read refills the
 cache and clears the miss. `CellStore` caches both for 10 min. Its manifest is about 25 MB with
 no compression on the wire, so it is read with the download client (no call timeout, 60 s per
@@ -9718,7 +9728,7 @@ Each rule prevents a blank map.
 5. The car map cannot follow rule 1. A `MapSnapshotter` cannot remove or re-add a layer, and it
    adds a style builder's sources from its style-loaded callback, which for a JSON style runs
    inside its constructor, before the native object is attached, so the add throws (MapLibre
-   13.6.1). The car keeps `openmaptiles` and turns it into a plain tile template,
+   13.8.1). The car keeps `openmaptiles` and turns it into a plain tile template,
    `https://vela-basemap.invalid/<file key>/<installed set>/{z}/{x}/{y}.pbf`
    (`OfflineStyleJson.fromFiles`, `LocalBasemapTiles.fileTiles`), and `LocalBasemapTiles`
    answers every request to it on the phone: the full-depth region whose boundary holds the
@@ -11470,6 +11480,27 @@ the catalog, the ones switched off included; a pick runs that search. The one-bu
 padding, with its first chip in line with the search bar. In landscape, beside the bar, only
 its end runs out. A navigation bar on the side ends the row at its edge, and focus on the first
 or last chip scrolls the row all the way to that end.
+
+#### The start picture
+
+`StartPicture` (`startPicture`) covers the loading map with its last matching view from the first
+frame. `setOnExitAnimationListener` removes the splash then, avoiding Android's roughly 400 ms
+exit animation over a black surface.
+
+- Capture the drawn map with `PixelCopy` (JPEG quality 92) after 3 s still or when leaving the app.
+  Match the next `startFor` view (4.7) at the same zoom with center within 35% of the screen.
+  Require an untilted, unrotated bare map without results, place, route, drive or picture-in-picture.
+  Exclude driving mode, low-memory mode and texture rendering, which lacks a surface to copy.
+- Save one `cacheDir/start-map.jpg`, then `start-map.txt` with view, version code, style, theme,
+  layers, house numbers, names, language and display size. Reject mismatches. Both files stay out
+  of backups. "Clear history" and "Clear map cache" remove both files and invalidate pending saves.
+- `MainActivity.onCreate` starts a dedicated decode thread. Align the picture to the live camera
+  under the controls. Fade over 160 ms once the live map is ready and still for 150 ms or after 6 s.
+  Remove immediately on zoom, rotation, tilt, moving too far or opening anything on the map.
+
+Cold emulator starts (`scripts/speed/race.py map`, software graphics, compiled apps, four-run medians)
+showed the picture at 3.0 s and live map at about 5.4 s with 0.4% of pixels changing. With the dial
+off the live map completed at 4.3 s. Google Maps 25.36 took 7.6 s.
 
 #### Drive chrome
 
@@ -13526,6 +13557,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `startJoinS` | 90 (`StartJoin.GRACE_S`) | 10 to 300 | remote+adb | `StartJoin.kt` | fixes (a second each) the car has to reach the line before the off-route rules come back |
 | `startJoinWrongDeg` | 120 (`StartJoin.WRONG_WAY_DEG`) | 90 to 170 | remote+adb | `StartJoin.kt` | a course this far or more off the line's way, inside the off-route corridor at the heading term's speed, counts toward a wrong way beside the street |
 | `startJoinWrongFixes` | 2 (`StartJoin.WRONG_WAY_FIXES`) | 1 to 10 | remote+adb | `StartJoin.kt` | fixes in a row of that which end the start's wait: a wrong way, not a lot (4.6, Rerouting) |
+| `startPicture` | 1 | switch | remote+adb | `StartPicture.kt` | the map's last start picture is shown at a start until the live map is drawn, and a new one is kept (10.2, The start picture); 0 neither |
 | `startQuiet` | 1 | switch | remote+adb | `StartJoin.kt` | a reroute asked before the car has been on its route, in the first `startJoinS` plus 10 fixes of a drive, plans again quietly, once per start: no chime, no "Rerouting" (4.6, Rerouting); 0 announces it |
 | `startRecheck` | 1 | switch | remote+adb | `StartJoin.kt` | a re-check's route from where the car is replaces one it has not reached since the start of the drive (4.6, Rerouting); 0 waits for the grace |
 | `stateRouteKnownCodes` | 1 | switch | remote+adb | `NavStrings.kt` | English says a hyphenated route number as "State Route" only for a US state or Canadian province code (9.1); 0 does it for any two capitals ("AP-7") |
@@ -13735,6 +13767,14 @@ recomposition. Neither can be parallelized, so the rules send each less work.
   `app/src/release/generated/baselineProfiles/baseline-prof.txt` on a Gradle-managed emulator,
   and a release build bakes in the profile it finds there. Never run it on a connected phone:
   the harness uninstalls the app, which deletes saved places, trips and grants.
+- `app/src/main/baseline-prof.txt` covers Vela, the JSON reader, OkHttp, Okio, coroutines and
+  MapLibre Java methods so first routes, searches and drives run compiled.
+- `embedReleaseInstallProfile` (`app/build.gradle.kts`) embeds the plugin's API 31+ `primary.prof`
+  at `assets/art-profile/baseline.prof`. Android 16 ART compiles listed methods on install from any
+  source (`speed-profile`, reason `install`, 42 MB). Otherwise sideloads run interpreted until idle
+  compilation while charging. `assets/dexopt` retains the older profile library format.
+  Check `adb shell dumpsys package dexopt` after `adb install --no-incremental`. Incremental installs
+  with a neighboring `.idsig` skip profile compilation.
 - A changed profile, from a run on main (the monthly schedule), is committed onto canary ("The
   startup profile is refreshed for the current code") and reaches main with the next canary push
   to main. The repository does not let Actions open pull requests, and a branch left for one by

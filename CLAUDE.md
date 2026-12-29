@@ -711,7 +711,7 @@ signed file the app fetches at launch (SPEC 11).
   size and time), `VelaTraffic` (set to DEBUG: every traffic tile made, with its level and times), `VelaNet` (set to
   DEBUG: every request's time and where it went, no address), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
   `VelaUpdate`, `VelaWeb`, `VelaSession`,
-  `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
+  `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaStart` (the start picture: read, and why it went), `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
   `VelaCookies` (`setprop debug.vela.tune.cookieLog 1`: each Google request's cookies by count,
   bytes and name, never a value),
   `VelaNavTrace` (`setprop debug.vela.tune.navTraceLog 1`: the arrow's progress and headings per
