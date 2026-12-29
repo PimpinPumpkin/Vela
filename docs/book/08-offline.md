@@ -175,6 +175,10 @@ padded by `EDGE_PAD_DEG` (0.05 degrees), lie inside that region's boundary and t
 full-depth bake (`FULL_MAP_ZOOM`, 14). The style never changes, so nothing reloads at the edge
 of the data and no data is spent inside it.
 
+A pinch can request dozens of downloaded tiles together. They share a
+[compact directory index](../../SPEC.md#reading-pmtiles-directories) so a large download
+only needs one directory read for the whole group.
+
 When streaming cannot work, `BasemapTileStore.installedFor` picks one archive to mount as the
 map's source:
 

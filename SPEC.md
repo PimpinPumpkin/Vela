@@ -9069,6 +9069,21 @@ request for an OpenFreeMap tile from an installed region file when the file is b
 inside that region's polygon. The shipped polygons are simplified to about 5 km, which the pad
 absorbs. Border tiles, shallow bakes and the world file stream.
 
+#### Reading PMTiles directories
+
+Map tiles, road names, coverage probes and searches share directory pages through
+`PmtilesReader.Archive`. Concurrent requests for the same page share one read. Each local
+request keeps its own file position. The cache key includes the archive, header, page offset
+and length, plus file size and modification time for local files. Failed reads are retried.
+
+- Keep the four varint columns and index every 128th entry. A lookup scans at most one block.
+  Limit a directory to 4 million entries and 64 MiB before and after decompression.
+- Keep up to 48 pages with a 16 MiB budget for data and index blocks. Evict the least recently
+  used first and clear the cache under severe memory pressure.
+- With a generated 465,408-entry gzip directory, 20 concurrent tile reads filled a 512 MiB
+  JVM heap when each read expanded the entire directory. Sharing the index kept the same
+  two batches of 20 reads under 12 MiB of sampled heap in the isolated reader test.
+
 #### Basemap, offline
 
 Offline here is `offline || !isValidated()`: a network that never reached the internet counts
