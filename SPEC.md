@@ -2825,9 +2825,11 @@ A status that says closed during hours the week calls open wins (a closure the w
 show), unless the opening it names has just passed (the status was read before the doors opened).
 
 The card (`DriveCard`, `DriveCards`) stands in place of the bottom bar, which `NavControls` draws
-again when it goes, so the buttons above the bar rise with it. Continue fills from left to right
-for 3.6 s and the card leaves after 6 s, or at once on Continue; Exit ends the drive. Moving the
-map does not stop the count. It slides in over 100 ms and out over 80 ms.
+again when it goes, so the buttons above the bar rise with it. Closed and closing-soon cards show
+"Estimated arrival at <time>" on a muted second line under the title. Continue fills from left to
+right across 94% of the 6 s the card stands (5.64 s) and the card leaves at 6 s, or at once on
+Continue; Exit ends the drive. Moving the map does not stop the count. It slides in over 100 ms
+and out over 80 ms.
 
 #### Drive options
 

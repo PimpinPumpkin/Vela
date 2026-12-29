@@ -1287,6 +1287,7 @@
     <string name="nav_card_temporarily_closed">%1$s is temporarily closed</string>
     <string name="nav_card_continue">Continue</string>
     <string name="nav_card_exit">Exit</string>
+    <string name="nav_card_estimated_arrival">Estimated arrival at %1$s</string>
     <string name="settings_voice_search_model">Vela Voice</string>
     <string name="settings_voice_search_model_hint">Vela Voice turns speech into a search right on your phone: no other app needed and nothing is uploaded. One-time %1$d MB download.</string>  <!-- format -->
     <string name="settings_voice_search_download">Download (%1$d MB)</string>  <!-- format -->

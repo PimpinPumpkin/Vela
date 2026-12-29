@@ -483,14 +483,16 @@ internal class NavController(
     }
 
     /** What to say about [p] reached [etaSec] from now, on the place's own clock, or null. */
-    private suspend fun closingMessage(p: Place, etaSec: Double): String? {
+    private suspend fun closingMessage(p: Place, etaSec: Double): Pair<String, String?>? {
         // Off the main thread: a place no reply described is looked up in the country outlines, a file
         // read the first time.
         val found = withContext(Dispatchers.Default) {
             app.vela.core.data.ArrivalHours.check(p, app.vela.core.util.PlaceZones.localNow(p), etaSec)
         } ?: return null
         val name = p.name
-        return when (found.kind) {
+        val arrive = formatMinuteOfDay(found.arriveMinute)
+        val subtitle = appContext.getString(R.string.nav_card_estimated_arrival, arrive)
+        val title = when (found.kind) {
             ArrivalHours.Kind.CLOSED_TODAY -> appContext.getString(R.string.nav_card_closed_today, name)
             ArrivalHours.Kind.CLOSED_NOW -> appContext.getString(R.string.nav_card_closed_now, name)
             ArrivalHours.Kind.PERMANENTLY_CLOSED -> appContext.getString(R.string.nav_card_permanently_closed, name)
@@ -499,13 +501,15 @@ internal class NavController(
                 if (found.kind == ArrivalHours.Kind.CLOSES_SOON) R.string.mapvm_closing_soon else R.string.mapvm_closing_before_arrival,
                 name,
                 formatMinuteOfDay(found.closeMinute ?: return null),
-                formatMinuteOfDay(found.arriveMinute),
+                arrive,
             )
         }
+        return title to subtitle
     }
 
-    private fun warnClosing(msg: String) {
-        app.vela.ui.nav.DriveCards.show(app.vela.ui.nav.DriveCard(msg, app.vela.ui.nav.CLOSED_CARD_MS, ::stopNav))
+    private fun warnClosing(notice: Pair<String, String?>) {
+        val (msg, subtitle) = notice
+        app.vela.ui.nav.DriveCards.show(app.vela.ui.nav.DriveCard(msg, app.vela.ui.nav.CLOSED_CARD_MS, subtitle, ::stopNav))
         voice.speak(msg)
         app.vela.car.CarBridge.toast(msg)
     }

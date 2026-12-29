@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 
 /** A card a drive opens in place of the bottom bar (SPEC 4.4). [shownAtMs] is set when it is first
  *  drawn, so a card hidden by another sheet and drawn again does not count down from the start. */
-internal class DriveCard(val title: String, val standMs: Long, val onExit: () -> Unit) {
+internal class DriveCard(val title: String, val standMs: Long, val subtitle: String? = null, val onExit: () -> Unit) {
     var shownAtMs = 0L
 }
 
@@ -69,9 +69,9 @@ internal object DriveCards {
     fun clear() { shown.value = null }
 }
 
-/** The closed-place card stands this long; the button fills over the first [FILL_SHARE] of it. */
+/** The closed-place card stands this long; the button fills continuously across [FILL_SHARE] of it. */
 internal const val CLOSED_CARD_MS = 6_000L
-private const val FILL_SHARE = 0.6f
+private const val FILL_SHARE = 0.94f
 private const val CARD_IN_MS = 100
 private const val CARD_OUT_MS = 80
 
@@ -118,11 +118,21 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
             Row {
                 Icon(SymOutlined.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(35.dp))
                 Spacer(Modifier.width(13.dp))
-                Text(
-                    card.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.6.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Column(Modifier.padding(top = 4.dp)) {
+                    Text(
+                        card.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.6.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+                    )
+                    if (!card.subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            card.subtitle,
+                            color = if (look.onDark) Color(0xFF9AA0A6) else Color(0xFF5F6368),
+                            fontSize = 15.sp,
+                            lineHeight = 19.sp,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(15.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
