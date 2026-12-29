@@ -279,11 +279,11 @@ private class HoloPaint(style: Style, private val dark: Boolean) {
             b3d?.fillExtrusionOpacityTransition = TransitionOptions(0, 0)
             b3d?.setProperties(opacity)
         }
-        if ((tinted || isScanCyan(b3d?.fillExtrusionColor)) && color != null) {
+        if ((on && tinted || isScanCyan(b3d?.fillExtrusionColor)) && color != null) {
             b3d?.fillExtrusionColorTransition = TransitionOptions(0, 0)
             b3d?.setProperties(color)
-            tinted = false
         }
+        tinted = false
         // The transitions back to what they were, after the values are set (a set reads the
         // transition in force at the time of the set).
         opacityT?.let { b3d?.fillExtrusionOpacityTransition = it }
