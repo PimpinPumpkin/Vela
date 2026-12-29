@@ -123,7 +123,9 @@ object AirportIdentity {
         if (n.isBlank() || !lat.isFinite() || !lng.isFinite()) return null
         if (NOT_THE_AIRPORT.containsMatchIn(n)) return null
         val cat = fold(category.orEmpty())
-        val isAirport = if (cat.isNotBlank()) CATEGORY_AIRPORT.containsMatchIn(cat) else n.trimEnd().let { AIRPORT_WORD.containsMatchIn(it) }
+        val isAirport = if (cat.isNotBlank()) {
+            CATEGORY_AIRPORT.containsMatchIn(cat) || AIRPORT_WORD.containsMatchIn(cat) || cat.endsWith("airport")
+        } else n.trimEnd().let { AIRPORT_WORD.containsMatchIn(it) }
         if (!isAirport) return null
         val codeWords = Regex("""[^a-z0-9]""").split(n).toSet()
         return ENTRIES
