@@ -4775,8 +4775,21 @@ fun VelaMapView(
                         ).filter { id -> tapStyle.getLayer(id) != null }
                     val underFinger = if (bizIconLayers.isEmpty()) emptyList() else
                         runCatching { map.queryRenderedFeatures(p, *bizIconLayers.toTypedArray()) }.getOrNull().orEmpty()
+                    val navPoiLayers = if (tapStyle == null) emptyList() else (
+                        listOf(AMBIENT_LAYER, AMBIENT_DOT_LAYER, OSM_STATIONS_LAYER) +
+                            tapStyle.layers.map { l -> l.id }.filter { id -> id.startsWith("vela-places-") } +
+                            OSM_POI_LAYERS +
+                            listOf("airport")
+                        ).filter { id -> tapStyle.getLayer(id) != null }
+                    // During active navigation only real POI icons/dots can be offered as stops —
+                    // never street turn bubbles, cross-street bubbles, road names, or area labels
+                    // (matching Google Maps).
+                    val fallbackPool = if (navModeHolder.value) {
+                        if (navPoiLayers.isEmpty()) emptyList()
+                        else runCatching { map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), *navPoiLayers.toTypedArray()) }.getOrNull().orEmpty()
+                    } else feats
                     // Dots stay tappable, and so does a tap a hair off an icon: the pixel answer is
-                    // used only when it actually holds a named place, otherwise the old box rules run.
+                    // used only when it actually holds a named place, otherwise the box rules run.
                     val bizPool = underFinger.takeIf { u ->
                         u.any { f ->
                             f.geometry() is Point &&
@@ -4784,7 +4797,7 @@ fun VelaMapView(
                                     f.hasProperty(k) && !f.getStringProperty(k).isNullOrBlank()
                                 }
                         }
-                    } ?: feats
+                    } ?: fallbackPool
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
                     val altHit = map.queryRenderedFeatures(
@@ -4803,7 +4816,8 @@ fun VelaMapView(
                         .filter {
                             it.geometry() is Point && nameOf(it) != null &&
                                 !it.hasProperty(AMBIENT_INDEX_PROP) && !it.hasProperty(MARKER_INDEX_PROP) &&
-                                !it.hasProperty(TRANSIT_STOP_INDEX_PROP)
+                                !it.hasProperty(TRANSIT_STOP_INDEX_PROP) &&
+                                !isNavCalloutFeature(it)
                         }
                         .minByOrNull(::screenDist2)
                     // The stop wins only when it really is the icon under the finger.
@@ -5638,7 +5652,8 @@ fun VelaMapView(
         // reached the map as a gesture, which dropped the follow camera, so the restored app
         // came back detached and needed a Re-center every time (user report).
         val pipNow = app.vela.ui.PipMode.active.value
-        map.uiSettings.isCompassEnabled = !pipNow
+        val navSearchOrOffer = navMode && (markers.isNotEmpty() || candidatePin != null)
+        map.uiSettings.isCompassEnabled = !pipNow && !navSearchOrOffer
         map.uiSettings.setAllGesturesEnabled(!pipNow)
         // ("All" turns tilt and rotation back on, and this block runs on every update: the
         // settings come last.)
@@ -6307,6 +6322,7 @@ fun VelaMapView(
             // A drive drawn free (paused, off its route) is a drive too: followed, the branch below
             // has it, and with the camera taken (a pan, the overview) nothing here may move it.
             routePolyline.size >= 2 && !(navFreeDrawn && driveFollowing) &&
+                !(navMode && frameMarkers && markers.isNotEmpty()) &&
                 (navMode || navFreeDrawn || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
                 if (!navMode && !navFreeDrawn) { // in-nav framing is owned by the follow ticker + navOverviewTick
                     lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
@@ -6379,6 +6395,23 @@ fun VelaMapView(
                 // user gestures) — one recomposition after this frame it yanked the camera back
                 // to wherever you were before the search (device-seen 2026-07-09).
                 lastCameraTarget = cameraTarget
+                if (navMode) {
+                    // Search along route during nav: flat north-up overview framing the car and result pins.
+                    val b = MLLatLngBounds.Builder()
+                    markers.forEach { b.include(MLLatLng(it.location.lat, it.location.lng)) }
+                    myLocation?.let { b.include(MLLatLng(it.lat, it.lng)) }
+                    val topPad = maxOf(cameraTopInsetPx, (map.height * 0.24f).toInt())
+                    val botPad = maxOf(cameraBottomInsetPx, (map.height * 0.38f).toInt())
+                    val fp = fitPadding(map, topPad, botPad, 120)
+                    runCatching {
+                        flightDepth[0]++
+                        map.animateCamera(
+                            CameraUpdateFactory.newLatLngBounds(b.build(), 0.0, 0.0, fp.side, fp.top, fp.side, fp.bottom),
+                            650,
+                            flightCb(),
+                        )
+                    }
+                } else {
                 // HOLD THE VIEW when the user searched from a close zoom and enough hits landed in
                 // it (user 2026-09-15: zoomed in to a few blocks, "food" flew the map out to frame
                 // every hit; Google keeps the view and lets the list carry the rest). The strip
@@ -6431,6 +6464,7 @@ fun VelaMapView(
                         flightDepth[0]++
                         map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 700, flightCb())
                     }
+                }
                 }
                 }
             }
@@ -7899,6 +7933,10 @@ private const val NAV_TURN_LAYER = MapLayerOrder.NAV_TURN
 private const val NAV_TURN_NUDGE_DP = 32.0
 private const val NAV_TURN_CARD_LAYER = MapLayerOrder.NAV_TURN_CARD
 private const val NAV_TURN_CARD_IMG = "vela-nav-turn-card" // + "-" + side: the bubble of a turn at a light or stop sign
+/** True for nav turn/cross-street bubble features so a tap never treats a street bubble as a POI. */
+internal fun isNavCalloutFeature(f: Feature): Boolean =
+    f.hasProperty(NAV_TURN_CARD_PROP) || f.hasProperty(NAV_XLABEL_AT_PROP) || f.hasProperty("side")
+
 private const val NAV_TURN_CARD_PROP = "card" // that image's id, on the feature of a turn at a light or stop sign
 private const val NAV_TURN_TEXT_DP = 13.5f // the turn bubble's text size
 private const val NAV_TURN_MAX_EM = 12f // the turn bubble's line width limit for the name, em

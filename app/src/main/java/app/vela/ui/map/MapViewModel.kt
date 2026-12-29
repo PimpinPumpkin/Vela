@@ -252,9 +252,13 @@ data class MapUiState(
     // What that stop would cost, in whole minutes, once the check comes back (null while it is in
     // flight, and whenever the two figures are too close or too far apart to mean anything).
     val navTapDetourMin: Int? = null,
+    // Seconds from the offer moment to the candidate along the priced route.
+    val navTapEtaSec: Double? = null,
     // Bumped by every offer, including a second tap on the same place: the card's countdown keys
     // on it, and an unchanged candidate would otherwise leave the old clock running.
     val navTapOfferTick: Int = 0,
+    // True when the candidate was picked from search-along-route results (emphasizes Add stop).
+    val navTapFromSearch: Boolean = false,
     val buildingOverlays: List<String> = emptyList(), // full pmtiles:// URIs (file:// downloaded / https:// streamed for the view)
     val addressOverlays: List<String> = emptyList(), // pmtiles:// URIs streamed for house-number labels (OpenAddresses)
                                                       // .pmtiles — rendered beneath OSM to fill gaps
@@ -3832,6 +3836,7 @@ class MapViewModel @Inject constructor(
                         results = shown,
                         selected = null,
                         searching = false,
+                        navCameraDetached = if (it.navigating && along.isNotEmpty()) true else it.navCameraDetached,
                         status = if (along.isEmpty()) appContext.getString(R.string.mapvm_none_found_along_route, query) else null, statusVoiceAction = false, statusOpensTtsSettings = false, statusVoiceDownloadId = null,
                     )
                 }
@@ -7670,10 +7675,25 @@ class MapViewModel @Inject constructor(
 
     fun addStopDuringNav(p: Place) = nav.addStopDuringNav(p)
 
+    /** Offer a search-along-route result as a stop during active navigation. */
+    fun offerNavSearchStop(p: Place) {
+        _state.update { it.copy(results = emptyList(), query = "") }
+        offerNavTapStop(p, fromSearch = true)
+    }
+
     /** Offer the tapped place as a stop and start pricing the detour. The card shows at once;
      *  the minutes land when the check comes back, so a slow answer never delays the offer. */
-    private fun offerNavTapStop(p: Place) {
-        _state.update { it.copy(navTapCandidate = p, navTapDetourMin = null, navTapOfferTick = it.navTapOfferTick + 1) }
+    private fun offerNavTapStop(p: Place, fromSearch: Boolean = false) {
+        _state.update {
+            it.copy(
+                navTapCandidate = p,
+                navTapDetourMin = null,
+                navTapEtaSec = null,
+                navTapOfferTick = it.navTapOfferTick + 1,
+                navTapFromSearch = fromSearch,
+                navCameraDetached = true,
+            )
+        }
         priceNavTapDetour(p)
     }
 
@@ -7703,6 +7723,16 @@ class MapViewModel @Inject constructor(
             }
             val via = route?.let { it.durationInTrafficSeconds ?: it.durationSeconds }
             val minutes = via?.let { app.vela.core.nav.DetourEstimate.minutesAdded(baseline, it) }
+            val etaSec = route?.let { r ->
+                val totalSec = r.durationInTrafficSeconds ?: r.durationSeconds
+                val poly = r.polyline
+                if (poly.size >= 2 && totalSec > 0.0) {
+                    val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+                    val totalM = cum.lastOrNull() ?: 0.0
+                    val alongM = app.vela.core.nav.RouteProjection.alongMeters(poly, cum, p.location, 2_000.0)
+                    if (totalM > 0.0 && alongM != null) (totalSec * (alongM / totalM)).coerceAtLeast(60.0) else null
+                } else null
+            }
             // Visible on a device when the card shows no figure: whether the check answered at all,
             // and whether the rule dropped the answer. No place name, no coordinates.
             android.util.Log.d(
@@ -7711,7 +7741,7 @@ class MapViewModel @Inject constructor(
             )
             // A newer tap (or a dismissal) owns the card by now; this answer is stale.
             if (_state.value.navTapCandidate?.id != p.id) return@launch
-            _state.update { it.copy(navTapDetourMin = minutes) }
+            _state.update { it.copy(navTapDetourMin = minutes, navTapEtaSec = etaSec) }
         }
     }
 
@@ -7729,7 +7759,9 @@ class MapViewModel @Inject constructor(
     private fun clearNavTapStop() {
         navTapDetourJob?.cancel()
         navTapDetourJob = null
-        _state.update { it.copy(navTapCandidate = null, navTapDetourMin = null) }
+        _state.update {
+            it.copy(navTapCandidate = null, navTapDetourMin = null, navTapEtaSec = null, navTapFromSearch = false)
+        }
     }
 
     /** Append an intermediate stop and re-route through it. */

@@ -6227,11 +6227,14 @@ Cross-street labels are points Vela places, not line-center labels on the basema
 
 ### 4.11 Tap-to-stop during a drive
 
-`MapPoiPrefs.navTapPlaces`, off by default. Its setter also turns places on and remembers
+`MapPoiPrefs.navTapPlaces`, on by default. Its setter also turns places on and remembers
 whether it had to, so turning it off restores what was there. While it is on, the drive-nav
 places filter widens from fuel only to `NAV_DRIVE_GROUPS`, and a tap on a place does not select
-it. The place becomes `navTapCandidate`, which MapScreen renders as `NavStopOffer` above the nav
-bar.
+it. The place becomes `navTapCandidate`, which MapScreen renders as a flush `NavStopOffer` bottom
+sheet (pure black in dark map theme, white in light) with a progressive teal action button: direct
+map taps highlight Cancel on the left and outline Add stop on the right; results picked from
+search-along-route (`offerNavSearchStop`) show the category badge, rating stars, ETA, and detour
+and highlight Add stop on the right with Cancel outlined on the left.
 
 - The first tap only offers. The card's button is the only thing that changes the drive, so one
   stray touch at speed re-routes nobody.
@@ -11168,12 +11171,15 @@ or last chip scrolls the row all the way to that end.
 - The step-list button takes the slot when `PreferButtons` is on (pref `prefer_buttons`, default
   off) or the device is keypad-first. With both wanted the bar carries both and the figures
   shrink. With neither, the slot is a 54 dp spacer that keeps the figures centered against End.
-- With pause out of the bar, the stack has `NavHoldControls`: one 56 dp button for pause and
-  mute. On a running drive the first tap slides the three voice choices out beside it for
-  `OPEN_MS` (6 s), on, alerts only and off with the current one filled, and a second tap pauses.
-  While paused, one tap resumes. A long press steps the voice (on, alerts only, off). The
-  slide-out is the key path to the voice. The glyph shows pause or resume, the accent fill a held
-  drive, a crossed speaker a muted one, a bell "Alerts only" (4.9).
+- The right-edge drive FAB stack sits below the compass in Google Maps order: Search along route,
+  the speaker button (`NavVoiceButton`: the glyph is the voice mode, and a tap slides the three
+  choices out beside it for 6 s, the current one filled), and Overview. The pause control is not
+  in the FAB stack.
+- The speedometer hides whenever an in-drive sheet or overlay covers the bottom of the screen
+  (search along route, results list, or stop offer), and the compass hides while search-along-route
+  results or a stop offer are open (the north-up overview has no compass in Google Maps). Search-along-route results detach the follow
+  camera into a flat north-up overview framing the car and result pins above a compact bottom peek
+  with Re-center cleared above the sheet, and picking a result opens `NavStopOffer`.
 - The "Then" tab hangs off the live turn card's lower left, a shade darker than the card, and
   names the next step in its short form (`NavStrings.cue`, 9.1), in up to two lines. A swiped-ahead step has none, as on Google's card. The card's lower-left corner is square while the tab shows, and the lower-right too when
   the tab is as wide as the card. Both widths are measured.
