@@ -2,6 +2,7 @@ package app.vela.ui.map
 
 import android.content.Context
 import app.vela.R
+import app.vela.core.data.ArrivalHours
 import app.vela.core.data.MapDataSource
 import app.vela.core.location.LocationProvider
 import app.vela.core.model.LatLng
@@ -416,11 +417,19 @@ internal class NavController(
         // while start was slow): ignore Start while a start is already in flight or nav is running.
         if (navStartJob?.isActive == true || _state.value.navigating) return
         host.cancelChooserPrefetch()
+        app.vela.ui.nav.DriveCards.clear() // a demo drive ends without endNav and may have left one
+        // Started on the route the picker marked with the leaf: the bar shows it while the drive is on it.
+        val marked = _state.value.let { s ->
+            app.vela.ui.place.fuelPick(s.routes, s.travelMode, app.vela.ui.place.RouteExtrasShown.byRoute.value, app.vela.ui.EngineType.engine.value)
+                ?.let { s.routes.getOrNull(it.index) } === route
+        }
         // The pre-nav search's results are stale junk once driving - and the nav bottom slot
         // yields to a NON-EMPTY results list (the in-nav along-route flow), so leftovers from
         // planning made the chooser's Start bar render over a live drive (device 2026-07-14).
         // A step looked at in the chooser is not carried into the drive, which would open on it.
         _state.update { it.copy(results = emptyList(), query = "", resultsCollapsed = false, previewStepIndex = null) }
+        // Google opens a drive on the fastest route with a card saying so, ahead of any other card.
+        routeCard(route)?.let(app.vela.ui.nav.DriveCards::show)
         navStartJob = scope.launch {
             // If they hit Start before a picked alternate finished naming, name it first (this IS
             // on the critical path - the route isn't drivable until it's named - but it's a fast
@@ -429,6 +438,7 @@ internal class NavController(
             // Google-style courtesy: warn once, card + voice, when this drive lands within an hour
             // of the host.destination's closing time (or after it).
             maybeWarnClosingSoon(named)
+            app.vela.ui.nav.DriveExtras.markedKey.value = if (marked) routeCorridorKey(named.polyline, named.distanceMeters) else null
             // START IMMEDIATELY. The traffic lights for the "pass the light, then turn" cue are
             // looked up after the drive has begun (lightCues, from the route observer): waiting
             // for them here once kept Start dead for up to 20 s.
@@ -436,12 +446,21 @@ internal class NavController(
         }
     }
 
-    /** Warn at nav start when the trip reaches a place within an hour of its closing, or after it,
-     *  so nobody drives forty minutes to a place that locks its doors on arrival. Checks every stop
-     *  still ahead (issue #606), then the destination; one warning, the earliest problem first,
-     *  flashed, spoken and sent to the car. Closing time comes from the place's own localized status
-     *  text ([app.vela.core.data.ClosingTime]); no parsable status, no warning. */
-    private fun maybeWarnClosingSoon(route: app.vela.core.model.Route) {
+    /** The card that says the drive about to start is on the fastest route, or null: a slower pick and
+     *  other modes get none. */
+    private fun routeCard(route: app.vela.core.model.Route): app.vela.ui.nav.DriveCard? {
+        val s = _state.value
+        if (s.travelMode != TravelMode.DRIVE) return null
+        val times = s.routes.map { it.durationInTrafficSeconds ?: it.durationSeconds }
+        if (!app.vela.ui.nav.startsOnFastest(times, s.routes.indexOfFirst { it === route })) return null
+        return app.vela.ui.nav.DriveCard("", app.vela.ui.nav.ROUTE_CARD_MS, route = route)
+    }
+
+    /** A card at nav start when the trip reaches a place while it is closed, or within an hour of its
+     *  closing, so nobody drives forty minutes to a place that locks its doors on arrival. Checks every
+     *  stop still ahead (issue #606), then the destination; one card, the earliest problem first,
+     *  also spoken and sent to the car. No known hours, no card ([app.vela.core.data.ArrivalHours]). */
+    private suspend fun maybeWarnClosingSoon(route: app.vela.core.model.Route) {
         for ((stop, eta) in stopArrivals(route, _state.value.directionsWaypoints)) {
             closingMessage(stop, eta)?.let { warnClosing(it); return }
         }
@@ -471,7 +490,6 @@ internal class NavController(
     /** A stop added during the drive (issue #606): once the replanned route is in, the stop's place
      *  along it gives its arrival, and the same check runs on it. Waits up to 20 s for the new route. */
     private fun warnClosingForAddedStop(p: Place) {
-        if (p.statusText.isNullOrBlank()) return
         val before = navSession.state.value.route
         scope.launch {
             val fresh = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
@@ -482,27 +500,34 @@ internal class NavController(
         }
     }
 
-    /** "X closes at 9:00 PM and you arrive around 8:40 PM" when [p] closes within an hour of an
-     *  arrival [etaSec] from now, or before it; null otherwise or when its hours are unknown. */
-    private fun closingMessage(p: Place, etaSec: Double): String? {
-        val closing = app.vela.core.data.ClosingTime.closingMinuteOfDay(p.statusText, p.openNow) ?: return null
-        val cal = java.util.Calendar.getInstance()
-        val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
-        // A closing that reads EARLIER than now is past midnight ("Closes 1 AM" seen at 11 PM).
-        val closeAbs = if (closing < nowMin) closing + 24 * 60 else closing
-        val arriveMin = nowMin + (etaSec / 60.0).toInt()
-        val gap = closeAbs - arriveMin
-        if (gap >= 60) return null
-        return appContext.getString(
-            if (gap < 0) R.string.mapvm_closing_before_arrival else R.string.mapvm_closing_soon,
-            p.name,
-            formatMinuteOfDay(closeAbs % 1440),
-            formatMinuteOfDay(arriveMin % 1440),
-        )
+    /** What to say about [p] reached [etaSec] from now, on the place's own clock, or null. */
+    private suspend fun closingMessage(p: Place, etaSec: Double): Pair<String, String?>? {
+        // Off the main thread: a place no reply described is looked up in the country outlines, a file
+        // read the first time.
+        val found = withContext(Dispatchers.Default) {
+            app.vela.core.data.ArrivalHours.check(p, app.vela.core.util.PlaceZones.localNow(p), etaSec)
+        } ?: return null
+        val name = p.name
+        val arrive = formatMinuteOfDay(found.arriveMinute)
+        val subtitle = appContext.getString(R.string.nav_card_estimated_arrival, arrive)
+        val title = when (found.kind) {
+            ArrivalHours.Kind.CLOSED_TODAY -> appContext.getString(R.string.nav_card_closed_today, name)
+            ArrivalHours.Kind.CLOSED_NOW -> appContext.getString(R.string.nav_card_closed_now, name)
+            ArrivalHours.Kind.PERMANENTLY_CLOSED -> appContext.getString(R.string.nav_card_permanently_closed, name)
+            ArrivalHours.Kind.TEMPORARILY_CLOSED -> appContext.getString(R.string.nav_card_temporarily_closed, name)
+            ArrivalHours.Kind.CLOSES_BEFORE_ARRIVAL, ArrivalHours.Kind.CLOSES_SOON -> appContext.getString(
+                if (found.kind == ArrivalHours.Kind.CLOSES_SOON) R.string.mapvm_closing_soon else R.string.mapvm_closing_before_arrival,
+                name,
+                formatMinuteOfDay(found.closeMinute ?: return null),
+                arrive,
+            )
+        }
+        return title to subtitle
     }
 
-    private fun warnClosing(msg: String) {
-        host.flashStatus(msg, 15_000L)
+    private fun warnClosing(notice: Pair<String, String?>) {
+        val (msg, subtitle) = notice
+        app.vela.ui.nav.DriveCards.show(app.vela.ui.nav.DriveCard(msg, app.vela.ui.nav.CLOSED_CARD_MS, subtitle, ::stopNav))
         voice.speak(msg)
         app.vela.car.CarBridge.toast(msg)
     }
@@ -523,6 +548,7 @@ internal class NavController(
         beginDriveTrace(route)
         replayJob?.cancel()
         if (replayOwnsNav) { navSession.stop(); replayOwnsNav = false; host.destination = null }
+        setArrivalZone(dest)
         host.pauseLiveLocation() // live GPS (and its stale timer) pause while the trace owns the puck
         val resumeLoc = _state.value.myLocation
         _state.update { it.copy(replaying = true, demoDriving = true, navCameraDetached = false) }
@@ -699,9 +725,17 @@ internal class NavController(
         }
     }
 
+    /** The arrival clock reads in the destination's zone: the picked place's own, else the nearest described place's.
+     *  A real start and a demo drive both set it. */
+    private fun setArrivalZone(dest: LatLng) {
+        val sel = _state.value.selected
+        app.vela.core.util.ArrivalClock.destination = app.vela.core.util.ArrivalClock.zoneForDestination(sel?.featureId, sel?.location, dest)
+    }
+
     private fun launchNav(route: app.vela.core.model.Route) {
         val dest = host.destination ?: route.polyline.lastOrNull() ?: return
         host.endLocationTest() // before the drive's trip starts, so it is the drive's own
+        setArrivalZone(dest)
         host.startLocation() // make sure live fixes are flowing - they drive the nav loop
         // Stops are stored in travel order (swapDirections reverses the list itself) → per-stop arrival
         // cues + reroute-through-remaining.
@@ -781,6 +815,8 @@ internal class NavController(
 
     private fun endNav() {
         NavigationService.stop(appContext)
+        app.vela.core.util.ArrivalClock.destination = null
+        app.vela.ui.nav.DriveCards.clear()
         navSession.stop()
         app.vela.core.data.TrackRide.clear() // a GPX track's ride is over (see clearRoute)
         val recorded = tripStore.finishTrip() // close + persist the recorded trip (drops too-short ones)
@@ -1877,11 +1913,13 @@ internal class NavController(
         // accepted faster route changes the length.
         val f = poly.first()
         val key = routeCorridorKey(poly, route.distanceMeters)
+        app.vela.ui.nav.DriveExtras.lineKey.value = key
         if (key == navControlsKey) {
             app.vela.car.CarBridge.rebindRoutePolyline(app.vela.car.CarBridge.controls, poly)
             return
         }
         app.vela.car.CarBridge.controls.value = null to emptyList()
+        app.vela.ui.nav.DriveExtras.lights.value = null
         navControlsJob?.cancel()
         navControlsJob = scope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
@@ -1904,6 +1942,7 @@ internal class NavController(
                     return@launch
                 }
             }
+            var lights: app.vela.ui.nav.DriveExtras.Lights? = null
             val merged = withContext(Dispatchers.Default) {
                 // A STOP SIGN counts when its node is ON the route and its road runs the way you
                 // are going (RouteProjection.stopIsOnRoute, on the raw nodes, before clustering).
@@ -1912,6 +1951,9 @@ internal class NavController(
                 // the parallel street a block over (right direction, wrong place); the direction
                 // test alone kept the second kind (user drive 2026-10-01).
                 val onRoute = controlsOnRoute(route, res)
+                lights = app.vela.ui.nav.DriveExtras.Lights(
+                    app.vela.core.nav.RouteExtras.lightsAlong(poly, onRoute), app.vela.core.nav.RouteProjection.cumulative(poly).last(),
+                )
                 onRoute.groupBy { it.kind }.flatMap { (kind, group) ->
                     app.vela.core.data.MapDeclutter.cluster(group, MapViewModel.CONTROLS_CLUSTER_M) { it.loc }
                         .map { c -> app.vela.core.data.TrafficControl(c.centroid, kind) }
@@ -1932,6 +1974,7 @@ internal class NavController(
             }
             android.util.Log.i("VelaControls", "route corridor fetched=${res.size} merged=${merged.size} kept=${kept.size}")
             navControlsKey = key
+            if (_state.value.travelMode == TravelMode.DRIVE) app.vela.ui.nav.DriveExtras.lights.value = lights
             app.vela.diag.TripNote.add("signs: route set, ${kept.size} on the route of ${res.size} near it")
             host.controlsBox = null // the box cache is superseded; the post-nav viewport refresh repaints fresh
             host.cancelViewportControls() // and kill a box fetch still inside its settle, or it lands on top of this
@@ -1945,6 +1988,7 @@ internal class NavController(
         if (navControlsKey == null && navControlsJob == null) return
         navControlsJob?.cancel(); navControlsJob = null
         navControlsKey = null
+        app.vela.ui.nav.DriveExtras.clear()
         host.controlsBox = null
     }
 

@@ -407,6 +407,8 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `phone` | `[1][178][0][0]` | |
 | `priceText` | `[1][4][2]` | a range such as "$10-20"; `SearchParser.priceLevelOf` derives the 1 to 4 level |
 | `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
+| `zone` | `[1][30]` | the place's IANA zone id ("Europe/London"); calibration key `zone`. `PlaceZoneParser` feeds it to `PlaceZones` |
+| `zoneRules` | `[0][5][1][0]` | on a focused result: `[id, names, standardOffsetMinutes, [utcHour, dstMinutes, ...]]`, the zone's own rules (`PlaceZone.fromBlock`); calibration key `zoneRules` |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
@@ -513,6 +515,27 @@ This runs with the search when Settings > Search "Find other locations automatic
 the reply returns `SearchResult.focus`, the list ends in a "Show other locations" row
 (`MapUiState.resultsBranches`), and the tap calls `searchBranches` and frames every branch
 (`resultsBranchesLoaded` lifts the hold-view rule).
+
+#### A place's own clock
+
+`PlaceZones` (`core/util/PlaceZone.kt`) holds the time zone of every place a reply described this
+session, so a time can be read in the place's clock and not the phone's. `PlaceZoneParser` fills it
+from each search reply: the zone id per result, and on a focused result the zone's rules block. A
+zone is looked up by feature id, else by the nearest described place within 60 km, else it is
+unknown and the caller keeps the phone's clock. Offsets follow Google's rules from their first
+transition on, so a phone with a stale zone database stays right after a law change; before that
+the phone's table for the id answers. `PlaceZone.epochSec` inverts `localDateTime`, taking the later
+instant in a repeated hour and the instant after the jump in a skipped one. The table keeps at most
+2,000 feature ids and 300 location samples (one per 0.05 degree cell and zone) and is never
+written to disk.
+
+Hours are judged on that clock: the place sheet's "Open · Closes 9 PM" from the weekly hours, the Open
+now filter and "Include places opening soon" (`PlaceZones.localClock`), and the warning that a place
+closes before you arrive. For a place no reply has described, the sheet uses the one zone of the
+country it lies in (`SingleZoneCountry`: 150 countries and territories with a single clock, placed by
+the Natural Earth outlines of `SafetyCountryOutlines`), else the phone's clock. A country with several
+zones is not in that table. Both outline files are corrected in three places against Natural Earth's default: Crimea
+lies in Ukraine (by Natural Earth's Ukrainian file), Narva in Estonia and Heihe in China (by geoBoundaries).
 
 ### 3.3 Hours node
 
@@ -1170,6 +1193,7 @@ the page fills it after load, and a small stub sits beside it.
 | Navigation > Show upcoming speed limit changes | `SpeedDisplay.upcomingOn`, `speed_upcoming_on`, false; `SpeedDisplay.upcomingMeters`, `speed_upcoming_m`, 300 | previews the next speed limit change and distance ahead (100 to 1,000 m) along the active route on the phone and car screen |
 | Android Auto > Lane guidance on the car screen | `CarLanes.on`, `car_lanes_on`, true | lanes on the car's turn card and the cluster's step (10.6); the car's settings have the same switch |
 | Android Auto > Road ahead bar on the car screen | `RouteBarPref.carOn`, `car_route_bar_on`, false | the road-ahead strip on the car map (10.6, The map), whatever the phone's switch says |
+| Navigation > Engine type | `EngineType.engine`, `engine_type`, Gas | Which route of a drive gets the leaf (4.9a) |
 | Navigation > Warn before a route with tolls | `TollWarning.on`, `toll_warning`, off | Start asks first on a drive with tolls: avoid them this trip or continue (4.3, Avoids, Toll warning) |
 | Map > Where the map opens | `StartView.mode`, `start_view`, `here` | the view the map starts on: `here`, `last`, `home`, `place` or `drive`, which is `here` in driving mode (4.7, Where the map opens and Driving mode) |
 | Map > Names on the map | `MapNames.mode`, `map_names`, `english_latin` | which name a road or place label shows for a Latin-script UI: English then the basemap's romanized name, English then the local name, the local name alone, or local and English (4.10, the label rules); rides `styleKey` |
@@ -1977,6 +2001,11 @@ no steps.
 - A route's time beside the fastest one (`GoogleChooser.routeTimeWord`), in the list and under the
   picked route's time alike: under `SAME_TIME_S` (60 s) slower is "About the same time", more is
   "N min slower than the fastest route".
+- Under a drive's time the fastest route, or the only one, says what Google's reply says of it
+  (`Route.routeNote`, `route[15][19]`, copied to the route that follows Google's course). With no
+  such line: "Fastest route" without a live time, "Best route now due to traffic conditions" when
+  the live time is over 1.15 times the usual, else "Fastest route, the usual traffic"
+  (`DriveRouteNote.kt`). The road and the toll note follow it as before.
 
 #### Step fixes on every router's output
 
@@ -2776,6 +2805,14 @@ During a drive:
   stop's time, distance and arrival with "To <stop>" after them, and the car's travel estimate is
   the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
   and then the trip's end as destinations in order of arrival.
+- The arrival clock (`formatArrivalClock`, `core/util/ArrivalClock`) is read in the destination's own
+  time zone, as Google's does. `NavController` sets `ArrivalClock.destination` at a start and at a
+  demo drive (`ArrivalClock.zoneForDestination`) from `PlaceZones` (the picked place when it is within
+  1 km of the destination, else the nearest described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
+  from the phone's offset now, the time carries a suffix: the platform's short zone name ("PST",
+  "EDT") where the locale has one, else "GMT+9", "GMT+5:30", "GMT-3". The phone's offset is read
+  at the call, the destination's at the arrival instant, so a daylight change on the way moves the
+  clock and the suffix. With no known zone the phone's clock is shown with no suffix.
 
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm
@@ -2787,12 +2824,41 @@ and a stop that jumped the queue could not be undone without it. The tapped-plac
 "adds N min" prices the drive with the place last too. The planning pick (`beginPickStop`) is
 not used during a drive, because the search page is never drawn then.
 
-Closing-soon warning (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
-checked at its own arrival, then the destination. Only the first place that closes within 60
-minutes after arrival, or before it, is spoken. A stop's arrival (`stopArrivals`) is Google's
-time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the
-trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
-drive is checked on the replanned route, waited for up to 20 s.
+Closed-place card (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
+checked at its own arrival, then the destination; only the first problem gets a card, which is
+also spoken and sent to the car. A stop's arrival (`stopArrivals`) is Google's time for the legs
+up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the trip's time less the
+time beyond the stop's mark (`secondsBeyond`). A stop added during the drive is checked on the
+replanned route, waited for up to 20 s.
+
+`ArrivalHours.check` (core) decides, on the place's own clock (`PlaceZones.localNow`):
+
+| Card | When |
+|---|---|
+| "<place> is permanently closed", "is temporarily closed" | Google marks the place so |
+| "<place> closes at 9:00 PM and you arrive around 8:40 PM" | open on arrival, less than 60 minutes left |
+| "<place> closes at 9:00 PM, before you arrive around 9:10 PM" | it closes between now and the arrival |
+| "<place> is closed today" | arrival today, and today has no opening hours |
+| "<place> is closed now" | closed now and still closed on arrival, otherwise |
+| no card | open on arrival (also when it opens on the way), or hours unknown |
+
+The weekly hours answer (`OpeningHours.week`: holiday lines, ranges past midnight, round-the-clock
+days joined). Lines that do not parse (another language) or a week missing a day fall back to
+Google's status text (`ClosingTime`), which can name a closing or an opening but not "today".
+A status that says closed during hours the week calls open wins (a closure the week does not
+show), unless the opening it names has just passed (the status was read before the doors opened).
+
+A drive that starts on the fastest route the picker listed (`startsOnFastest`, driving only) opens
+first with a card of its own: a thumbs-up, the route's line as the picker words it
+(`driveLeadText`, "Fastest route" and its forms) and **Dismiss**, which fills continuously across
+94% of the 7.5 s the card stands. The bar is back for 0.6 s before a closed-place card follows.
+
+The card (`DriveCard`, `DriveCards`) stands in place of the bottom bar, which `NavControls` draws
+again when it goes, so the buttons above the bar rise with it. Closed and closing-soon cards show
+"Estimated arrival at <time>" on a muted second line under the title. Continue fills from left to
+right across 94% of the 6 s the card stands (5.64 s) and the card leaves at 6 s, or at once on
+Continue; Exit ends the drive. Moving the map does not stop the count. It slides in over 100 ms
+and out over 80 ms.
 
 #### Drive options
 
@@ -5977,6 +6043,82 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`resetNavLabelsForLine`, at the top of the label effect). Reset only when navigation starts,
   a reroute, a healed route, an added stop or an accepted faster route would leave every white
   callout of the new line hidden for as far as the old line had been driven.
+
+### 4.9a Lights, stop signs, surface and fuel per route
+
+What both route pickers say about each drive beside its time. The rules are `RouteExtras` and
+`RouteFuel` in `:core` (pure); `RouteExtrasShown.load` works them out for each new list of routes
+while directions are open, and keeps the last 24 by the route's line. Drives under 500 km only.
+
+- **Traffic lights and stop signs.** Read from the region's road file, the one a drive uses, through
+  the same tests as the drive's map (`controlsOnRoute`), one per junction (`JUNCTION_CLUSTER_M`,
+  45 m). Where no region file exists Overpass is asked once per route. With "Use less data" it is
+  not, and a file that is not on the phone is still fetched as a drive would. The lights stand as a
+  drawn light and a number beside the time, the stop signs as words in the list of routes. Not
+  known, or none: nothing.
+- **On the map.** The open route's lights draw on its line from z13.8 (`RouteLightsPreviewEffect`,
+  layer `vela-route-lights`) until the map's own controls begin at z19. In a drive the controls
+  layer draws them (4.9).
+- **Surface.** One Valhalla `trace_attributes` request per route up to 120 km
+  (`ValhallaRouter.surfaceEdges`, a point every 20 m), not with "Use less data". "Includes unpaved
+  roads" needs 400 m and 2% of the trip, "Includes roads in poor condition" (OSM smoothness bad or
+  worse) 1 km and 5%, and gives way to the first. The match must cover 80% of the route.
+- **Label.** At most one per route, on alternatives to the fastest: "Shortest" when it beats the next
+  by 100 m and 2%, "Fewer traffic lights" for the one with the fewest when that is at least 30% and
+  two fewer than the fastest route's.
+- **Fuel.** `RouteFuel.pick` marks one route with a leaf: "Uses less fuel", or "Uses about N% less
+  fuel" from 5% on, in steps of 5. It is an estimate made on the phone, never shown in liters:
+  distance at a consumption for the average speed in traffic, plus a cost per light, stop sign and
+  turn. A term that any route lacks is left out for all. Hills are not in it, and the sheet says so.
+  The route must beat the fastest one (or, when it is the fastest, the best of the others) by 3% and
+  take at most 10% longer. With the sheet open the line says what it is worked out from and leads to
+  the setting.
+- **Engine type** (Settings > Navigation, `EngineType`, pref `engine_type`, Gas): Diesel is 85% of
+  every term, Hybrid 70% of the curve and 40% of a stop, Electric its own curve in kWh, and the
+  words say "energy".
+- **In a drive** (`DriveExtras`): the bottom bar shows the lights still ahead beside the distance and
+  arrival, to the next stop when the figures are the stop's, and counts down as each is passed;
+  nothing when none are left, while paused or off the route. The leaf stands beside the time while
+  the drive is still on the route the picker marked. A reroute or a faster route takes it away.
+- Log, tag `VelaRouteExtras`: length, lights, stop signs and note per route, no coordinates.
+  `RouteExtrasTest`, `RouteFuelTest`, `DriveExtrasTest`.
+
+### 4.9b The drive's sheet: another way to go, notices, the destination, time by departure
+
+The Google-style picker (`GoogleStyleDirectionsPanel`) is one list. Folded it holds the summary: the
+time, the reasons for the route (4.9a), how many notices it has, the way to the other routes and
+"Also consider". Pulled up, the notices come first, then the departure time and what to avoid, the
+destination, the drive time by departure, places along the way and the steps.
+
+- **Also consider** (`AlsoConsider`, pure; `AlsoConsiderCard`): at most one other way, public
+  transport or a walk, with its time, its lines and one badge; a tap opens that tab. Not for a trip
+  with stops or in landscape. Public transport only with both ends in the same one of 335 cities
+  (`ALSO_CONSIDER_CITIES`: center and a reach, 15 km unless a longer one is given), when it takes less
+  than 1.5 times the drive and less than the walk; next to a walk of 20 minutes or less only when it
+  also beats the car. Else a walk of 20 minutes or less, anywhere but within 35 km of the 27 places
+  where a measured sheet had such a walk and no card (`ALSO_CONSIDER_NO_WALK`). A bike is never
+  suggested. The badge is "Faster" (no slower than the car), else "Short walk" (10 minutes or less)
+  or "No transfers" (one ride). The times are the mode tabs' own (`ModeTimes`), so it asks nothing.
+  The limits were fitted to 210 observed car trips in 108 places. The city list is the ones seen
+  there and every city over 300,000 people with a GTFS feed of its own (GeoNames cities15000,
+  CC BY 4.0; the Mobility Database's feed list, CC0), without nine where transit was quick enough and
+  not offered: Cairo, Florence, Istanbul, Kyoto, Osaka, Seattle, Singapore, Taipei, Tokyo, and what
+  lies within 35 km of them. One city is one entry to add.
+- **Notices** (`Route.notes`, `RouteNotices`): Google's remarks on the route as it words them, such
+  as a ferry, a border or another time zone, without the toll one, which stands in the summary; and
+  the railroad crossings on the way, from the road file (4.9a).
+- **The destination** (`DestinationCard`): its name and Google's picture of it from the street, the
+  one on its own page, under the same photo settings. A tap opens Street View there. No picture, no
+  card.
+- **Drive time by departure** (`DepartureTimes`, `DepartureChart`): six half hours, the one before
+  now to two hours ahead. The one we are in is the route's own time in traffic; each of the others is
+  one Google request that names the departure (`DirectionsPb.withDeparture`, the wall clock at the
+  start as `!19m2!2e2!3j`), of whose routes the one closest in length counts. A half hour already
+  past is asked for tomorrow. So opening the sheet asks Google five times, once per route in 20
+  minutes. The chart draws only when all have answered. None for a trip with stops or an avoid, one
+  that starts over 100 km from the phone (the hours are the phone's), one of 500 km or more, with
+  "Use less data", without Google, or with live traffic only on a tap. Dial `departureChart`.
+- `AlsoConsiderTest`, `DepartureTimesTest`, `DirectionsPbTest`, `RouteNotesTest`.
 
 ### 4.10 Trips, replay and demo mode
 
@@ -12966,6 +13108,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `degradedTries` | 6 | 0 to 10, 0 turns the fast heal off | remote+adb | `RecheckDials.kt` | fast-heal re-checks per degraded route, then the normal interval |
 | `demoClock` | unset | above 0, else none | adb-only | `DemoClock.kt` | pins "now" to this many minutes after midnight, for screenshots |
 | `demoSpeedup` | 1 | above 1, else 1 | adb-only | `MapScreen.kt`, `NavController.kt` | runs Simulate driving this many times faster |
+| `departureChart` | 1 | switch | remote+adb | `GoogleMapsDataSource.kt` | the five Google requests behind the route sheet's drive time by departure (4.9b); 0 asks none and the chart is gone |
 | `departureTwins` | 1 | switch | remote+adb | `OpenServiceDials.kt` | a run two transit feeds list is one row on a station's board (8, Stops and boards); 0 lists each feed's copy |
 | `detailsCacheSec` | 900 | 60 to 86400 | remote+adb | `MapAskDials.kt` | how long a place's details (popular times) are reused |
 | `devCommands` | 0 | switch | adb-only | `DevCommands.kt` | lets the adb developer commands answer and act (14.2, Developer commands) |

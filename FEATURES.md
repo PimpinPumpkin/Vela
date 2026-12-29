@@ -84,6 +84,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A tapped map place opens at once with open data and names its source while Google's listing loads.
 - A business that hides its address shows its phone, site and reviews with no pin and no
   Directions, as on Google's page.
+- Open and closed are judged on the place's own clock, so hours read right for a place in another
+  time zone.
 - Closed places are marked permanently or temporarily closed. Gas stations show their fuel price:
   Google's in the US, the UK government's Fuel Finder prices (E10 and diesel) in the UK and
   Northern Ireland, in any app language and with Google on or off. The place page says how old a
@@ -165,6 +167,16 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
 - Up to four routes with time, distance and traffic. Tap one on the map to switch.
+- A drive's time says whether it is the fastest route with the usual traffic, or the best one because
+  of today's traffic.
+- Each drive shows how many traffic lights and stop signs it goes through, which one is shortest or
+  has fewer lights, and whether it leaves the pavement. A leaf marks the route that likely uses the
+  least fuel, estimated on the phone for your "Engine type". During the drive the bar counts the
+  lights still ahead.
+- A drive's sheet shows how long the drive takes if you leave at other times, a picture of the
+  destination, and remarks such as a ferry, a border, another time zone or railroad crossings.
+- "Also consider" suggests public transport instead of a drive in large cities, or a short walk,
+  when it takes about as long.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the
@@ -198,7 +210,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   "<start> to <end>" when the trip was planned from a place. Opened again, it starts from that
   place.
 - "Add to home screen" pins a trip as a shortcut. The share button sends the trip as text.
-- A warning when the destination or a stop closes around your arrival.
+- A drive on the fastest route opens with a card that says so, with a Dismiss that counts down.
+- A card at the start of a drive when the destination or a stop is closed today, will be closed
+  when you arrive or closes within an hour of it, with Continue (it counts down) and Exit.
 - "Live traffic only when I tap" plans on the open router until you tap Show traffic.
 
 ## Navigation
@@ -236,7 +250,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   gets them during the drive, usually within 20 seconds.
 - "How much the voice says": Everything, Brief (each turn once, no street name), or Highway exits
   only (quiet in town; speaks for exits, forks and turns taken at speed).
-- A bottom bar with time left, distance and arrival time. Swipe it up for the step list. On a trip
+- A bottom bar with time left, distance and arrival time, read in the destination's own time zone
+  with its name when that differs from the phone's ("12:44 AM PST"). Swipe it up for the step list. On a trip
   with stops the figures are for the next stop, named under them, with the whole trip on a line
   below. The notification and Android Auto show the next stop too.
 - Drive options at the top of the step list, one row that opens on a tap and names what is set:

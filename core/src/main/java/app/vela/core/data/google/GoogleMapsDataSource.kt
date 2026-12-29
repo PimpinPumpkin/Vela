@@ -1884,6 +1884,9 @@ class GoogleMapsDataSource @Inject constructor(
                     else (if (avoidWanted && gTop != null) open.take(1) else open).map {
                         standInFor(if (setAside != null) applyTraffic(it, setAside, freeFlowCal = if (keepsLead) asideCal else speedCal(it, setAside)) else applyTraffic(it, gTop, freeFlowCal))
                     }
+                // Google's own line for its top route goes on the route that follows that course.
+                val noted = gTop?.routeNote?.takeIf { hybrid != null || snapWorthIt || !topDivergent }
+                    ?.let { note -> primary.mapIndexed { i, r -> if (i == 0) r.copy(routeNote = note) else r } } ?: primary
                 // ALTERNATES to choose from = Google's OWN alternate routes (the real, traffic-aware ones you
                 // miss). Kept PROVISIONAL: their polyline + live ETA are shown now, but turn-by-turn is named
                 // only when you PICK one to drive ([nameRoute]) — so the picker loads fast and we never snap a
@@ -1906,14 +1909,14 @@ class GoogleMapsDataSource @Inject constructor(
                 // A reroute's answer keeps the lead forwardPick chose over a faster route that turns
                 // the car round more (RouteGeometry.leadFirst).
                 // Dedupe by path (keeps the fastest of look-alikes) + cap so the picker stays short.
-                val sorted = (listOf(primary.first()) + googleAlts + primary.drop(1))
+                val sorted = (listOf(noted.first()) + googleAlts + noted.drop(1))
                     .sortedWith(
                         compareBy(
                             { it.durationInTrafficSeconds ?: it.durationSeconds },
                             { it.provisional }, // stable tie-break: a fully-named route leads over a provisional look-alike
                         ),
                     )
-                dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted).take(MAX_ROUTES)
+                dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, noted.first(), turnRank) else sorted).take(MAX_ROUTES)
             }
         }
         // The open router's turn names, checked against the road pieces under its line: a turn
@@ -2682,6 +2685,30 @@ class GoogleMapsDataSource @Inject constructor(
             origin, destination, TravelMode.DRIVE, waypoints, avoidTolls, avoidHighways, avoidFerries,
             urgent = false, departBearingDeg = null, budgetMs = null, behind = emptyList(), turnRound = null,
         ).minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds }
+    }
+
+    override suspend fun departureSeconds(origin: LatLng, destination: LatLng, localEpochSec: Long, likeMeters: Double): Double? {
+        if (app.vela.core.data.NoGoogle.enabled || !app.vela.core.data.RoutingPrefs.googleTraffic || app.vela.core.data.LowDataMode.enabled) return null
+        return io {
+            try {
+                session.ensure()
+                val cal = calibration.current()
+                if (cal.tune("departureChart", 1.0) < 0.5) return@io null
+                val pb = DirectionsPb.build(
+                    origin, destination, TravelMode.DRIVE, cal.directionsPb,
+                    place = app.vela.core.data.DestinationPlaces.at(destination), placeGroup = cal.directionsPlaceGroup,
+                )
+                val at = DirectionsPb.withDeparture(pb, localEpochSec) ?: return@io null
+                DirectionsParser.parse(GoogleResponse.parse(get("${cal.directionsEndpoint}&pb=${at.enc()}", refusals = true)), cal.directionsPaths)
+                    .minByOrNull { kotlin.math.abs(it.distanceMeters - likeMeters) }
+                    ?.let { it.durationInTrafficSeconds ?: it.durationSeconds }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                diag.record("directions", "departure time: ${e.javaClass.simpleName}")
+                null
+            }
+        }
     }
 
     /** Name a provisional alternate the moment the user picks it to drive, or when it leads a
