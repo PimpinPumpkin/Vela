@@ -10700,7 +10700,11 @@ A road name can be in a different script than the guidance language.
 - `SpokenScript.forDisplay` does the same for the banner, the step list, the picture-in-picture
   cards, the card the phone shows while the car has the map, the lock screen's glance and the
   drive's notification, with no ICU fallback: a vowel-less skeleton reads as broken, so an
-  unmapped name keeps its local script.
+  unmapped name keeps its local script. Greek and Georgian are the exceptions: for a reader whose
+  language does not use those scripts, unmapped Greek runs are transliterated by ELOT 743 and
+  unmapped Georgian runs by the Georgian National romanization system (so Athens and Tbilisi street
+  names read in Latin consistently, as on Google Maps, while Bulgarian and Ukrainian Cyrillic and
+  CJK keep their local script).
 - The dictionary is the basemap's `name:en` and `name:latin` per road, collected by the pass that
   places the crossing labels, plus `Route.roadNamesLatin`: an obf route's `name:en`, and Google's
   English name for a street the open router or the tiles name in another script (4.2, LineNamer,

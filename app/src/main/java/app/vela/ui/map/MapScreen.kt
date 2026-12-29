@@ -1270,9 +1270,7 @@ fun MapScreen(
             val yields = state.navCameraDetached || navZoomOverride
             if (onRoad != null && !yields && (havePuck || roadLabelMode == app.vela.ui.RoadLabel.BAR)) {
                 val uiLang = app.vela.ui.AppLocale.effective().language
-                val shownRoad =
-                    if (state.roadNameLatin.isEmpty()) onRoad
-                    else app.vela.core.voice.SpokenScript.forDisplay(onRoad, uiLang, state.roadNameLatin)
+                val shownRoad = app.vela.core.voice.SpokenScript.forDisplay(onRoad, uiLang, state.roadNameLatin)
                 // Two placements: Google's fixed spot centered above the bottom bar (default: it
                 // can always be centered, whatever the name's length) or pinned under the arrow
                 // (issue #288's mockup; long names clamp to the screen edge there).
@@ -1844,7 +1842,7 @@ fun MapScreen(
                         app.vela.ui.nav.NavStepsPreview(
                             maneuvers = state.activeRoute?.maneuvers ?: emptyList(),
                             currentStep = state.nav.stepIndex,
-                            romanize = { s -> if (s.isEmpty() || lat.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, lang, lat) },
+                            romanize = { s -> if (s.isEmpty()) s else app.vela.core.voice.SpokenScript.forDisplay(s, lang, lat) },
                             destName = state.arrivedLabel,
                             destAddress = state.navDestAddress,
                             legStarts = remember(state.activeRoute, state.nav.stepIndex) {
@@ -3983,10 +3981,7 @@ private fun MapSurface(
         // right where you turn, the way Google labels it, with the turn's light or stop sign in it
         // (turnCalloutFor).
         navTurnCallout = if (turnCalloutRoad == null) null else remember(state.activeRoute, state.nav.stepIndex, state.roadNameLatin, state.trafficControls, state.flockCameras) {
-            val label = turnCalloutRoad.let { r ->
-                if (state.roadNameLatin.isEmpty()) r
-                else app.vela.core.voice.SpokenScript.forDisplay(r, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
-            }
+            val label = app.vela.core.voice.SpokenScript.forDisplay(turnCalloutRoad, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
             turnCalloutFor(state.activeRoute, state.nav.stepIndex, label, state.trafficControls, state.flockCameras)
         },
         inNavOverview = state.inNavOverview,
@@ -4373,7 +4368,7 @@ private fun BoxScope.NavTurnBanner(
     // have no real romanization for keeps its local script (a skeleton on a sign reads broken).
     val navUiLang = app.vela.ui.AppLocale.effective().language
     fun navRomanize(s: String): String =
-        if (s.isEmpty() || state.roadNameLatin.isEmpty()) s
+        if (s.isEmpty()) s
         else app.vela.core.voice.SpokenScript.forDisplay(s, navUiLang, state.roadNameLatin)
     // The card's values, handed to the card and to the trip's card line (CardLog), so the line
     // says what the card was given.
@@ -7015,8 +7010,7 @@ internal fun barRoadName(state: MapUiState): String? {
     if (app.vela.ui.RoadLabel.mode.value != app.vela.ui.RoadLabel.IN_BAR) return null
     if (!state.navigating || state.previewStepIndex != null) return null
     val road = navRoadLabel(state) ?: return null
-    val shown = if (state.roadNameLatin.isEmpty()) road
-    else app.vela.core.voice.SpokenScript.forDisplay(road, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
+    val shown = app.vela.core.voice.SpokenScript.forDisplay(road, app.vela.ui.AppLocale.effective().language, state.roadNameLatin)
     return app.vela.core.util.RoadNameShort.shorten(shown)
 }
 

@@ -87,9 +87,27 @@ class SpokenScriptTest {
     }
 
     @Test fun `display uses the real name but keeps local script when the dict has none`() {
-        // No ICU on display: an unmapped name stays in Hebrew (a skeleton on a sign reads broken).
+        // No ICU on display: an unmapped Hebrew or Cyrillic name keeps its local script.
         assertEquals("Turn onto Rehov Herzl", SpokenScript.forDisplay("Turn onto רחוב הרצל", "en", dict))
         assertEquals("Turn onto דיזנגוף", SpokenScript.forDisplay("Turn onto דיזנגוף", "en", dict))
+        assertEquals("Turn onto ул. Хан Крум", SpokenScript.forDisplay("Turn onto ул. Хан Крум", "en", emptyMap()))
+    }
+
+    @Test fun `display transliterates greek street names to latin for non-greek readers`() {
+        assertEquals("Turn right onto Chatzichristou", SpokenScript.forDisplay("Turn right onto Χατζηχρήστου", "en", emptyMap()))
+        assertEquals("Vasilissis Amalias", SpokenScript.forDisplay("Βασιλίσσης Αμαλίας", "en", emptyMap()))
+        assertEquals("Othonos", SpokenScript.forDisplay("Όθωνος", "en", emptyMap()))
+        assertEquals("Leoforos Kifisias", SpokenScript.forDisplay("Λεωφόρος Κηφισίας", "en", emptyMap()))
+        assertEquals("Evangelismos", SpokenScript.forDisplay("Ευαγγελισμός", "en", emptyMap()))
+        assertEquals("Boumpoulinas", SpokenScript.forDisplay("Μπουμπουλίνας", "en", emptyMap()))
+        // ELOT 743 writes initial ντ/γκ as nt/gk, and handles polytonic Greek letters cleanly.
+        assertEquals("Ntounant", SpokenScript.forDisplay("Ντουνάντ", "en", emptyMap()))
+        assertEquals("Gkyzi", SpokenScript.forDisplay("Γκύζη", "en", emptyMap()))
+        assertEquals("Agiou Nikolaou", SpokenScript.forDisplay("Ἁγίου Νικολάου", "en", emptyMap()))
+        // A dictionary entry still wins over ELOT 743.
+        assertEquals("Leof. Vasilisis Amalias", SpokenScript.forDisplay("Βασιλίσσης Αμαλίας", "en", mapOf("Βασιλίσσης Αμαλίας" to "Leof. Vasilisis Amalias")))
+        // A Greek UI keeps Greek.
+        assertEquals("Στρίψτε δεξιά στην Χατζηχρήστου", SpokenScript.forDisplay("Στρίψτε δεξιά στην Χατζηχρήστου", "el", emptyMap()))
     }
 
     @Test fun `a hebrew UI keeps hebrew even when the dict has a latin name`() {
@@ -198,5 +216,14 @@ class SpokenScriptTest {
         org.junit.Assert.assertSame(covered, merge.of(covered, route))
         org.junit.Assert.assertSame(phone, merge.of(phone, emptyMap()))
         org.junit.Assert.assertSame(route, merge.of(emptyMap(), route))
+    }
+
+    @Test fun `display transliterates georgian and greek to latin while keeping bulgarian and ukrainian native`() {
+        assertEquals("Turn right onto Merab Kostavas", SpokenScript.forDisplay("Turn right onto მერაბ კოსტავას", "en", emptyMap()))
+        assertEquals("Turn onto SHOTA RUSTAVELI", SpokenScript.forDisplay("Turn onto ᲨᲝᲗᲐ ᲠᲣᲡᲗᲐᲕᲔᲚᲘ", "en", emptyMap()))
+        assertEquals("Turn onto მერაბ კოსტავას", SpokenScript.forDisplay("Turn onto მერაბ კოსტავას", "ka", emptyMap()))
+        assertEquals("Turn onto Leoforos Kifisias", SpokenScript.forDisplay("Turn onto Λεωφόρος Κηφισίας", "en", emptyMap()))
+        assertEquals("Head east on пл. „Независимост“", SpokenScript.forDisplay("Head east on пл. „Независимост“", "en", emptyMap()))
+        assertEquals("Head southwest on вул. Хрещатик", SpokenScript.forDisplay("Head southwest on вул. Хрещатик", "en", emptyMap()))
     }
 }

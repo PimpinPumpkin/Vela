@@ -141,7 +141,7 @@ fun StepsSheet(
     modifier: Modifier = Modifier,
 ) {
     fun romanize(s: String): String =
-        if (s.isEmpty() || roadLatin.isEmpty()) s
+        if (s.isEmpty()) s
         else app.vela.core.voice.SpokenScript.forDisplay(s, uiLang, roadLatin)
     val dark = isAppInDarkTheme() || (header != null && navBarLook().onDark)
     val amoled = isAppInAmoled()
