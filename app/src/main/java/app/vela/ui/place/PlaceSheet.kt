@@ -1367,6 +1367,8 @@ fun PlaceSheet(
                 }
             }
 
+            HospitalWaitSection(place, dark, ink, dim)
+
             // Popular times sit BELOW the action buttons (Google's order). Lazily
             // filled by the WebView detail fetch, so it pops in a beat after open.
             place.popularTimes?.let {
