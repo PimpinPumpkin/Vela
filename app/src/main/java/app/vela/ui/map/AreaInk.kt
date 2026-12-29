@@ -23,7 +23,7 @@ internal object AreaInk {
         GAreaJson.WARD -> one("#6C6C6C")
         "BUSINESS" -> DarkGround.COMMERCIAL
         "CAMPUS" -> one(DarkGround.CAMPUS)
-        "HOSPITAL" -> one("#3D3D57")
+        "HOSPITAL" -> listOf(15f to "#3D3D57", 16f to "#2B3A55")
         "AIRPORT" -> one("#2E476D")
         "PARK" -> one(DarkGround.PARK)
         "CEMETERY", "PITCH" -> one(DarkGround.PITCH)
@@ -47,7 +47,7 @@ internal object AreaInk {
         GAreaJson.WARD -> one("#A0A0A0")
         "BUSINESS" -> LightGround.COMMERCIAL
         "CAMPUS" -> one(LightGround.CAMPUS)
-        "HOSPITAL" -> one("#FCE8E6")
+        "HOSPITAL" -> listOf(15f to "#FCE8E6", 16f to "#FFFAF9")
         "AIRPORT" -> listOf(11f to "#CBD9F5", 13f to "#E6EDF7")
         "PARK", "CEMETERY" -> one(LightGround.PARK)
         "PITCH" -> one("#A9EAC2")
