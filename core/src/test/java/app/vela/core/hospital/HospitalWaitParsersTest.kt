@@ -150,6 +150,52 @@ class HospitalWaitParsersTest {
         assertNull(miss)
     }
 
+    @Test fun `parseAdventHealthHtml parses US MyChart ED wait times`() {
+        val sample = """
+            <li class="depAndTime"><span class="depDisplayName">AdventHealth Daytona Beach Emergency Department</span><div class="waitTimeSection" data-timebracket="0"><span class="waitTimeNumber">14</span><span class="waitTimeUnit"> min</span></div></li>
+        """.trimIndent()
+        val entries = HospitalWaitParsers.parseAdventHealthHtml(sample, fetchedAtMs = 4_000L)
+        assertEquals(1, entries.size)
+        assertEquals("AdventHealth Daytona Beach Emergency Department", entries[0].name)
+        assertEquals(14, entries[0].wait.waitMinutes)
+        assertEquals(ErWaitSeverity.GREEN, entries[0].wait.severity)
+    }
+
+    @Test fun `parseWhiteCrossNzHtml parses open and closed New Zealand clinics`() {
+        val sample = """
+            <div data-clinic-name="Henderson 24/7 Urgent Care" data-clinic-code="HN" data-is-open="True" data-coordinates="-36.864298,174.630651" data-wait-time-score="65"></div>
+            <div data-clinic-name="Ascot 24/7 Urgent Care" data-clinic-code="AS" data-is-open="False" data-coordinates="-36.887399,174.801597" data-wait-time-score=""></div>
+        """.trimIndent()
+        val entries = HospitalWaitParsers.parseWhiteCrossNzHtml(sample, fetchedAtMs = 5_000L)
+        assertEquals(2, entries.size)
+        assertEquals(65, entries[0].wait.waitMinutes)
+        assertEquals(ErWaitSeverity.AMBER, entries[0].wait.severity)
+        assertTrue(entries[1].wait.isClosed)
+    }
+
+    @Test fun `parseHugRugChHtml parses Geneva crowding levels`() {
+        val sample = """
+            <div class="hug-rug-item"><div class="hug_rug_label"><a href="">HUG urgences adultes</a></div><div class="occupancy level-4"><div class="occupancy-status">Affluence élevée</div></div></div>
+        """.trimIndent()
+        val entries = HospitalWaitParsers.parseHugRugChHtml(sample, fetchedAtMs = 6_000L)
+        assertEquals(1, entries.size)
+        assertEquals("HUG urgences adultes", entries[0].name)
+        assertEquals("Affluence élevée", entries[0].wait.statusLabel)
+        assertEquals(ErWaitSeverity.RED, entries[0].wait.severity)
+    }
+
+    @Test fun `parseWaHealthAuHtml parses Western Australia ED wait table`() {
+        val sample = """
+            <tr><td class="Highlight " data-title="">Fiona Stanley Hospital</td><td class="" data-title="T4 ave wait mins">182</td><td class="" data-title="in ED waiting">57</td></tr>
+        """.trimIndent()
+        val entries = HospitalWaitParsers.parseWaHealthAuHtml(sample, fetchedAtMs = 7_000L)
+        assertEquals(1, entries.size)
+        assertEquals("Fiona Stanley Hospital", entries[0].name)
+        assertEquals(182, entries[0].wait.waitMinutes)
+        assertEquals(57, entries[0].wait.patientsWaiting)
+        assertEquals(ErWaitSeverity.RED, entries[0].wait.severity)
+    }
+
     @Test fun `region routing resolves Canadian provinces and UK`() {
         assertEquals("AB", HospitalWaitRepository.caProvinceFor(LatLng(53.5206, -113.5214)))
         assertEquals("ON", HospitalWaitRepository.caProvinceFor(LatLng(45.3923, -75.7219)))

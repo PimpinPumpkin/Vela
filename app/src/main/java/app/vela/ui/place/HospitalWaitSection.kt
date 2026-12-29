@@ -83,6 +83,7 @@ internal fun HospitalWaitSection(place: Place, dark: Boolean, ink: Color, dim: C
                 wait.waitMinutes != null -> formatErWaitMinutes(wait.waitMinutes)
                 wait.waitMinMinutes != null && wait.waitMaxMinutes != null ->
                     "${formatErWaitMinutes(wait.waitMinMinutes)} – ${formatErWaitMinutes(wait.waitMaxMinutes)}"
+                !wait.statusLabel.isNullOrBlank() -> wait.statusLabel
                 else -> null
             }
             if (headline != null) {

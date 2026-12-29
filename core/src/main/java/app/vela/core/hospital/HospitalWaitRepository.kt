@@ -38,6 +38,26 @@ class HospitalWaitRepository(
             val uk = loadFeed(UK_AE_URL) { HospitalWaitParsers.parseAeWaitTimesUkHtml(it, nowMs()) }
             matchHospitalEntry(placeName, location, uk)?.let { return it }
         }
+        // 4. United States (AdventHealth network): Epic MyChart EDWaitTimeWidget.
+        if ((cc == null || cc == "US") && placeName.contains("adventhealth", ignoreCase = true)) {
+            val us = loadFeed(ADVENTHEALTH_US_URL) { HospitalWaitParsers.parseAdventHealthHtml(it, nowMs()) }
+            matchHospitalEntry(placeName, location, us)?.let { return it }
+        }
+        // 5. Australia (Western Australia): WA Health live ED activity feed.
+        if ((cc == null || cc == "AU") && isInWaAustralia(location)) {
+            val wa = loadFeed(WA_HEALTH_AU_URL) { HospitalWaitParsers.parseWaHealthAuHtml(it, nowMs()) }
+            matchHospitalEntry(placeName, location, wa)?.let { return it }
+        }
+        // 6. New Zealand (Auckland / Northland): White Cross Urgent Care live wait times.
+        if ((cc == null || cc == "NZ") && isInNz(location)) {
+            val nz = loadFeed(WHITECROSS_NZ_URL) { HospitalWaitParsers.parseWhiteCrossNzHtml(it, nowMs()) }
+            matchHospitalEntry(placeName, location, nz)?.let { return it }
+        }
+        // 7. Switzerland (Geneva): Réseau Urgences Genève (HUG RUG) live crowding levels.
+        if ((cc == null || cc == "CH") && isInGeneva(location)) {
+            val ch = loadFeed(HUG_RUG_CH_URL) { HospitalWaitParsers.parseHugRugChHtml(it, nowMs()) }
+            matchHospitalEntry(placeName, location, ch)?.let { return it }
+        }
         return null
     }
 
@@ -65,6 +85,10 @@ class HospitalWaitRepository(
         internal const val AHS_URL = "https://www.albertahealthservices.ca/Webapps/WaitTimes/api/WaitTimes"
         internal const val ERSTAT_BASE = "https://api.erstat.ca/api/hospitals"
         internal const val UK_AE_URL = "https://aewaittimes.co.uk/"
+        internal const val ADVENTHEALTH_US_URL = "https://mychart.adventhealth.com/mychartprd/Scheduling/EDWaitTime/EDWaitTimeWidget"
+        internal const val WA_HEALTH_AU_URL = "https://www.health.wa.gov.au/Reports-and-publications/Emergency-Department-activity/Data?report=ed_activity_now"
+        internal const val WHITECROSS_NZ_URL = "https://www.whitecross.co.nz/urgent-care-wait-times"
+        internal const val HUG_RUG_CH_URL = "https://www.hug.ch/rug"
 
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
@@ -95,5 +119,14 @@ class HospitalWaitRepository(
 
         internal fun isInUk(p: LatLng): Boolean =
             p.lat in 49.8..60.9 && p.lng in -8.2..1.8
+
+        internal fun isInWaAustralia(p: LatLng): Boolean =
+            p.lat in -35.5..-13.5 && p.lng in 112.5..129.0
+
+        internal fun isInNz(p: LatLng): Boolean =
+            p.lat in -47.5..-34.0 && p.lng in 166.0..179.0
+
+        internal fun isInGeneva(p: LatLng): Boolean =
+            p.lat in 46.1..46.4 && p.lng in 5.9..6.4
     }
 }

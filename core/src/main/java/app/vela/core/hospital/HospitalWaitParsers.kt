@@ -149,6 +149,129 @@ internal object HospitalWaitParsers {
         return out
     }
 
+    private val ADVENT_RE = Regex(
+        """<span class="depDisplayName">\s*([^<]+?)\s*</span>\s*<div class="waitTimeSection"[^>]*>\s*<span class="waitTimeNumber">\s*(\d+)\s*</span>\s*<span class="waitTimeUnit">\s*([^<]*?)\s*</span>""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+
+    /** Parses AdventHealth US Epic MyChart EDWaitTimeWidget HTML. */
+    fun parseAdventHealthHtml(html: String, fetchedAtMs: Long): List<HospitalFeedEntry> {
+        val out = mutableListOf<HospitalFeedEntry>()
+        for (m in ADVENT_RE.findAll(html)) {
+            val name = decodeHtml(m.groupValues[1])
+            val rawNum = m.groupValues[2].toIntOrNull() ?: continue
+            val unit = m.groupValues[3].lowercase()
+            val mins = if (unit.contains("hr") || unit.contains("hour")) rawNum * 60 else rawNum
+            val wait = HospitalWait(
+                hospitalName = name,
+                waitMinutes = mins,
+                sourceName = "AdventHealth",
+                sourceUrl = "https://mychart.adventhealth.com/mychartprd/Scheduling/EDWaitTime/EDWaitTimeWidget",
+                fetchedAtMs = fetchedAtMs,
+            )
+            out += HospitalFeedEntry(name = name, location = null, wait = wait)
+        }
+        return out
+    }
+
+    private val WHITECROSS_RE = Regex(
+        """data-clinic-name="([^"]+)"[^>]*data-is-open="(True|False)"[^>]*data-coordinates="([^"]+)"[^>]*data-wait-time-score="([^"]*)"""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+
+    /** Parses White Cross Urgent Care (New Zealand) live wait times HTML. */
+    fun parseWhiteCrossNzHtml(html: String, fetchedAtMs: Long): List<HospitalFeedEntry> {
+        val out = mutableListOf<HospitalFeedEntry>()
+        for (m in WHITECROSS_RE.findAll(html)) {
+            val name = decodeHtml(m.groupValues[1])
+            val isOpen = m.groupValues[2].equals("true", ignoreCase = true)
+            val coords = m.groupValues[3].split(",")
+            val lat = coords.getOrNull(0)?.trim()?.toDoubleOrNull()
+            val lng = coords.getOrNull(1)?.trim()?.toDoubleOrNull()
+            val loc = if (lat != null && lng != null) LatLng(lat, lng) else null
+            val mins = m.groupValues[4].trim().toIntOrNull()
+            if (isOpen && mins == null) continue
+            val wait = HospitalWait(
+                hospitalName = name,
+                waitMinutes = if (isOpen) mins else null,
+                isClosed = !isOpen,
+                sourceName = "White Cross Urgent Care",
+                sourceUrl = "https://www.whitecross.co.nz/urgent-care-wait-times",
+                fetchedAtMs = fetchedAtMs,
+            )
+            if (wait.hasData) out += HospitalFeedEntry(name = name, location = loc, wait = wait)
+        }
+        return out
+    }
+
+    private val HUG_ITEM_RE = Regex(
+        """class="hug_rug_label"[^>]*>\s*(?:<a[^>]*>)?([^<]+)(?:</a>)?\s*</div>[\s\S]{0,1200}?occupancy level-(\d)[\s\S]{0,200}?occupancy-status">\s*([^<]+?)\s*</div>""",
+        setOf(RegexOption.IGNORE_CASE),
+    )
+
+    /** Parses Réseau Urgences Genève (HUG RUG, Switzerland) live crowding levels. */
+    fun parseHugRugChHtml(html: String, fetchedAtMs: Long): List<HospitalFeedEntry> {
+        val out = mutableListOf<HospitalFeedEntry>()
+        for (m in HUG_ITEM_RE.findAll(html)) {
+            val name = decodeHtml(m.groupValues[1])
+            val level = m.groupValues[2].toIntOrNull()
+            val status = decodeHtml(m.groupValues[3])
+            val sev = when (level) {
+                1, 2 -> ErWaitSeverity.GREEN
+                3 -> ErWaitSeverity.AMBER
+                4, 5 -> ErWaitSeverity.RED
+                else -> ErWaitSeverity.UNKNOWN
+            }
+            val wait = HospitalWait(
+                hospitalName = name,
+                waitMinutes = null,
+                statusLabel = status,
+                statusSeverity = sev,
+                sourceName = "Réseau Urgences Genève (HUG)",
+                sourceUrl = "https://www.hug.ch/rug",
+                fetchedAtMs = fetchedAtMs,
+            )
+            if (wait.hasData) out += HospitalFeedEntry(name = name, location = null, wait = wait)
+        }
+        return out
+    }
+
+    private val WA_HEALTH_RE = Regex(
+        """<td[^>]*data-title="">\s*([^<]+?)\s*</td>\s*<td[^>]*data-title="T4 ave wait mins">\s*(\d+|--|-)\s*</td>\s*<td[^>]*data-title="in ED waiting">\s*(\d+|--|-)\s*</td>""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+
+    /** Parses WA Health (Western Australia) live Emergency Department activity HTML table. */
+    fun parseWaHealthAuHtml(html: String, fetchedAtMs: Long): List<HospitalFeedEntry> {
+        val out = mutableListOf<HospitalFeedEntry>()
+        for (m in WA_HEALTH_RE.findAll(html)) {
+            val name = decodeHtml(m.groupValues[1])
+            val waitMins = m.groupValues[2].toIntOrNull()
+            val waiting = m.groupValues[3].toIntOrNull()
+            if (waitMins == null && waiting == null) continue
+            val wait = HospitalWait(
+                hospitalName = name,
+                waitMinutes = waitMins,
+                patientsWaiting = waiting,
+                sourceName = "WA Health",
+                sourceUrl = "https://www.health.wa.gov.au/Reports-and-publications/Emergency-Department-activity/Data?report=ed_activity_now",
+                fetchedAtMs = fetchedAtMs,
+            )
+            out += HospitalFeedEntry(name = name, location = null, wait = wait)
+        }
+        return out
+    }
+
+    private fun decodeHtml(s: String): String = s
+        .replace("&amp;", "&")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&quot;", "\"")
+        .replace("&#x14C;", "Ō")
+        .replace("&#x101;", "ā")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
     private fun JsonObject.str(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it != "null" }
 

@@ -34,6 +34,8 @@ data class HospitalWait(
     val waitMaxMinutes: Int? = null,
     val patientsWaiting: Int? = null,
     val category: String? = null,
+    val statusLabel: String? = null,
+    val statusSeverity: ErWaitSeverity? = null,
     val isClosed: Boolean = false,
     val isEstimate: Boolean = false,
     val note: String? = null,
@@ -42,10 +44,14 @@ data class HospitalWait(
     val fetchedAtMs: Long,
 ) {
     val severity: ErWaitSeverity
-        get() = if (isClosed) ErWaitSeverity.UNKNOWN else ErWaitSeverity.ofMinutes(waitMinutes ?: waitMaxMinutes ?: waitMinMinutes)
+        get() = when {
+            isClosed -> ErWaitSeverity.UNKNOWN
+            statusSeverity != null -> statusSeverity
+            else -> ErWaitSeverity.ofMinutes(waitMinutes ?: waitMaxMinutes ?: waitMinMinutes)
+        }
 
     val hasData: Boolean
-        get() = isClosed || waitMinutes != null || waitMinMinutes != null || waitMaxMinutes != null || patientsWaiting != null
+        get() = isClosed || waitMinutes != null || waitMinMinutes != null || waitMaxMinutes != null || patientsWaiting != null || !statusLabel.isNullOrBlank()
 }
 
 /** One facility record parsed from a live wait-time feed, before matching to a specific [app.vela.core.model.Place]. */
@@ -147,7 +153,8 @@ fun matchHospitalEntry(
             placeTokens.intersect(entryTokens).size
         } else 0
         val exactNorm = placeName.trim().equals(entry.name.trim(), ignoreCase = true)
-        val matched = exactNorm || dist <= 350.0 || (dist <= 2_000.0 && overlap > 0)
+        val noCoordMatch = entry.location == null && overlap >= 2
+        val matched = exactNorm || noCoordMatch || dist <= 350.0 || (dist <= 2_000.0 && overlap > 0)
         if (!matched) continue
         // Prefer closer + higher name overlap; live data beats modeled estimates on a tie.
         val score = dist - overlap * 250.0 - (if (exactNorm) 1_000.0 else 0.0) + (if (entry.wait.isEstimate) 150.0 else 0.0)
