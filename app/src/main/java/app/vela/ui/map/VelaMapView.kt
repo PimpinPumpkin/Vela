@@ -4775,8 +4775,21 @@ fun VelaMapView(
                         ).filter { id -> tapStyle.getLayer(id) != null }
                     val underFinger = if (bizIconLayers.isEmpty()) emptyList() else
                         runCatching { map.queryRenderedFeatures(p, *bizIconLayers.toTypedArray()) }.getOrNull().orEmpty()
+                    val navPoiLayers = if (tapStyle == null) emptyList() else (
+                        listOf(AMBIENT_LAYER, AMBIENT_DOT_LAYER, OSM_STATIONS_LAYER) +
+                            tapStyle.layers.map { l -> l.id }.filter { id -> id.startsWith("vela-places-") } +
+                            OSM_POI_LAYERS +
+                            listOf("airport")
+                        ).filter { id -> tapStyle.getLayer(id) != null }
+                    // During active navigation only real POI icons/dots can be offered as stops —
+                    // never street turn bubbles, cross-street bubbles, road names, or area labels
+                    // (matching Google Maps).
+                    val fallbackPool = if (navModeHolder.value) {
+                        if (navPoiLayers.isEmpty()) emptyList()
+                        else runCatching { map.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), *navPoiLayers.toTypedArray()) }.getOrNull().orEmpty()
+                    } else feats
                     // Dots stay tappable, and so does a tap a hair off an icon: the pixel answer is
-                    // used only when it actually holds a named place, otherwise the old box rules run.
+                    // used only when it actually holds a named place, otherwise the box rules run.
                     val bizPool = underFinger.takeIf { u ->
                         u.any { f ->
                             f.geometry() is Point &&
@@ -4784,7 +4797,7 @@ fun VelaMapView(
                                     f.hasProperty(k) && !f.getStringProperty(k).isNullOrBlank()
                                 }
                         }
-                    } ?: feats
+                    } ?: fallbackPool
                     val amb = bizPool.filter { it.hasProperty(AMBIENT_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Tap a grayed alternate route line to switch to it (Google-style).
                     val altHit = map.queryRenderedFeatures(
@@ -4803,7 +4816,8 @@ fun VelaMapView(
                         .filter {
                             it.geometry() is Point && nameOf(it) != null &&
                                 !it.hasProperty(AMBIENT_INDEX_PROP) && !it.hasProperty(MARKER_INDEX_PROP) &&
-                                !it.hasProperty(TRANSIT_STOP_INDEX_PROP)
+                                !it.hasProperty(TRANSIT_STOP_INDEX_PROP) &&
+                                !isNavCalloutFeature(it)
                         }
                         .minByOrNull(::screenDist2)
                     // The stop wins only when it really is the icon under the finger.
@@ -7919,6 +7933,10 @@ private const val NAV_TURN_LAYER = MapLayerOrder.NAV_TURN
 private const val NAV_TURN_NUDGE_DP = 32.0
 private const val NAV_TURN_CARD_LAYER = MapLayerOrder.NAV_TURN_CARD
 private const val NAV_TURN_CARD_IMG = "vela-nav-turn-card" // + "-" + side: the bubble of a turn at a light or stop sign
+/** True for nav turn/cross-street bubble features so a tap never treats a street bubble as a POI. */
+internal fun isNavCalloutFeature(f: Feature): Boolean =
+    f.hasProperty(NAV_TURN_CARD_PROP) || f.hasProperty(NAV_XLABEL_AT_PROP) || f.hasProperty("side")
+
 private const val NAV_TURN_CARD_PROP = "card" // that image's id, on the feature of a turn at a light or stop sign
 private const val NAV_TURN_TEXT_DP = 13.5f // the turn bubble's text size
 private const val NAV_TURN_MAX_EM = 12f // the turn bubble's line width limit for the name, em
