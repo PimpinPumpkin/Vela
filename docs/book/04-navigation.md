@@ -1129,15 +1129,17 @@ and takes you on from where you are, since leaving the detour's stretch declines
 never spoken, listed or shown as a divider. The stops editor sees only the visible stops,
 and the silent ones still ahead are put back in route order on Done.
 
-**Closing soon.** When a drive starts (`NavController.maybeWarnClosingSoon`), a place that
-closes less than an hour after you arrive, or before you arrive, gets one warning: "<place>
-closes at 9:00 PM and you arrive around 8:40 PM". It is shown for 15 seconds, spoken, and sent
-to the car screen. In English the voice says a time on the hour as "nine PM", and on the 24-hour
-clock as "twenty one hundred", with 00:00 as "midnight".
+**Closed places.** When a drive starts (`NavController.maybeWarnClosingSoon`), a place that is
+closed when you get there, or closes less than an hour after, gets a card at the bottom in place
+of the bar: "<place> is closed today", "<place> closes at 9:00 PM, before you arrive around
+9:10 PM" and the like, spoken once and sent to the car screen. **Continue** fills as a countdown
+and the card leaves after 6 seconds; **Exit** ends the drive. A place closed now that opens before
+you arrive gets nothing. In English the voice says a time on the hour as "nine PM", and on the
+24-hour clock as "twenty one hundred", with 00:00 as "midnight".
 
 - Stops are checked in order, then the destination. Only the first problem is warned about.
-- The closing time is read from the place's own status text. A place with none is never warned
-  about.
+- The hours are the place's weekly hours on its own clock, with its holiday hours; where they do
+  not parse, its status text. A place with neither is never warned about.
 - The destination is checked only when the selected place is within 200 m of the route's end.
 - A stop's arrival is the trip's time less the time past its mark (`stopArrivals`), the same
   figure the bar shows for the stop: the route's own leg times when it carries them, else the

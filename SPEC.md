@@ -407,6 +407,8 @@ Results are at `root[64][i]`, and each entry's place node is `[1]`. The keys are
 | `phone` | `[1][178][0][0]` | |
 | `priceText` | `[1][4][2]` | a range such as "$10-20"; `SearchParser.priceLevelOf` derives the 1 to 4 level |
 | `fuelPrice` | `[1][88][0]` | "$5.34/Regular" on US stations; on UK ones a label ("Diesel fuel") the digit gate rejects, and 5.8 fills the price. Kept only when `placeType` is `TYPE_GAS_STATION`, or with no type when it has a currency sign (`fuelPriceOf`): a vacation rental has "Sleeps 6" there |
+| `zone` | `[1][30]` | the place's IANA zone id ("Europe/London"); calibration key `zone`. `PlaceZoneParser` feeds it to `PlaceZones` |
+| `zoneRules` | `[0][5][1][0]` | on a focused result: `[id, names, standardOffsetMinutes, [utcHour, dstMinutes, ...]]`, the zone's own rules (`PlaceZone.fromBlock`); calibration key `zoneRules` |
 | `placeType` | `[1][88][1]` | `SearchResult.TYPE_<KIND>`, language-independent; null when the block is empty |
 | `countryCode` | `[1][88][2][1]` | two letters ("GB", "FR") |
 | `region` | `[1][243]` | the place's country, two letters; absent on a business that hides its address |
@@ -513,6 +515,27 @@ This runs with the search when Settings > Search "Find other locations automatic
 the reply returns `SearchResult.focus`, the list ends in a "Show other locations" row
 (`MapUiState.resultsBranches`), and the tap calls `searchBranches` and frames every branch
 (`resultsBranchesLoaded` lifts the hold-view rule).
+
+#### A place's own clock
+
+`PlaceZones` (`core/util/PlaceZone.kt`) holds the time zone of every place a reply described this
+session, so a time can be read in the place's clock and not the phone's. `PlaceZoneParser` fills it
+from each search reply: the zone id per result, and on a focused result the zone's rules block. A
+zone is looked up by feature id, else by the nearest described place within 60 km, else it is
+unknown and the caller keeps the phone's clock. Offsets follow Google's rules from their first
+transition on, so a phone with a stale zone database stays right after a law change; before that
+the phone's table for the id answers. `PlaceZone.epochSec` inverts `localDateTime`, taking the later
+instant in a repeated hour and the instant after the jump in a skipped one. The table keeps at most
+2,000 feature ids and 300 location samples (one per 0.05 degree cell and zone) and is never
+written to disk.
+
+Hours are judged on that clock: the place sheet's "Open · Closes 9 PM" from the weekly hours, the Open
+now filter and "Include places opening soon" (`PlaceZones.localClock`), and the warning that a place
+closes before you arrive. For a place no reply has described, the sheet uses the one zone of the
+country it lies in (`SingleZoneCountry`: 150 countries and territories with a single clock, placed by
+the Natural Earth outlines of `SafetyCountryOutlines`), else the phone's clock. A country with several
+zones is not in that table. Both outline files are corrected in three places against Natural Earth's default: Crimea
+lies in Ukraine (by Natural Earth's Ukrainian file), Narva in Estonia and Heihe in China (by geoBoundaries).
 
 ### 3.3 Hours node
 
@@ -2776,6 +2799,14 @@ During a drive:
   stop's time, distance and arrival with "To <stop>" after them, and the car's travel estimate is
   the stop's (named with `TravelEstimate.setTripText` from car API 5), its `Trip` listing the stop
   and then the trip's end as destinations in order of arrival.
+- The arrival clock (`formatArrivalClock`, `core/util/ArrivalClock`) is read in the destination's own
+  time zone, as Google's does. `NavController` sets `ArrivalClock.destination` at a start and at a
+  demo drive (`ArrivalClock.zoneForDestination`) from `PlaceZones` (the picked place when it is within
+  1 km of the destination, else the nearest described place) and `stopNav` clears it. When the zone's offset at the arrival instant differs
+  from the phone's offset now, the time carries a suffix: the platform's short zone name ("PST",
+  "EDT") where the locale has one, else "GMT+9", "GMT+5:30", "GMT-3". The phone's offset is read
+  at the call, the destination's at the arrival instant, so a daylight change on the way moves the
+  clock and the suffix. With no known zone the phone's clock is shown with no suffix.
 
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm
@@ -2787,12 +2818,36 @@ and a stop that jumped the queue could not be undone without it. The tapped-plac
 "adds N min" prices the drive with the place last too. The planning pick (`beginPickStop`) is
 not used during a drive, because the search page is never drawn then.
 
-Closing-soon warning (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
-checked at its own arrival, then the destination. Only the first place that closes within 60
-minutes after arrival, or before it, is spoken. A stop's arrival (`stopArrivals`) is Google's
-time for the legs up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the
-trip's time less the time beyond the stop's mark (`secondsBeyond`). A stop added during the
-drive is checked on the replanned route, waited for up to 20 s.
+Closed-place card (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
+checked at its own arrival, then the destination; only the first problem gets a card, which is
+also spoken and sent to the car. A stop's arrival (`stopArrivals`) is Google's time for the legs
+up to it (`NavEngine.legSecondsTo`), or, on a route with no leg times, the trip's time less the
+time beyond the stop's mark (`secondsBeyond`). A stop added during the drive is checked on the
+replanned route, waited for up to 20 s.
+
+`ArrivalHours.check` (core) decides, on the place's own clock (`PlaceZones.localNow`):
+
+| Card | When |
+|---|---|
+| "<place> is permanently closed", "is temporarily closed" | Google marks the place so |
+| "<place> closes at 9:00 PM and you arrive around 8:40 PM" | open on arrival, less than 60 minutes left |
+| "<place> closes at 9:00 PM, before you arrive around 9:10 PM" | it closes between now and the arrival |
+| "<place> is closed today" | arrival today, and today has no opening hours |
+| "<place> is closed now" | closed now and still closed on arrival, otherwise |
+| no card | open on arrival (also when it opens on the way), or hours unknown |
+
+The weekly hours answer (`OpeningHours.week`: holiday lines, ranges past midnight, round-the-clock
+days joined). Lines that do not parse (another language) or a week missing a day fall back to
+Google's status text (`ClosingTime`), which can name a closing or an opening but not "today".
+A status that says closed during hours the week calls open wins (a closure the week does not
+show), unless the opening it names has just passed (the status was read before the doors opened).
+
+The card (`DriveCard`, `DriveCards`) stands in place of the bottom bar, which `NavControls` draws
+again when it goes, so the buttons above the bar rise with it. Closed and closing-soon cards show
+"Estimated arrival at <time>" on a muted second line under the title. Continue fills from left to
+right across 94% of the 6 s the card stands (5.64 s) and the card leaves at 6 s, or at once on
+Continue; Exit ends the drive. Moving the map does not stop the count. It slides in over 100 ms
+and out over 80 ms.
 
 #### Drive options
 
