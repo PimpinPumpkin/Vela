@@ -60,7 +60,7 @@ object TrafficTiles : Interceptor {
     private val desk = Semaphore(if (LowRamMode.enabled) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
 
     // Keep at most two idle pictures (1.25 MiB each). All four quarters are overwritten before use.
-    private val idle = ArrayBlockingQueue<TrafficPicture>(2).apply { MemoryPressure.register { clear() } }
+    private val idle = ArrayBlockingQueue<TrafficPicture>(2)
 
     @Volatile var onNewLevel: ((z: Int) -> Unit)? = null
     private data class Key(val z: Int, val x: Int, val y: Int)
@@ -70,8 +70,12 @@ object TrafficTiles : Interceptor {
     }
     private const val MADE_KEPT = 48
 
-    private val ways = object : LinkedHashMap<Key, List<MvtLines.Raw>>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, List<MvtLines.Raw>>) = size > (if (LowRamMode.enabled) 2 else 6)
+    private val ways = Roads { z, x, y -> roadTile(z, x, y)?.let(TrafficLines::ways) }
+    init {
+        MemoryPressure.register { level ->
+            idle.clear()
+            if (MemoryPressure.isSevere(level)) clearRoads()
+        }
     }
     private val together = Together<Key>({ AppTune.value("trafficTogetherMs", 400.0).coerceIn(0.0, 2000.0).toLong() }) { z, tiles, beganNs ->
         // A level already on the map near here is being filled in or refreshed, not coming in.
@@ -94,9 +98,13 @@ object TrafficTiles : Interceptor {
 
     fun cacheDir(context: Context) = File(context.cacheDir, "traffic-roads")
 
-    fun clearCache() {
-        synchronized(ways) { ways.clear() }
+    private fun clearRoads() {
+        ways.clear()
         synchronized(made) { made.clear() }
+    }
+
+    fun clearCache() {
+        clearRoads()
         runCatching { roads?.cache?.evictAll() }
     }
 
@@ -131,7 +139,7 @@ object TrafficTiles : Interceptor {
         val quarters = List(4) { 2 * x + (it and 1) to 2 * y + (it shr 1) }
         val pictures = quarters.map { (a, b) -> cal.trafficLineTile(z + 1, a, b) }
         val parts = Parts(http, (pictures + cal.trafficIncidentTiles(z + 1, quarters)).map(::request))
-        val ways = ways(z, x, y)
+        val ways = ways.get(z, x, y)
         val roadsIn = System.nanoTime()
         val got = parts.await(call)
         val allIn = System.nanoTime()
@@ -201,17 +209,38 @@ object TrafficTiles : Interceptor {
         }.tag(GoogleUsage.Kind::class.java, GoogleUsage.Kind("traffic")).build()
     }
 
-    private fun ways(z: Int, x: Int, y: Int): List<MvtLines.Raw>? {
-        val up = z - minOf(z, ROAD_ZOOM)
-        val key = Key(z - up, x shr up, y shr up)
-        synchronized(ways) { ways[key] }?.let { return it }
-        val read = TrafficLines.ways(roadTile(key) ?: return null)
-        synchronized(ways) { ways[key] = read }
-        return read
+    // Four z15 tiles can arrive together. Share their z14 read and decode without locking other tiles.
+    internal class Roads(private val load: (Int, Int, Int) -> List<MvtLines.Raw>?) {
+        // Evict only completed tiles. A slow read stays shared even if its neighbors fill the cache.
+        private val pending = HashMap<Key, Lazy<List<MvtLines.Raw>?>>()
+        private val tiles = object : LinkedHashMap<Key, List<MvtLines.Raw>>(8, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, List<MvtLines.Raw>>) =
+                size > (if (LowRamMode.enabled) 2 else 6)
+        }
+
+        fun get(z: Int, x: Int, y: Int): List<MvtLines.Raw>? {
+            val up = z - minOf(z, ROAD_ZOOM)
+            val key = Key(z - up, x shr up, y shr up)
+            val tile = synchronized(this) {
+                tiles[key]?.let { return it }
+                pending.getOrPut(key) { lazy { load(key.z, key.x, key.y) } }
+            }
+            try {
+                return tile.value
+            } finally {
+                synchronized(this) {
+                    if (pending.remove(key, tile) && tile.isInitialized()) tile.value?.let { tiles[key] = it }
+                }
+            }
+        }
+
+        @Synchronized fun clear() {
+            pending.clear()
+            tiles.clear()
+        }
     }
 
-    private fun roadTile(key: Key): ByteArray? {
-        val (rz, rx, ry) = key
+    private fun roadTile(rz: Int, rx: Int, ry: Int): ByteArray? {
         LocalBasemapTiles.local(rz, rx, ry)?.let { return it }
         val template = runBlocking { RoadNameTileSource.template() } ?: return null
         val url = template.replace("{z}", "$rz").replace("{x}", "$rx").replace("{y}", "$ry")

@@ -8891,7 +8891,8 @@ bands swelling during pinches and shrinking tile by tile as replacements load.
   Assign each band to the best matching road, drop runs under 4 points, fill obscured gaps up to
   9 points and extend 6 points past tile edges to prevent seams.
 - Motorway and trunk start at z5, primary z8, secondary z10, tertiary z12, ramps z13, streets z14.
-  Match near band pixels only. Cache six decoded road tiles for reuse beyond z14. Build 2–4 tiles
+  Match near band pixels only. The four z15 children share the read and decode of their z14 road
+  tile. Keep six decoded tiles and drop them under memory pressure. Build 2–4 tiles
   concurrently below map thread priority. Reuse up to two idle pictures (about 2.5 MiB total)
   until memory pressure. Low-memory phones cache two road tiles, build two at a time and retain
   no idle pictures.
