@@ -451,7 +451,9 @@ data class Route(
 
     /** Computed on the phone, no live traffic possible. */
     val isOffline: Boolean get() = offline || source == RouteSource.OBF || source == RouteSource.GRAPHHOPPER
-    val maneuvers: List<Maneuver> get() = legs.flatMap { it.maneuvers }
+
+    // Read on every fix. The legs belong to this route, so flatten only once, when needed.
+    val maneuvers: List<Maneuver> = legs.singleOrNull()?.maneuvers ?: legs.flatMap { it.maneuvers }
 
     /** Google's typical low→high spread, when present (and actually a spread, not a
      *  degenerate point) — drives the depart-time chooser's "usually X–Y" hint. */

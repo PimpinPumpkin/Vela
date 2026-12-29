@@ -1323,7 +1323,7 @@ internal class NavController(
             val step = minOf(drSpeed * dt, (drCapM - drProgressM).coerceAtLeast(0.0))
             drProgressM += step
             drTotalM += step
-            val pt = pointAlongPolyline(route.polyline, drProgressM) ?: continue
+            val pt = app.vela.core.nav.NavEngine.pointAlong(route.polyline, drProgressM) ?: continue
             _state.update {
                 it.copy(
                     myLocation = pt, mySpeed = drSpeed.toFloat(), mySpeedRaw = null,
@@ -1336,26 +1336,6 @@ internal class NavController(
             tripStore.recordInput('d', pt, drSpeed, null, null) // the drive's record (TripLog `N`)
             navSession.onLocation(pt, app.vela.ui.Units.imperial.value, drSpeed, fromFix = false)
         }
-    }
-
-    /** The point [m] meters along [poly] (clamped to the ends). Linear walk - called at 1 Hz. */
-    private fun pointAlongPolyline(poly: List<LatLng>, m: Double): LatLng? {
-        if (poly.size < 2) return null
-        if (m <= 0.0) return poly.first()
-        var acc = 0.0
-        for (i in 1 until poly.size) {
-            val seg = poly[i - 1].distanceTo(poly[i])
-            if (seg <= 0.0) continue
-            if (acc + seg >= m) {
-                val f = ((m - acc) / seg).coerceIn(0.0, 1.0)
-                return LatLng(
-                    poly[i - 1].lat + (poly[i].lat - poly[i - 1].lat) * f,
-                    poly[i - 1].lng + (poly[i].lng - poly[i - 1].lng) * f,
-                )
-            }
-            acc += seg
-        }
-        return poly.last()
     }
 
     private var navControlsJob: Job? = null

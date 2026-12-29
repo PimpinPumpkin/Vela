@@ -13,6 +13,25 @@ class RouteProjectionTest {
     private val poly = (0..10).map { LatLng(38.5449, -121.7405 + it * 0.0115) }
     private val cum = RouteProjection.cumulative(poly)
 
+    @Test fun `dead reckoning skips repeated vertices and stops at the end`() {
+        assertNull(NavEngine.pointAlong(poly.take(1), 10.0))
+        val line = listOf(poly[0], poly[0], poly[1], poly[1])
+        assertEquals(poly[0], NavEngine.pointAlong(line, 0.0))
+        assertEquals((poly[0].lng + poly[1].lng) / 2, NavEngine.pointAlong(line, cum[1] / 2)!!.lng, 1e-12)
+        assertEquals(poly[1], NavEngine.pointAlong(line, cum[1] + 1.0))
+    }
+
+    @Test fun `the projection window includes segments touching either edge`() {
+        val line = listOf(poly[0], poly[1], poly[1], poly[2])
+        val marks = RouteProjection.cumulative(line)
+        for (p in listOf(line.first(), line.last())) {
+            assertEquals(0.0, NavEngine.projectAlong(line, marks, p, marks[1], marks[1]).second, 0.0)
+        }
+        val past = marks.last() + 1.0
+        assertEquals(marks.last() to Double.MAX_VALUE, NavEngine.projectAlong(line, marks, line.last(), past, past))
+        assertEquals(marks[1] to Double.MAX_VALUE, NavEngine.projectNearAnchor(line, marks, line.last(), marks[1], capM = 0.0))
+    }
+
     @Test fun `a point on the route is placed at its distance along it`() {
         assertEquals(cum[3], RouteProjection.alongMeters(poly, cum, poly[3])!!, 5.0)
     }
