@@ -2061,7 +2061,9 @@ fun VelaMapView(
         runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
     }
     // Dial driveHandNames 0 keeps the drive's quiet map when it is moved.
-    val movedByHand = driveLive && navDriveMode && (!navFollowing || navPinched.value) && app.vela.ui.AppTune.on("driveHandNames", true)
+    // Suppressed while search-along-route pins or a stop offer are on screen so road labels do not sit across result price pills.
+    val movedByHand = driveLive && navDriveMode && (!navFollowing || navPinched.value) &&
+        markers.isEmpty() && candidatePin == null && app.vela.ui.AppTune.on("driveHandNames", true)
     LaunchedEffect(movedByHand, styleRef) {
         driveByHand = movedByHand
         styleRef?.let { runCatching { applyOpenPlacesHidden(it) } }

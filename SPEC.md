@@ -5284,7 +5284,8 @@ for far tiles (4.7b, Tile level of detail) and the heat cap.
   among the places. From MapLibre zoom 14 in, the name bubbles stay; farther out they go and
   road shields show. Neighborhood and quarter names show below zoom 15, and the basemap's park
   names (`poi` class park) from 14, where its tiles carry them. Dial `driveHandNames` 0 keeps
-  the quiet map. Street names are short ("E 8th St"), 11 dp in the app's face, each street once or twice, the second across the route, never on the route, none
+  the quiet map, and hand names stay hidden while search-along-route results or a stop offer are on
+  screen so road labels do not sit across result pins. Street names are short ("E 8th St"), 11 dp in the app's face, each street once or twice, the second across the route, never on the route, none
   over another, over a place's name or under the drive's buttons: from zoom 14.5 in only trunk,
   primary and secondary streets (9 names at most), from 13.5 to 14.5 every named street, those by
   the route first (18), farther out the main ones (13).
