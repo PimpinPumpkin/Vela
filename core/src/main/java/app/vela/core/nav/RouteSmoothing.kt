@@ -2,7 +2,6 @@ package app.vela.core.nav
 
 import app.vela.core.model.LatLng
 import app.vela.core.model.bearingTo
-import app.vela.core.model.distanceTo
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sqrt
@@ -41,25 +40,25 @@ object RouteSmoothing {
     const val ZIG_TURN_DEG = 15.0
     const val ZIG_DEV_M = 4.0
 
-    fun straightenJogs(poly: List<LatLng>): List<LatLng> = removeZigzags(straightenMedianJogs(poly))
+    fun straightenJogs(poly: List<LatLng>, cum: DoubleArray = RouteProjection.cumulative(poly)): List<LatLng> =
+        removeZigzags(straightenMedianJogs(poly, cum = cum))
 
     /**
      * For each vertex of [smoothed], how far along [original] it sits. Every rule here only drops
      * vertices, so a smoothed line's vertices are the original's own, in order. Null when one is
-     * not found (a line that was not made from [original]).
+     * not found (a line that was not made from [original]). The unchanged line shares [cum].
      */
-    fun alongOriginal(original: List<LatLng>, smoothed: List<LatLng>): DoubleArray? {
+    fun alongOriginal(
+        original: List<LatLng>, smoothed: List<LatLng>, cum: DoubleArray = RouteProjection.cumulative(original),
+    ): DoubleArray? {
         if (original.isEmpty() || smoothed.isEmpty()) return null
+        if (smoothed === original) return cum
         val out = DoubleArray(smoothed.size)
         var k = 0
-        var run = 0.0
         for (j in smoothed.indices) {
-            while (k < original.size && original[k] !== smoothed[j]) {
-                if (k + 1 < original.size) run += original[k].distanceTo(original[k + 1])
-                k++
-            }
+            while (k < original.size && original[k] !== smoothed[j]) k++
             if (k >= original.size) return null
-            out[j] = run
+            out[j] = cum[k]
         }
         return out
     }
@@ -290,10 +289,12 @@ object RouteSmoothing {
     /** The drawn line's jog rule: [straightenMedianJogs] limited to traffic-circle-sized bulges. */
     fun straightenCircles(poly: List<LatLng>): List<LatLng> = straightenMedianJogs(poly, CIRCLE_MAX_SPAN_M, CIRCLE_MAX_JOG_M)
 
-    fun straightenMedianJogs(poly: List<LatLng>, maxSpanM: Double = MAX_SPAN_M, maxJogM: Double = MAX_JOG_M): List<LatLng> {
+    fun straightenMedianJogs(
+        poly: List<LatLng>, maxSpanM: Double = MAX_SPAN_M, maxJogM: Double = MAX_JOG_M,
+        cum: DoubleArray = RouteProjection.cumulative(poly),
+    ): List<LatLng> {
         if (poly.size < 4) return poly
         val n = poly.size
-        val cum = RouteProjection.cumulative(poly)
         val out = ArrayList<LatLng>(n)
         out += poly[0]
         var i = 0
@@ -301,7 +302,7 @@ object RouteSmoothing {
             val best = jogEnd(poly, cum, i, maxSpanM, maxJogM)
             if (best > 0) { out += poly[best]; i = best } else { out += poly[i + 1]; i++ }
         }
-        return out
+        return if (out.size == n) poly else out
     }
 
     /**

@@ -3722,7 +3722,7 @@ private fun MapSurface(
         replaySpeedup = if (state.replaying && !state.demoDriving) (if (state.replayPaused) 0f else state.replaySpeed)
             else if (state.demoDriving) (app.vela.ui.AppTune.local("demoSpeedup")?.toFloat()?.takeIf { it > 1f } ?: 1f) else 1f,
         replaying = state.replaying,
-        compassHeading = state.compassHeading,
+        compassHeadingHolder = vm.compassHeading,
         locationStale = state.myLocationStale,
         cameraTarget = state.center,
         cameraTargetZoom = state.centerZoom,
@@ -3739,7 +3739,7 @@ private fun MapSurface(
         routeDashed = state.travelMode == app.vela.core.model.TravelMode.WALK ||
             state.travelMode == app.vela.core.model.TravelMode.BICYCLE,
         // Paused: one color end to end, no traffic colors over the lavender.
-        routeTrafficSpans = if (state.navPaused) emptyList() else routeTrafficSpans(state.activeRoute),
+        routeTrafficSpans = if (state.navPaused) emptyList() else remember(state.activeRoute) { routeTrafficSpans(state.activeRoute) },
         // The expanded transit row's legs (issue #233) while the chooser owns the map, and the
         // WHOLE guided itinerary during step-by-step transit nav (issue #232) — there the camera
         // frames the CURRENT leg and re-frames as Next/auto-advance moves through the trip.

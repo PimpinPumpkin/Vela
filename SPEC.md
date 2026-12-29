@@ -5588,8 +5588,9 @@ MapScreen reads the sheet's edge and the puck's screen position through `SheetEd
 `PuckScreen`: composition sees threshold booleans and layout reads the position. Also gated: the
 speed readout recomposes on a new digit only; a newly closed place updates the places filter,
 not the sources; the nav notification re-posts only when what it shows changes (`notifKey`); the
-screen-on flag drops while a drive is paused; the compass sensor is registered only on the bare
-map in the foreground; the last-known position is written at most once a minute or after 100 m
+screen-on flag drops while a drive is paused. The compass runs in the foreground for browsing
+and walking. The map reads `MapViewModel.compassHeading` directly so turning the phone does
+not recompose `MapScreen`. The last-known position is written at most once a minute or after 100 m
 (`LocationProvider`); the voice's AudioTrack is paused after each prompt; the day and night
 theme ticker waits in the background.
 

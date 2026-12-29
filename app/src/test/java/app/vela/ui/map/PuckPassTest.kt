@@ -30,6 +30,16 @@ class PuckPassTest {
 
     private val car = LatLng(38.5460, -121.7405)
 
+    @Test
+    fun theWindowIncludesBothEdgesEvenWithRepeatedVertices() {
+        val line = listOf(start, turn, turn, turn, turn, turn, start)
+        val c = cum(line)
+        val edge = c[1]
+        assertEquals(0f, snapToRouteWindowed(car, null, line, c, edge, edge)!!.second, 0.01f)
+        assertEquals(180f, snapToRouteWindowed(car, 180f, line, c, edge, edge)!!.second, 0.01f)
+        assertNull(snapToRouteWindowed(car, null, line, c, c.last() + 1, Double.POSITIVE_INFINITY))
+    }
+
     @After
     fun clear() {
         TuneOverride.reader = null

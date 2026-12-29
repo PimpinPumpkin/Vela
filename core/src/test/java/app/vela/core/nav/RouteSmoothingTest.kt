@@ -5,6 +5,7 @@ import app.vela.core.model.destinationPoint
 import app.vela.core.model.distanceTo
 import app.vela.core.model.bearingTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,9 +57,11 @@ class RouteSmoothingTest {
     @Test fun `a real right turn keeps its corner`() {
         val poly = walk(90.0 to 200.0, 180.0 to 200.0)
         val corner = poly[20]
-        val out = RouteSmoothing.straightenJogs(poly)
+        val cum = RouteProjection.cumulative(poly)
+        val out = RouteSmoothing.straightenJogs(poly, cum)
         assertTrue("corner kept", out.any { it.distanceTo(corner) < 0.5 })
-        assertEquals(poly, out)
+        assertSame(poly, out)
+        assertSame(cum, RouteSmoothing.alongOriginal(poly, out, cum))
     }
 
     @Test fun `a gentle curve is not flattened`() {
@@ -197,11 +200,11 @@ class RouteSmoothingTest {
         // Three median jogs near the start (each 10 m to the side), then 3 km of straight road.
         val jog = arrayOf(31.0 to 11.6, 90.0 to 40.0, 149.0 to 11.6)
         val poly = walk(90.0 to 200.0, *jog, 90.0 to 200.0, *jog, 90.0 to 200.0, *jog, 90.0 to 3000.0)
-        val smooth = RouteSmoothing.straightenJogs(poly)
+        val polyCum = RouteProjection.cumulative(poly)
+        val smooth = RouteSmoothing.straightenJogs(poly, polyCum)
         assertTrue("the jogs were straightened", smooth.size < poly.size)
-        val at = RouteSmoothing.alongOriginal(poly, smooth)!!
+        val at = RouteSmoothing.alongOriginal(poly, smooth, polyCum)!!
         val cum = DoubleArray(smooth.size).also { for (k in 1 until smooth.size) it[k] = it[k - 1] + smooth[k - 1].distanceTo(smooth[k]) }
-        val polyCum = DoubleArray(poly.size).also { for (k in 1 until poly.size) it[k] = it[k - 1] + poly[k - 1].distanceTo(poly[k]) }
         fun at(line: List<LatLng>, c: DoubleArray, m: Double): LatLng {
             var k = 1
             while (k < c.size - 1 && c[k] < m) k++

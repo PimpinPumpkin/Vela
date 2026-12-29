@@ -925,7 +925,7 @@ fun VelaMapView(
     // pulsing mph" replay artifact. At speedup=1 every formula is byte-identical to before.
     replaySpeedup: Float = 1f,
     replaying: Boolean = false, // trip replay: synthetic fixes, so LIVE sensors must stay out of the puck
-    compassHeading: Float? = null, // device facing (sensor); points the browse cone when stopped
+    compassHeadingHolder: androidx.compose.runtime.State<Float?>,
     locationStale: Boolean = false,
     cameraTarget: LatLng?,
     cameraTargetZoom: Double? = null, // deep-link z= override for the target fly (null = default framing)
@@ -1293,7 +1293,6 @@ fun VelaMapView(
     // [0] 1 while the snap's offset moves the dot (`roadSnapOff` not set), [1] the heading the
     // road steers the view by (`roadHeading`, #1131), NaN while the course does.
     val snapUse = remember { doubleArrayOf(1.0, Double.NaN) }
-    val compassHeadingHolder = rememberUpdatedState(compassHeading) // device facing, for the beam
     val driveFollowingHolder = rememberUpdatedState(driveFollowing)
     val navFreeHolder = rememberUpdatedState(navFreeDrawn)
     val browseCam = remember { doubleArrayOf(Double.NaN, Double.NaN) } // eased free-drive camera [lat,lng]; NaN = re-seed
@@ -1761,9 +1760,9 @@ fun VelaMapView(
     // the line stays on the carriageway, because straightened it sat on the median. `puckAt` maps
     // a distance on the drawn line to the same place on the copy.
     // Only a drive has the arrow: a route on the chooser is not smoothed for it.
-    val puckLine = remember(routePolyline, navMode) { if (navMode) app.vela.core.nav.RouteSmoothing.straightenJogs(routePolyline) else routePolyline }
+    val puckLine = remember(routePolyline, navMode) { if (navMode) app.vela.core.nav.RouteSmoothing.straightenJogs(routePolyline, routeCum) else routePolyline }
     val puckCum = remember(puckLine) { if (puckLine === routePolyline) routeCum else RouteProjection.cumulative(puckLine) }
-    val puckAt = remember(puckLine, navMode) { if (navMode) app.vela.core.nav.RouteSmoothing.alongOriginal(routePolyline, puckLine) else null }
+    val puckAt = remember(routeCum, navMode) { if (navMode) app.vela.core.nav.RouteSmoothing.alongOriginal(routePolyline, puckLine, routeCum) else null }
 
     // CROSS-STREET-ONLY nav labels (user 2026-07-16: "only show roads we are on or that we
     // directly cross"). Once per 400 m quantum of progress (the loop ticks every 2 s), take the loaded
@@ -3600,7 +3599,7 @@ fun VelaMapView(
             // A new route's arrow is not placed until its first fix: its progress is still the old
             // route's, which framed the end of the new one.
             val me = myLocationHolder.value
-            val fromM = (if (navPuck.engaged || me == null) navPuck.progressM else progressAlong(routePolyline, me) * cum.last()).coerceIn(0.0, cum.last())
+            val fromM = (if (navPuck.engaged || me == null) navPuck.progressM else progressAlong(routePolyline, cum, me) * cum.last()).coerceIn(0.0, cum.last())
             val p0 = pointAtMeters(routePolyline, cum, fromM)
             val remaining = routePolyline.subList(RouteProjection.segmentEnd(cum, fromM), routePolyline.size)
             var bounds = TripFit.boxOf(remaining).include(MLLatLng(p0.lat, p0.lng))
@@ -4117,9 +4116,8 @@ fun VelaMapView(
                 // pointing along the road it is on. The car turning, or such a fix, lets it go.
                 navPuck.holdDeg = Double.NaN
                 navPuck.holdAtM = Double.NaN
-                val gyroLive = !gyroYaw[0].isNaN() && android.os.SystemClock.elapsedRealtime() - gyroYaw[1] < GYRO_FRESH_MS &&
-                    app.vela.ui.GyroTurn.on.value
-                if (gyroLive && navPuck.speed >= CORNER_HOLD_MIN_MPS) {
+                val gyroRate = gyroYaw[0].takeIf { !it.isNaN() && android.os.SystemClock.elapsedRealtime() - gyroYaw[1] < GYRO_FRESH_MS && app.vela.ui.GyroTurn.on.value }
+                if (gyroRate != null && navPuck.speed >= CORNER_HOLD_MIN_MPS) {
                     if (navPuck.cornersOf !== routePolyline) {
                         navPuck.cornersOf = routePolyline
                         navPuck.corners = app.vela.core.nav.RouteCorners.find(routePolyline, routeCum)
@@ -4163,11 +4161,14 @@ fun VelaMapView(
                 val win = navPuck.smoothWin
                 var sLat = 0.0
                 var sLng = 0.0
+                var segment = 0
                 for (k in 0 until PUCK_SMOOTH_SAMPLES) {
                     val off = -win + 2.0 * win * k / (PUCK_SMOOTH_SAMPLES - 1)
-                    val sp = pointAtMeters(routePolyline, routeCum, navPuck.progressM + off)
-                    sLat += sp.lat
-                    sLng += sp.lng
+                    atMeters(routePolyline, routeCum, navPuck.progressM + off, segment) { lat, lng, i ->
+                        segment = i
+                        sLat += lat
+                        sLng += lng
+                    }
                 }
                 val pt = LatLng(sLat / PUCK_SMOOTH_SAMPLES, sLng / PUCK_SMOOTH_SAMPLES)
                 // Heading from the window ENDS, not the local segment: the segment bearing steps
@@ -4189,15 +4190,12 @@ fun VelaMapView(
                 }
                 val headWin = maxOf(win, navPuck.headWinMin)
                 val headM = puckM + navPuck.speed * navPuck.headLeadS
-                val chordBrg = chordBearing(puckLine, puckCum, headM, headWin, puckM)
-                // The camera's own ease trails a turn by about CAM_LEAD_S, so it aims that much further on.
-                navPuck.camChord = if (navPuck.camLeadS <= 0.0) Float.NaN else
-                    chordBearing(puckLine, puckCum, headM + navPuck.speed * navPuck.camLeadS, headWin)
+                val tracing = app.vela.diag.NavTrace.active(tuneNow)
+                val chordBrg = if (gyroRate == null || tracing) chordBearing(puckLine, puckCum, headM, headWin, puckM) else Float.NaN
                 // GYROSCOPE MODE (GyroTurn, Settings > Diagnostics): the arrow turns at the rate the
                 // phone measures the car turning, held to the road's bearing AT the arrow (no
                 // look-ahead), and the camera leads it only by that measured rate. The chord above
                 // turns where the line's corner is drawn, which can be a second off the car's turn.
-                val gyroRate = gyroYaw[0].takeIf { !it.isNaN() && tuneNow - gyroYaw[1] < GYRO_FRESH_MS && app.vela.ui.GyroTurn.on.value }
                 if (gyroRate != null) {
                     // Switched on mid-drive, or a reading back after a gap: start from what is drawn.
                     if (navPuck.gyro.heading.isNaN() && !navPuck.displayBearing.isNaN()) navPuck.gyro.seed(navPuck.displayBearing.toDouble())
@@ -4228,6 +4226,9 @@ fun VelaMapView(
                         else (((refBrg + camRel) % 360.0 + 360.0) % 360.0).toFloat()
                 } else {
                     navPuck.gyro.reset()
+                    // The camera's own ease trails a turn by about CAM_LEAD_S, so it aims that much further on.
+                    navPuck.camChord = if (navPuck.camLeadS <= 0.0) Float.NaN else
+                        chordBearing(puckLine, puckCum, headM + navPuck.speed * navPuck.camLeadS, headWin)
                     // 0.3 (was 0.2): with the camera's own bearing damping this is two-stage
                     // filtering - the polyline's vertex-level bearing steps stop reaching the glass.
                     navPuck.displayBearing = if (navPuck.displayBearing.isNaN()) chordBrg
@@ -4237,7 +4238,7 @@ fun VelaMapView(
                 // row per frame of the numbers behind the camera, so a real drive can be diagnosed
                 // instead of a simulated one. No-op unless the user turned it on; carries no
                 // position data (see NavTrace).
-                if (app.vela.diag.NavTrace.active(android.os.SystemClock.elapsedRealtime())) {
+                if (tracing) {
                     app.vela.diag.NavTrace.record(
                         android.os.SystemClock.elapsedRealtime(), navPuck.progressM, navPuck.speed,
                         win, chordBrg, navPuck.displayBearing,
@@ -6007,7 +6008,7 @@ fun VelaMapView(
             navMode && navPuck.engaged && routeCum.isNotEmpty() && routeCum.last() > 0.0 ->
                 (navPuck.progressM / routeCum.last()).toFloat().coerceIn(0f, 1f)
             navMode && myLocation != null && routePolyline.size >= 2 ->
-                maxOf(progressAlong(routePolyline, myLocation), lastRouteProgress[0])
+                maxOf(progressAlong(routePolyline, routeCum, myLocation), lastRouteProgress[0])
             else -> null
         }
         // Paused or off the route the cut holds where the drive left it (drivenFraction).
@@ -6063,11 +6064,13 @@ fun VelaMapView(
         // This is the replay fix: recorded traces often carry no per-fix bearing (no doppler at low
         // speed / older devices), so `myBearing` is null and, with no snap, displayBearing went null —
         // which hid the arrow and left only the dot. The puck always has a route bearing when engaged.
-        val displayBearing = snap?.second ?: (if (!navMode) compassHeading else null) ?: myBearing
+        val easedBeam = !navMode && driveFollowing && !browseBeam[0].isNaN()
+        val compass = if (!navMode && !easedBeam && myLocation != null) compassHeadingHolder.value else null
+        val displayBearing = snap?.second ?: compass ?: myBearing
             ?: (if (navMode && navPuck.engaged) navPuck.displayBearing.takeIf { !it.isNaN() } else null)
         // While the free-drive ticker owns the source, hand applyData the SMOOTHED beam so a
         // compass-driven recomposition can't repaint the raw (jittery) angle between frames.
-        val meBearing = if (!navMode && driveFollowing && !browseBeam[0].isNaN()) browseBeam[0] else displayBearing
+        val meBearing = if (easedBeam) browseBeam[0] else displayBearing
         // Same guard for the POSITION (user drive 2026-07-14: camera smooth, dot jolting once a
         // second): the ticker draws the puck at the EASED follow point, but each fix's
         // recomposition ran this paint with the RAW fix - the dot teleported forward and the
@@ -10981,22 +10984,10 @@ private fun tuneMapTiler(style: Style, dark: Boolean) {
 
 /** Fraction (0..1) of [polyline]'s length already passed: project [me] onto the
  *  nearest segment, then measure cumulative length to that projection. */
-private fun progressAlong(polyline: List<LatLng>, me: LatLng): Float {
-    if (polyline.size < 2) return 0f
-    val cum = DoubleArray(polyline.size)
-    for (i in 1 until polyline.size) cum[i] = cum[i - 1] + polyline[i - 1].distanceTo(polyline[i])
-    val total = cum.last()
-    if (total <= 0.0) return 0f
-    var bestD = Double.MAX_VALUE
-    var bestLen = 0.0
-    for (i in 1 until polyline.size) {
-        val a = polyline[i - 1]
-        val b = polyline[i]
-        val (proj, t) = projectOnSegment(me, a, b)
-        val d = me.distanceTo(proj)
-        if (d < bestD) { bestD = d; bestLen = cum[i - 1] + t * a.distanceTo(b) }
-    }
-    return (bestLen / total).toFloat().coerceIn(0f, 1f)
+private fun progressAlong(polyline: List<LatLng>, cum: DoubleArray, me: LatLng): Float {
+    if (cum.isEmpty() || cum.last() <= 0.0) return 0f
+    val snap = snapToRouteWindowed(me, null, polyline, cum, 0.0, cum.last(), Double.POSITIVE_INFINITY) ?: return 0f
+    return (snap.third / cum.last()).toFloat().coerceIn(0f, 1f)
 }
 
 /** Snap [me] onto the nearest point of the nav route for display — the snapped point, that
@@ -11021,55 +11012,52 @@ internal fun snapToRouteWindowed(
     hiM: Double,
     maxM: Double = 22.0,
 ): Triple<LatLng, Float, Double>? {
-    if (polyline.size < 2 || cum.size < polyline.size) return null
-    var bestD = Double.MAX_VALUE
-    var bestPoint: LatLng? = null
-    var bestA = polyline[0]
-    var bestB = polyline[1]
-    var bestM = 0.0
-    for (i in 1 until polyline.size) {
-        if (cum[i] < loM || cum[i - 1] > hiM) continue // segment entirely outside the window
-        val a = polyline[i - 1]
-        val b = polyline[i]
-        val (proj, t) = projectOnSegment(me, a, b)
-        val d = me.distanceTo(proj)
-        if (d < bestD) {
-            bestD = d; bestPoint = proj; bestA = a; bestB = b
-            bestM = cum[i - 1] + t * a.distanceTo(b)
-        }
-    }
-    val pt = bestPoint ?: return null
-    if (bestD > maxM) return null
-    val routeBearing = bearingDeg(bestA, bestB)
-    // Heading gate: if the device is clearly NOT going the road's way, don't snap — let
-    // the real position show (then the off-route reroute kicks in), Google-style.
-    if (gpsBearing != null && angleDelta(gpsBearing, routeBearing) > 55f) {
-        // A route that drives a street both ways on one line (out to a U-turn and back) has
-        // two passes at the same distance. The nearest can be the one against the car, and
-        // the gate then freed the arrow for the whole way back. Take the pass that runs the
-        // car's way when it is about as near (dial `puckPassByHeading`).
-        if (angleDelta(gpsBearing, routeBearing) < PUCK_PASS_AGAINST_DEG ||
-            !app.vela.ui.AppTune.on("puckPassByHeading", true)
-        ) return null
-        val tie = bestD + app.vela.ui.AppTune.value("puckPassTieM", PUCK_PASS_TIE_M).coerceIn(0.0, 30.0)
-        var passD = Double.MAX_VALUE
-        var pass: Triple<LatLng, Float, Double>? = null
-        for (i in 1 until polyline.size) {
-            if (cum[i] < loM || cum[i - 1] > hiM) continue
+    if (polyline.size < 2 || cum.size < polyline.size || loM > cum[polyline.lastIndex]) return null
+    val first = if (loM <= 0.0) 1 else RouteProjection.segmentEnd(cum, loM)
+    // On a doubled-back road the nearest pass may face the wrong way. Only then look for
+    // another pass that is about as close and runs the car's way.
+    var limit = maxM
+    for (pass in 0..1) {
+        var bestD = Double.MAX_VALUE
+        var best = 0
+        var bestLat = 0.0
+        var bestLng = 0.0
+        var bestT = 0.0
+        for (i in first until polyline.size) {
+            if (cum[i - 1] > hiM) break
             val a = polyline[i - 1]
             val b = polyline[i]
-            val brg = bearingDeg(a, b)
-            if (angleDelta(gpsBearing, brg) > 55f) continue
-            val (proj, t) = projectOnSegment(me, a, b)
-            val d = me.distanceTo(proj)
-            if (d <= tie && d <= maxM && d < passD) {
-                passD = d
-                pass = Triple(proj, brg, cum[i - 1] + t * a.distanceTo(b))
+            if (pass == 1 && gpsBearing != null && angleDelta(gpsBearing, bearingDeg(a, b)) > 55f) continue
+            // Closest point in a local equirectangular projection.
+            val k = Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
+            val ax = a.lng * k
+            val dx = b.lng * k - ax
+            val dy = b.lat - a.lat
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 == 0.0) 0.0 else (((me.lng * k - ax) * dx + (me.lat - a.lat) * dy) / len2).coerceIn(0.0, 1.0)
+            val lat = a.lat + t * dy
+            val lng = (ax + t * dx) / k
+            // One degree of latitude spans over 111 km on the sphere used by distanceTo.
+            if (kotlin.math.abs(lat - me.lat) * 111_000.0 > minOf(bestD, limit)) continue
+            val d = me.distanceTo(LatLng(lat, lng))
+            if (d < bestD) {
+                bestD = d
+                best = i
+                bestLat = lat
+                bestLng = lng
+                bestT = t
             }
         }
-        return pass
+        if (best == 0 || bestD > limit) return null
+        val a = polyline[best - 1]
+        val b = polyline[best]
+        val bearing = bearingDeg(a, b)
+        val angle = gpsBearing?.let { angleDelta(it, bearing) } ?: 0f
+        if (angle <= 55f || angle.isNaN()) return Triple(LatLng(bestLat, bestLng), bearing, cum[best - 1] + bestT * a.distanceTo(b))
+        if (angle < PUCK_PASS_AGAINST_DEG || !app.vela.ui.AppTune.on("puckPassByHeading", true)) return null
+        limit = minOf(maxM, bestD + app.vela.ui.AppTune.value("puckPassTieM", PUCK_PASS_TIE_M).coerceIn(0.0, 30.0))
     }
-    return Triple(pt, routeBearing, bestM)
+    return null
 }
 
 /** [snapToRouteWindowed]: the nearest point runs against the car at least this far off its
@@ -11385,15 +11373,21 @@ private fun chordBearing(poly: List<LatLng>, cum: DoubleArray, center: Double, h
     return bearingDeg(a, b)
 }
 
-private fun pointAtMeters(poly: List<LatLng>, cum: DoubleArray, meters: Double): LatLng {
-    if (poly.size < 2) return poly.firstOrNull() ?: LatLng(0.0, 0.0)
+private fun pointAtMeters(poly: List<LatLng>, cum: DoubleArray, meters: Double): LatLng =
+    if (poly.size < 2) poly.firstOrNull() ?: LatLng(0.0, 0.0) else atMeters(poly, cum, meters, 0) { lat, lng, _ -> LatLng(lat, lng) }
+
+// The seven samples are in order. Reuse the last segment, preserving the binary search's
+// choice at an exact vertex where several segments can end at the same distance.
+private inline fun <T> atMeters(poly: List<LatLng>, cum: DoubleArray, meters: Double, from: Int, use: (Double, Double, Int) -> T): T {
     val m = meters.coerceIn(0.0, cum.last())
-    val i = segmentIndex(cum, m)
+    var i = from
+    if (i > 0) while (cum[i] < m) i++
+    if (i == 0 || cum[i] == m) i = segmentIndex(cum, m)
     val a = poly[i - 1]
     val b = poly[i]
     val segLen = cum[i] - cum[i - 1]
     val t = if (segLen <= 0.0) 0.0 else ((m - cum[i - 1]) / segLen).coerceIn(0.0, 1.0)
-    return LatLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t)
+    return use(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t, i)
 }
 
 /** Push a single point + heading into the location source (the puck/dot reads `bearing`). */
@@ -11492,19 +11486,6 @@ private fun bearingDeg(a: LatLng, b: LatLng): Float {
     val y = Math.sin(dLng) * Math.cos(lb)
     val x = Math.cos(la) * Math.sin(lb) - Math.sin(la) * Math.cos(lb) * Math.cos(dLng)
     return ((Math.toDegrees(Math.atan2(y, x)) + 360.0) % 360.0).toFloat()
-}
-
-/** Closest point on segment a→b to p (equirectangular planar approx — fine over a
- *  nav-step's distances), plus the parametric position t∈[0,1] along the segment. */
-private fun projectOnSegment(p: LatLng, a: LatLng, b: LatLng): Pair<LatLng, Double> {
-    val k = Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
-    val ax = a.lng * k; val ay = a.lat
-    val bx = b.lng * k; val by = b.lat
-    val px = p.lng * k; val py = p.lat
-    val dx = bx - ax; val dy = by - ay
-    val len2 = dx * dx + dy * dy
-    val t = if (len2 == 0.0) 0.0 else (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0.0, 1.0)
-    return LatLng(ay + t * dy, (ax + t * dx) / k) to t
 }
 
 private val ROUTE_FREEFLOW = android.graphics.Color.parseColor("#1F6FEB")

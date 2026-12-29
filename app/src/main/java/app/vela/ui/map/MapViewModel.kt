@@ -168,7 +168,6 @@ data class MapUiState(
     val navStarved: Boolean = false, // navigating but guidance hasn't received a usable (GPS, ≤50 m
                                      // accuracy) fix in a while — drives the "Searching for GPS" chip
                                      // when coarse fixes keep the ordinary stale timer from firing
-    val compassHeading: Float? = null, // device facing (rotation-vector sensor) — browse cone when stopped
     val myLocationStale: Boolean = true, // gray the dot until/unless a live fix is recent
     val myAccuracyM: Float? = null, // the last live fix's reported accuracy radius (m); null = unknown/simulated
     val parkingSpot: LatLng? = null, // one-tap "parked here" pin — survives restarts (prefs)
@@ -590,6 +589,10 @@ class MapViewModel @Inject constructor(
     private val _state = MutableStateFlow(MapUiState())
     private val cameraRoutePlan = CameraRoutePlan()
     val state: StateFlow<MapUiState> = _state.asStateFlow()
+
+    // The map reads the sensor directly so turning the phone doesn't recompose MapScreen.
+    private val _compassHeading = androidx.compose.runtime.mutableStateOf<Float?>(null)
+    internal val compassHeading: androidx.compose.runtime.State<Float?> = _compassHeading
 
     private val _regionDates = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -1193,12 +1196,8 @@ class MapViewModel @Inject constructor(
                     _state.update { it.copy(showPsdsTip = true, tipNetworkLocation = noNetwork) }
                 }
             }
-            // Device-facing compass for the browse-mode heading cone (GPS bearing is junk at a
-            // standstill). Pushed to state ONLY in browse and ONLY on a real change (>=2°), so it
-            // can't spam recomposition during nav — there the heading comes from the matched road.
-            // The sensor is REGISTERED only while it can be shown: not during a drive (it was on
-            // for the whole drive with every reading thrown away, and the nav service kept it
-            // delivering with the screen off) and not while the app is in the background.
+            // The browse cone points where the phone faces, even at a standstill. A drive
+            // takes its heading from the road and can let the sensor sleep.
             launch {
                 var last = Float.NaN
                 var lastPushMs = 0L
@@ -1210,18 +1209,13 @@ class MapViewModel @Inject constructor(
                     if (!wanted) return@collectLatest
                     last = Float.NaN
                     headingProvider.headings().collect { az ->
-                    // AUDIT FIX 5 (2026-07-15): a wall-clock floor beside the 2-degree gate. A
-                    // hand-held phone crosses 2 degrees many times a second, and each push
-                    // recomposes the WHOLE MapScreen off this one field - 5-16 recompositions/s
-                    // during exactly the pan gestures that stutter. ~5/s is invisible on the
-                    // heading cone (the map ticker eases it anyway) and caps the churn.
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    val moved = if (last.isNaN()) 999f else kotlin.math.abs(((az - last + 540f) % 360f) - 180f)
-                    if (moved >= 2f && now - lastPushMs >= 200) {
-                        last = az
-                        lastPushMs = now
-                        _state.update { it.copy(compassHeading = az) }
-                    }
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val moved = if (last.isNaN()) 999f else kotlin.math.abs(((az - last + 540f) % 360f) - 180f)
+                        if (moved >= 2f && now - lastPushMs >= 200) {
+                            last = az
+                            lastPushMs = now
+                            _compassHeading.value = az
+                        }
                     }
                 }
             }
@@ -1237,7 +1231,7 @@ class MapViewModel @Inject constructor(
                     if (!wanted) return@collectLatest
                     app.vela.core.location.WalkSense.steps(appContext).collect { st ->
                         if (app.vela.ui.SimLocation.point.value != null || app.vela.core.location.GuidanceFix.rawWhen()) return@collect
-                        dotFix.compassDeg = _state.value.compassHeading?.toDouble()
+                        dotFix.compassDeg = compassHeading.value?.toDouble()
                         val o = dotFix.step(st.tSec, st.intervalS) ?: return@collect
                         // A walk being navigated records its steps (TripLog `W`), so it can be replayed.
                         if (_state.value.navigating || _state.value.locationTestOn) tripStore.recordStep(st.intervalS, dotFix.compassDeg, dotFix.stepLengthM)
@@ -1333,7 +1327,7 @@ class MapViewModel @Inject constructor(
                 // The dot's FreeFused (DotFix) takes every fix while FreeFused is on, so it is current
                 // when a drive ends; a network fix it does not take (fresh, better GPS) changes nothing.
                 val dot = if (app.vela.core.location.GuidanceFix.rawWhen()) null else if (isGps) {
-                    dotFix.compassDeg = _state.value.compassHeading?.toDouble()
+                    dotFix.compassDeg = compassHeading.value?.toDouble()
                     dotFix.gps(
                         rawHere, fixRtNanos / 1e9, if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
                         if (loc.hasSpeed()) loc.speed.toDouble() else null,
@@ -1463,7 +1457,7 @@ class MapViewModel @Inject constructor(
                 // Save the fix to the active trip (no-op unless one is recording).
                 if (testRec) tripStore.recordInput(
                     if (dotFused && dot != null) 'w' else 'o', here, speed?.toDouble(),
-                    (if (dotFused && dot != null) dotFix.accuracyM else accM.toDouble()), _state.value.compassHeading?.toDouble(),
+                    (if (dotFused && dot != null) dotFix.accuracyM else accM.toDouble()), compassHeading.value?.toDouble(),
                 ) else tripStore.record(loc, offRoute = _state.value.nav.offRoute, offRouteHits = _state.value.nav.offRouteHits, still = app.vela.core.location.Stillness.still)
                 passAlert(here, speed?.toDouble(), nowMs)
                 // Drive turn-by-turn from here so navigation works even if the
