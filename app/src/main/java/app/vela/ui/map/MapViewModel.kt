@@ -264,6 +264,10 @@ data class MapUiState(
     // Bumped by every offer, including a second tap on the same place: the card's countdown keys
     // on it, and an unchanged candidate would otherwise leave the old clock running.
     val navTapOfferTick: Int = 0,
+    // Finding a stop during a drive (StopFinder): null while no search is open.
+    val stopFinder: StopFinder? = null,
+    // Bumped when something other than the Re-center button hands the drive's camera back to the car.
+    val navRecenterAsk: Int = 0,
     val buildingOverlays: List<String> = emptyList(), // full pmtiles:// URIs (file:// downloaded / https:// streamed for the view)
     val addressOverlays: List<String> = emptyList(), // pmtiles:// URIs streamed for house-number labels (OpenAddresses)
                                                       // .pmtiles — rendered beneath OSM to fill gaps
@@ -686,6 +690,19 @@ class MapViewModel @Inject constructor(
         override suspend fun roadLimitLookup(near: LatLng): (LatLng) -> Double? = this@MapViewModel.roadLimitLookup(near)
     }
     private val nav = NavController(appContext, viewModelScope, _state, navSession, locationProvider, dataSource, tripStore, voice, diag, http, navHost)
+    // Finding a stop during a drive (SPEC 4.11). Above init like nav.
+    internal val stopFinder = StopFinderControl(viewModelScope, _state, dataSource, object : StopFinderControl.Host {
+        override fun remember(query: String) {
+            recentStore.add(query)
+            _state.update { it.copy(recents = recentStore.recent()) }
+        }
+        override suspend fun along(query: String, route: List<LatLng>): List<Place> = placesAlong(query, route)
+        override suspend fun fuel(places: List<Place>): List<Place> = UkFuelPrices.fill(appContext, http, places)
+        override suspend fun routeThrough(state: MapUiState, p: Place) = routeThroughStop(state, p)
+        override fun isStop(p: Place): Boolean = isStopAhead(p.location)
+        override fun add(p: Place) = nav.addStopDuringNav(p)
+        override fun remove(p: Place) = removeStopAt(p.location)
+    })
     // UK gas stations get their price from the Fuel Finder file (SPEC 5.8). Above init like nav.
     private val ukFuel = UkFuelPrices(appContext, viewModelScope, _state, http)
     // Bike-share stations while their layer is on (SPEC 8). Above init like ukFuel.
@@ -1078,7 +1095,7 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             app.vela.ui.AppVisibility.foreground.collect { fg ->
                 if (fg && _state.value.navigating && _state.value.previewStepIndex == null &&
-                    _state.value.navCameraDetached
+                    _state.value.navCameraDetached && _state.value.stopFinder == null
                 ) {
                     // The overview goes with it: left set, the map kept its overview layers hidden
                     // and refit to the whole route every few seconds under the follow camera.
@@ -1089,7 +1106,7 @@ class MapViewModel @Inject constructor(
 
         // The streamed speed limit is read through the shared client, counted with the map's own requests.
         app.vela.data.StreamedSpeedLimit.useClient(http)
-        nav.bind()
+        nav.bind(stopFinder::cancel)
         ukFuel.bind()
         pruneOldTrips() // saved drives past their days, when that setting is on
         bikeShare.bind()
@@ -3911,15 +3928,28 @@ class MapViewModel @Inject constructor(
         app.vela.core.search.OfflineFar.keep(q, (if (leads) addrs + pois else pois + addrs).distinctBy { it.id }, near, app.vela.core.search.OfflineFar.maxKm())
     }
 
-    /** "Search along route": search [query] in windows along the route ([searchAlongWindows]),
-     *  then keep only results near the route line (ordered start→destination). Closes
-     *  the directions panel to reveal the pins, but keeps the route drawn. */
+    /** The places for [query] beside [route] ([searchAlongWindows]), in travel order. A brand or a
+     *  chain typed by name ("Shell") keeps only places with that name. A kind of place ("pizza",
+     *  "gas station") keeps every result, and a chip's query always is one: "EV charging station"
+     *  read as a name kept only an EVgo. Throws when the search failed. */
+    private suspend fun placesAlong(query: String, route: List<LatLng>): List<Place> {
+        val res = searchAlongWindows(query, route)
+        val named = if (app.vela.ui.QuickCategories.isChipQuery(query)) res.places else app.vela.core.search.QueryNameFilter.apply(query, res.places)
+        val along = RouteCorridor.alongRoute(named, route)
+        // "Searched and nothing happened" has three different causes (the search came back empty,
+        // the corridor filter dropped everything, or the results arrived and did not show) and
+        // none of them used to leave a trace.
+        android.util.Log.d("VelaNavSearch", "along ${route.size} points: ${res.places.size} results, ${along.size} in the corridor")
+        return along
+    }
+
+    /** "Search along route" on a planned trip: the places near the route line ([placesAlong]).
+     *  Closes the directions panel to reveal the pins, but keeps the route drawn. A drive under way
+     *  has its own search ([StopFinderControl]). */
     fun searchAlongRoute(query: String) {
-        val full = _state.value.activeRoute?.polyline
-        if (full == null || full.size < 2) { runSearch(query, _state.value.myLocation); return }
-        // During a drive only the road ahead counts: places already passed used to lead the list,
-        // each a few feet "along" because distances ran from where the trip started.
-        val route = if (_state.value.navigating) RouteCorridor.ahead(full, _state.value.nav.traveledM) else full
+        if (_state.value.navigating) { stopFinder.search(query); return }
+        val route = _state.value.activeRoute?.polyline
+        if (route == null || route.size < 2) { runSearch(query, _state.value.myLocation); return }
         suggestJob?.cancel()
         recentStore.add(query)
         searchJob?.cancel()
@@ -3931,33 +3961,15 @@ class MapViewModel @Inject constructor(
                     resultsCollapsed = false, recents = recentStore.recent(),
                     // Stash the trip's destination: browsing stop candidates must not lose the trip.
                     // While this is set, picking a result ADDS IT AS A STOP and returns to the panel.
-                    alongRouteDest = if (it.navigating) null else (it.selected ?: it.alongRouteDest),
+                    alongRouteDest = it.selected ?: it.alongRouteDest,
                 )
             }
             try {
-                val res = searchAlongWindows(query, route)
-                // A brand or a chain typed by name ("Shell") keeps only places with that name.
-                // A kind of place ("pizza", "gas station") keeps every result, and a chip's query
-                // always is one: "EV charging station" read as a name kept only an EVgo.
-                val named = if (app.vela.ui.QuickCategories.isChipQuery(query)) res.places else app.vela.core.search.QueryNameFilter.apply(query, res.places)
-                val along = RouteCorridor.alongRoute(named, route)
-                // "Searched and nothing happened" has three different causes (the search came back
-                // empty, the corridor filter dropped everything, or the results arrived and the
-                // sheet did not show) and none of them used to leave a trace.
-                android.util.Log.d(
-                    "VelaNavSearch",
-                    "'$query' along ${route.size} points: ${res.places.size} results, ${along.size} in the corridor",
-                )
+                val along = placesAlong(query, route)
                 // The corridor can only measure a straight-line gap to the road. The open router
                 // prices each place with the drive time it really adds, and the list goes least
                 // detour first. No answer in time leaves the list in travel order.
-                // Unstructured, so the wait really ends at DETOUR_WAIT_MS: the pricing is a blocking
-                // read, which a timeout cannot interrupt, and it retries once.
-                val priced = if (along.isEmpty()) null else {
-                    val d = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).async { dataSource.detourAlongRoute(route, along) }
-                    withTimeoutOrNull(DETOUR_WAIT_MS) { d.await() } ?: run { d.cancel(); null }
-                }
-                val shown = priced ?: along
+                val shown = dataSource.priceDetours(route, along, DETOUR_WAIT_MS) ?: along
                 _state.update {
                     it.copy(
                         results = shown,
@@ -4425,14 +4437,14 @@ class MapViewModel @Inject constructor(
         // An address picked as Home or Work is a point, like one starred from its sheet: its
         // street is its name, and the label's line needs it in the address (issue 736).
         if (_state.value.assigningShortcut != null && consumeAssign(SavedPlace.of(p).copy(bare = isAddressPick(p)))) return
-        // NAVIGATING: a pick from the in-nav search-along-route list becomes a stop on the
-        // LIVE drive - the normal selection path below would null activeRoute/open sheets
-        // that nav's bottom slot doesn't render. Google's in-nav pick does the same. ONLY
-        // a results pick though: every map tap during a drive funnels here too (ambient
-        // dots, resolved POIs), and a stray tap used to silently pin itself onto the route
-        // (user 2026-07-14). With no results list open, a tap during nav does nothing.
+        // NAVIGATING: the normal selection path below would null activeRoute and open sheets
+        // that nav's bottom slot doesn't render. Every map tap during a drive funnels here
+        // (ambient dots, resolved POIs), and none of them changes the drive. A pick from a results
+        // list (a link opened mid-drive; the drive's own search has its own list) adds a stop.
+        // With a stop search open a tap on some other place is a tap on the map.
         if (_state.value.navigating) {
             when {
+                _state.value.stopFinder != null -> stopFinder.mapTapped()
                 _state.value.results.isNotEmpty() -> addStopDuringNav(p)
                 // Tap-to-stop (off by default): the first tap only OFFERS the place; the card's
                 // button is the second tap that changes the drive.
@@ -7733,17 +7745,22 @@ class MapViewModel @Inject constructor(
 
     /** True when the place offered by a tap during the drive is already one of the stops ahead. */
     fun navTapCandidateIsStop(): Boolean {
-        val c = _state.value.navTapCandidate ?: return false
-        return navStopsForEditor().any { it.location.distanceTo(c.location) < NAV_STOP_MATCH_M }
+        return isStopAhead((_state.value.navTapCandidate ?: return false).location)
     }
+
+    private fun isStopAhead(at: LatLng): Boolean = navSession.remainingStops().any { it.location.distanceTo(at) < NAV_STOP_MATCH_M }
 
     /** Issue #604: the tap card's "Remove stop" on a place that is already a stop. The next
      *  occurrence goes (the same place added twice keeps its later visit); the editor reorders. */
     fun removeNavTapStop() {
         val c = _state.value.navTapCandidate ?: return
         clearNavTapStop()
+        removeStopAt(c.location)
+    }
+
+    private fun removeStopAt(at: LatLng) {
         val stops = navStopsForEditor()
-        val i = stops.indexOfFirst { it.location.distanceTo(c.location) < NAV_STOP_MATCH_M }
+        val i = stops.indexOfFirst { it.location.distanceTo(at) < NAV_STOP_MATCH_M }
         if (i >= 0) applyStops(stops.filterIndexed { j, _ -> j != i })
     }
     fun navRemainingStopLabels(): List<String> = nav.navRemainingStopLabels()
@@ -7881,30 +7898,29 @@ class MapViewModel @Inject constructor(
         priceNavTapDetour(p)
     }
 
-    /** One route through the candidate, compared with the drive's own live remaining time. The
-     *  fetch is bounded and nothing about the drive is touched by it: the session keeps routing on
-     *  what it already has, and a failed or slow check simply leaves the card without a figure. */
+    /** Both a map tap and a stop search price the drive that adding this stop would build. */
+    private suspend fun routeThroughStop(s: MapUiState, p: Place): Route? {
+        val from = s.myLocation ?: return null
+        val dest = destination ?: s.activeRoute?.polyline?.lastOrNull() ?: return null
+        val stops = nav.navRemainingStops().map { it.location }
+        val at = app.vela.core.nav.StopOrder.slot(s.activeRoute, s.nav.traveledM, stops, p.location)
+        return withTimeoutOrNull(NAV_DETOUR_TIMEOUT_MS) {
+            runCatching {
+                dataSource.directions(
+                    from, dest, s.travelMode, stops.take(at) + p.location + stops.drop(at),
+                    s.avoidTolls, s.avoidHighways, s.avoidFerries,
+                ).firstOrNull()
+            }.getOrNull()
+        }
+    }
+
     private fun priceNavTapDetour(p: Place) {
         navTapDetourJob?.cancel()
         val s = _state.value
-        val loc = s.myLocation ?: return
-        // The same fallback the session uses: a trip started from a deep link or a restored drive
-        // can be routing without the view model's own destination field set.
-        val dest = destination ?: s.activeRoute?.polyline?.lastOrNull() ?: return
         val baseline = s.nav.remainingDuration
         if (baseline <= 0.0) return
         navTapDetourJob = viewModelScope.launch {
-            // The candidate goes last, where addStopDuringNav puts it: the figure has to price the
-            // drive the button would actually build.
-            val stops = nav.navRemainingStops().map { it.location } + p.location
-            val route = withTimeoutOrNull(NAV_DETOUR_TIMEOUT_MS) {
-                runCatching {
-                    dataSource.directions(
-                        loc, dest, s.travelMode, stops,
-                        s.avoidTolls, s.avoidHighways, s.avoidFerries,
-                    )
-                }.getOrNull()?.firstOrNull()
-            }
+            val route = routeThroughStop(s, p)
             val via = route?.let { it.durationInTrafficSeconds ?: it.durationSeconds }
             val minutes = via?.let { app.vela.core.nav.DetourEstimate.minutesAdded(baseline, it) }
             // Visible on a device when the card shows no figure: whether the check answered at all,

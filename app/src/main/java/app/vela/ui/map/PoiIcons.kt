@@ -352,6 +352,25 @@ object PoiIcons {
         style.addImage(key, bmp)
     }
 
+    /**
+     * Register the bubble of a place found for a stop during a drive ([StopFinder]): its category
+     * glyph and [label], the time it adds ("+3 min"). The one being looked at ([picked]) is filled
+     * with the route's blue. Returns the image's name.
+     */
+    fun ensureStopBubble(context: Context, style: Style, name: String?, category: String?, placeType: String?, label: String, picked: Boolean, dark: Boolean): String {
+        val group = groupFor(name, category, placeType)
+        val key = "vela-stopb-$group-${if (picked) 1 else 0}-$label"
+        if (style.getImage(key) != null) return key
+        val cacheKey = "$key|$dark|$satellite"
+        val bmp = resultIconCache.get(cacheKey) ?: run {
+            val tf = typeface(context) ?: return "vela-res-$group"
+            val codepoint = (GROUPS.firstOrNull { it.first == group } ?: GROUPS.last()).second
+            ratingBubble(tf, codepoint, label, dark, picked).also { resultIconCache.put(cacheKey, it) }
+        }
+        style.addImage(key, bmp)
+        return key
+    }
+
     /** Register a NUMBERED STOP pin ("vela-stopnum-<n>"): brand-teal circle, white ring and
      *  number, a short tail so the tip marks the spot - the trip's intermediate stops drawn in
      *  visit order (theme-independent; the teal is VelaTeal, bitmaps can't read the theme). */
@@ -521,10 +540,10 @@ object PoiIcons {
      *  rating in plain ink - no star glyph, the number in a place bubble reads as a rating on its
      *  own (user 2026-07-10). Theme-surfaced (white in light, gray in dark); tail tip at
      *  bottom-center for a bottom-anchored layer. */
-    private fun ratingBubble(tf: Typeface, codepoint: Int, label: String, dark: Boolean): Bitmap {
-        val fill = Color.parseColor(if (dark) "#3C4043" else "#FFFFFF")
-        val edge = Color.parseColor(if (dark) "#5F6368" else "#DADCE0")
-        val ink = Color.parseColor(if (dark) "#E8EAED" else "#3C4043")
+    private fun ratingBubble(tf: Typeface, codepoint: Int, label: String, dark: Boolean, picked: Boolean = false): Bitmap {
+        val fill = Color.parseColor(if (picked) "#1A73E8" else if (dark) "#3C4043" else "#FFFFFF")
+        val edge = Color.parseColor(if (picked) "#FFFFFF" else if (dark) "#5F6368" else "#DADCE0")
+        val ink = Color.parseColor(if (picked) "#FFFFFF" else if (dark) "#E8EAED" else "#3C4043")
         val bodyH = 62f
         val tailH = 16f
         val pad = 13f

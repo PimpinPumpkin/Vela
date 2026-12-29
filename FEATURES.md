@@ -148,6 +148,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A spoken street name that was misheard is searched as the nearby street that sounds like it.
 - "Search your contacts" suggests a contact's saved addresses. Off by default.
 - With a route planned or a drive running, search looks along the route.
+- During a drive that search keeps the map in view: each place is a pin with the minutes it adds,
+  tapping one draws the way through it and its new arrival time, and only "Add stop" changes the
+  drive.
 - On a long route that search covers the road ahead, about 200 km of it.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
@@ -179,7 +182,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the
   "Stops" sheet comes back to it, so you can drag it into place and add the next. A stop added
-  during a drive goes last; open the sheet to move it.
+  during a drive goes where the road reaches it; open the sheet to move it.
 - "Back to start" in the "Stops" sheet makes a round trip: through your stops and back to where
   you planned it.
 - Avoid tolls, highways, ferries or cameras. Set Leave now, Depart at or Arrive by.

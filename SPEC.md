@@ -2814,11 +2814,10 @@ During a drive:
 Step sheet: `NavStopsRow` always leads it. With no stops ahead it reads "Edit route" and opens
 the stops editor. With stops it also offers "Remove next", which after a `VelaDialog` confirm
 calls `applyStops(stops.drop(1))`. Title and buttons share a line only when they fit, measured.
-The mid-drive editor's Add stop applies pending edits, closes, and opens the along-route search
-(`NavSearchChips`); a pick joins the drive through `addStopDuringNav`, which puts it LAST among
-the stops still ahead (`NavSession.addStop(atEnd = true)`): the editor can drag it into place,
-and a stop that jumped the queue could not be undone without it. The tapped-place card's
-"adds N min" prices the drive with the place last too. The planning pick (`beginPickStop`) is
+Mid-drive Add stop applies pending edits, closes the editor and opens search (4.11).
+`addStopDuringNav` inserts before the first remaining stop marked beyond the nearest point on the
+road ahead, otherwise last (`StopOrder.slot`). Ignore unmarked stops for ordering. Search and tapped
+places price that same slot. Drag to reorder in the editor. The planning pick (`beginPickStop`) is
 not used during a drive, because the search page is never drawn then.
 
 Closing-soon warning (`NavController.maybeWarnClosingSoon`, at nav start): each stop ahead is
@@ -5100,6 +5099,8 @@ Zoom to the next turn (`ZoomToTurn`, Settings > Navigation, off by default; issu
 - The pre-engage camera (the car not yet on the line, a reroute) takes the same zoom, so a
   reroute does not zoom in and back out. It turns with the GPS course at `PRE_ENGAGE_COURSE_MPS`
   (2 m/s) or more and holds its last heading below that, where the course is noise.
+  The loop eases padding differences over 1 px toward the current frame (`PRE_ENGAGE_PAD_TAU_S`,
+  0.25 s), keeping the arrow above a stop search or beside the landscape column.
 - When the nav loop restarts (a new route after a reroute, the route back after a stretch off
   it), the puck engages on the fix in hand when it is under `FixAge.MAX_MS` (1 s) old
   (`navReengage` recomposes with it taken as new), the camera's eased state (`camState`)
@@ -5611,8 +5612,7 @@ is not ended by a drive that ends there. So:
 `MapHidden` is true while nothing of the map can be seen: the glance screen of a turn wake, a
 Settings page once it has slid in (no entry of the page host on screen is the map's, so the map
 still moves under a page sliding in or out and behind a back gesture), or an opaque page that
-covers the whole map (`CoversWholeMap`): the search page, search along the route in portrait (in
-landscape it is a column beside the map), the photo viewer, the reviews page (not while a pull to
+covers the whole map (`CoversWholeMap`): the search page, the photo viewer, the reviews page (not while a pull to
 close shows the map), a transit line's stops (not while it slides away) and Street View at full
 screen. `FullPagesHideMapTest` lists them. While it is:
 
@@ -6351,7 +6351,45 @@ Cross-street labels are points Vela places, not line-center labels on the basema
   (`MapUiState.voiceMuted`), so a mode picked during the run-up holds. Only the newest replay
   gives the voice back (`NavController.runUpGen`).
 
-### 4.11 Tap-to-stop during a drive
+### 4.11 Adding a stop during a drive
+
+#### The stop search
+
+Drive search and the editor's Add stop open `StopFinderSheet` (`BottomOverlay.STOP_FINDER`).
+`StopFinderControl` updates `MapUiState`'s `StopFinder` (null when closed). Hide the button column and
+Re-center. Portrait also hides speed and caps the sheet at 42% height (34% initially). Landscape
+puts it below the turn card in the left column, speed beside it.
+
+1. **Search.** Show `QuickCategories.forDrive()` as round tiles, fuel and charging first, four per
+   row (three landscape), plus six recent searches. Keep following above `StopFinderEdge.topPx`.
+   Use `SOFT_INPUT_ADJUST_RESIZE` while editing. The keyboard raises the sheet and replaces tiles
+   with the first three matching recent searches.
+2. **Results.** Show `placesAlong` (5.6) immediately in travel order, excluding permanently closed
+   places. Wait up to 12 s for `detourAlongRoute` without losing results on failure. Sort by added
+   time with currently closed places last. Preserve scroll position. Keep the order fixed while a
+   place is selected. Replace plain pins with glyph and time bubbles (`PoiIcons.ensureStopBubble`). Show time
+   above fuel price on the right, second in size to the name.
+3. **Place.** A row or pin opens name, rating, distance ahead, hours, added time, revised arrival
+   (live remaining time plus detour) and Add stop. Prioritize the blue selected pin. Within
+   `NAV_STOP_MATCH_M` (60 m) of a remaining stop, omit time and offer Remove stop. Arrows and 56 dp
+   swipes wrap around. Returning restores scroll position unless the last selection is out of view,
+   in which case scroll to it.
+
+Show whole minutes, "On the way" below `StopFinder.ON_THE_WAY_S` (30 s). After 350 ms on a place,
+request a traffic-aware route through its intended slot (8 s timeout). `DetourEstimate.minutesFor`
+counts under 20 s extra or up to 1 min saved as zero. Keep the open router's estimate on an invalid
+comparison. Cache the result until close, update list and pin and draw the alternate under the drive
+to reveal the detour. Only Add or Remove changes the drive.
+
+Results detach the camera (`navCameraDetached`). Cut to a flat north-up view of the car, nearest
+`FRAME_PLACES` (10) and road to them, capped at z15.5 with `StopFinderEdge.padding` for card and sheet.
+Rows, arrows and swipes glide to `StopFinder.closeUp` (1.5 km either side). Tapping an unobscured
+pin leaves the camera still. Back or a map tap (including unrelated places) glides back to the list
+view. Rotation reframes the current view. Panning, pinching and app resume keep search open without
+recentering. Back from results, X or confirming closes and recenters (`navRecenterAsk`). Starting
+or ending navigation clears search (`acrossDriveEdge`).
+
+#### Tap a place
 
 `MapPoiPrefs.navTapPlaces`, off by default. Its setter also turns places on and remembers
 whether it had to, so turning it off restores what was there. While it is on, the drive-nav
@@ -6363,8 +6401,8 @@ bar.
   stray touch at speed re-routes nobody.
 - The card prices the stop. One route through the candidate is fetched, bounded at
   `NAV_DETOUR_TIMEOUT_MS` (8 s), and `DetourEstimate.minutesAdded` compares it with the drive's
-  live remaining time. The candidate goes last in the waypoint list, where `addStopDuringNav`
-  puts it. A difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
+  live remaining time. The candidate goes where `addStopDuringNav` puts it (4.4, Step sheet). A
+  difference under `MIN_SHOW_S` (20 s) or over `MAX_PLAUSIBLE_S` (3 h) shows no
   figure. The fetch changes nothing in the session.
 - The card dismisses itself after 10 s, or 25 s under `dpadMode`, shown on its X pill
   (`TimedCloseButton`, 10.2). The X, Remove stop (when the place is already a stop) and Add stop
@@ -7150,10 +7188,10 @@ when the feature ids match. Two requests at most.
   road for the whole trip, which is not always the road the route takes. `Place.distanceMeters`
   becomes the road distance from the car. Rank: detour in whole minutes, then rating (higher
   first), then distance. A place the router cannot reach, and any place past the first 30, follow
-  the priced ones in their old order and keep their old distance. The search waits
-  `DETOUR_WAIT_MS` (3 s) for an unstructured fetch, so the wait ends on time: the request is a
+  the priced ones in their old order and keep their old distance. On a planned trip the search
+  waits `DETOUR_WAIT_MS` (3 s) for an unstructured fetch, so the wait ends on time: the request is a
   blocking read that a timeout cannot interrupt, with one retry. No answer keeps the travel-order
-  list. The row shows "On the way" under
+  list. During a drive the places do not wait for it (4.11). The row shows "On the way" under
   30 s and `+N min` above. Free-flow times, no traffic.
 - One quick-category list (`ui/QuickCategories`) serves the map chips, search along route,
   in-nav search and the car's lists. Every query must be one the offline store expands.
@@ -11427,6 +11465,8 @@ reuses it.
 - Landscape browse chrome is one line. The condition (`landscapeOneLine`) does not include
   `!searchOpen`: focusing the bar flips `searchOpen`, and moving the bar to another subtree would
   remount and blur it, which flips `searchOpen` back.
+- During a drive `searchOpen` is true only while a stop or an endpoint is being picked. The drive has
+  no search box, and one that was focused when a link opened the trip leaves without a blur.
 - The search page's full-size background (`SheetPalette.bg`) is drawn while `searchOpen`, except
   under `SearchGates.pickingResults`: a search submitted while picking a stop or an endpoint
   shows its results sheet over the map, and the background drawn there read as a black map
@@ -11704,10 +11744,7 @@ off the live map completed at 4.3 s. Google Maps 25.36 took 7.6 s.
   speed limit drop (`Mark.LIMIT_DROP`, the top merge priority) is the new limit's sign at badge
   size: a black-edged rectangle in the US, a red-ring disc elsewhere (4.7, the speed box), the
   number sized in dp.
-- Search along the route is a page (`NavSearchChips`): the whole screen in portrait, the left
-  column over a dimmed map in landscape, where a tap on the dimmed part closes it. It has a
-  search field, `QuickCategories.forDrive()` as tiles three to a row with fuel and charging
-  first, and the six most recent searches. It is drawn last in `MapScreen`.
+- Search along the route is a sheet over the map (`StopFinderSheet`, 4.11).
 - The step list in a drive opens on the stops row and Drive options (4.4, Drive options), then
   the current step. The block is a child of `StepsSheet` and of the bar's drag preview
   (`NavStepsPreview`, drawn with `interactive` false), so the handover from the bar moves

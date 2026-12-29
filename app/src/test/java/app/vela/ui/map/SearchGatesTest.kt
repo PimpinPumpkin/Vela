@@ -18,6 +18,11 @@ class SearchGatesTest {
         assertFalse(SearchGates.of(MapUiState(), searchExpanded = false, searchFocused = false).searchOpen)
     }
 
+    @Test fun `a drive has no search page, whatever the box last said`() {
+        assertFalse(SearchGates.of(MapUiState(navigating = true), searchExpanded = true, searchFocused = true).searchOpen)
+        assertTrue(SearchGates.of(MapUiState(navigating = true, pickingStop = true), searchExpanded = false, searchFocused = false).searchOpen)
+    }
+
     @Test fun `results show on the bare map and hide behind an open search or a selected place`() {
         val bare = SearchGates.of(MapUiState(results = results), false, false)
         assertTrue(bare.resultsShown); assertFalse(bare.resultsMinimized); assertTrue(bare.mapTargetHidden)

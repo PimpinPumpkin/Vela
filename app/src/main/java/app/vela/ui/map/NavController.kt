@@ -165,7 +165,7 @@ internal class NavController(
 
     /** Launch the observers. Called once from the view model's init; the nav-state observer's first
      *  pass runs inline, so everything it touches is declared above this call. */
-    fun bind() {
+    fun bind(onDriveEdge: () -> Unit) {
         // The alerts that run from the fixes with no route (driving mode, the car screen) live in a
         // process-wide holder; while this controller lives it adds the phone's card and the trip
         // notes, and keeps a drive's alerts here.
@@ -193,6 +193,7 @@ internal class NavController(
                 // so the later Done → stopNav → finishTrip is a harmless no-op.
                 val justArrived = ns.arrived && !_state.value.arrived
                 val navStarted = ns.navigating && !_state.value.navigating
+                if (ns.navigating != _state.value.navigating) onDriveEdge()
                 // A drive ended outside the phone's End: the notification's End or the car screen's,
                 // which stop the session itself. The phone's own teardown runs at the end of this
                 // pass, as stopNav does, so the trip closes and stops taking fixes, the resume offer
@@ -867,19 +868,29 @@ internal class NavController(
     /** In-nav stop insert: hand the pick to the session (it replans the drive through it) and
      *  clear the search chrome so the nav view is what's on screen again. The chooser's waypoint
      *  list gains it too, so ending nav back into the panel shows the real trip. The stop goes
-     *  last; the stops editor drags it into place. */
+     *  where the road reaches it ([stopSlot]); the stops editor drags it anywhere else. */
     fun addStopDuringNav(p: Place) {
         val loc = _state.value.myLocation ?: return
         warnClosingForAddedStop(p)
-        navSession.addStop(app.vela.core.nav.NavSession.NavStop(p.location, p.name), loc, atEnd = true)
+        val at = stopSlot(p.location)
+        // The chooser's list may still hold stops already passed, ahead of the ones to come.
+        val toCome = navSession.remainingStops().size
+        navSession.addStop(app.vela.core.nav.NavSession.NavStop(p.location, p.name), loc, at)
         _state.update {
+            val had = it.directionsWaypoints
+            val i = (had.size - toCome + at).coerceIn(0, had.size)
             it.copy(
-                directionsWaypoints = it.directionsWaypoints + p,
+                directionsWaypoints = had.take(i) + p + had.drop(i),
                 results = emptyList(), query = "", suggestions = emptyList(), localSuggestions = emptyList(),
                 selected = null, alongRouteDest = null, resultsCollapsed = false,
             )
         }
     }
+
+    /** Where a stop at [at] goes among the stops still ahead ([app.vela.core.nav.StopOrder]). */
+    fun stopSlot(at: LatLng): Int = app.vela.core.nav.StopOrder.slot(
+        _state.value.activeRoute, _state.value.nav.traveledM, navSession.remainingStops().map { it.location }, at,
+    )
 
     /** Whether the drive's route changed to a NEW line that starts where the demo's car is (a
      *  replan from here), as against the same line handed back with more on it (lights, names). */
@@ -1959,10 +1970,10 @@ private const val RESUME_FRESH_FIX_WAIT_MS = 8_000L
  *  the overview left over from a simulated drive or a replay ended while the map was moved started
  *  the next drive with the camera loose. A place offered as a stop goes with the drive it was
  *  priced for: left up at the end, the next drive opened on its card and pin, and Add put it on the
- *  new trip. */
+ *  new trip. An open stop search goes the same way. */
 internal fun MapUiState.acrossDriveEdge(started: Boolean, ended: Boolean): MapUiState = when {
-    started -> copy(navCameraDetached = false, inNavOverview = false, navTapCandidate = null, navTapDetourMin = null)
-    ended -> copy(navTapCandidate = null, navTapDetourMin = null)
+    started -> copy(navCameraDetached = false, inNavOverview = false, navTapCandidate = null, navTapDetourMin = null, stopFinder = null)
+    ended -> copy(navTapCandidate = null, navTapDetourMin = null, stopFinder = null)
     else -> this
 }
 

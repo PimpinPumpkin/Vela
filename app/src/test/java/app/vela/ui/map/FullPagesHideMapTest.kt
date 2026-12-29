@@ -14,7 +14,6 @@ class FullPagesHideMapTest {
     /** Each page: its file, its composable, and the condition it passes (null: always). */
     private val pages = listOf(
         Triple("ui/map/MapScreen.kt", "SearchEntryHost", null),
-        Triple("ui/nav/NavOverlays.kt", "NavSearchChips", "!landscape"),
         Triple("ui/place/PlaceSheet.kt", "PhotoGalleryContent", null),
         Triple("ui/place/PlaceSheet.kt", "FullScreenReviewsContent", "atRest"),
         Triple("ui/place/PlaceSheet.kt", "RouteDetailSheet", "app.vela.ui.LocalSheetActive.current"),

@@ -53,7 +53,9 @@ internal data class SearchGates(
             val picking = s.pickingOrigin || s.pickingDest || s.pickingStop
             // Tied to LIVE focus as well as the armed flag: a focused field always shows its overlay
             // (re-tapping a focused field fires no focus change, so the flag alone could strand it).
-            val searchOpen = searchExpanded || searchFocused || picking
+            // Not during a drive, which has no search box: one that was focused when a link opened the
+            // trip leaves without a blur, and Back went on closing a page that was not there.
+            val searchOpen = ((searchExpanded || searchFocused) && !s.navigating) || picking
             val pickingResults = picking && s.results.isNotEmpty() && !searchFocused && s.query.isNotBlank()
             val resultsOwn = s.results.isNotEmpty() && (s.selected == null || pickingResults) && (!searchOpen || pickingResults)
             val streetViewUp = s.streetView != null || s.streetViewLoading

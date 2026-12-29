@@ -652,21 +652,20 @@ class NavSession @Inject constructor(
         _state.value = State()
     }
 
-    /** In-nav "search along route" pick: [stop] becomes the NEXT stop and the drive replans
+    /** In-nav "search along route" pick: [stop] joins the stops still ahead and the drive replans
      *  through it from [loc]. Same fetch shape as [reroute] minus the deviation bookkeeping -
      *  this reroute is USER-ORDERED, so no back-on-course discard, no cooldown, and it cancels
      *  any in-flight deviation reroute (the user's plan supersedes it). The stop joins the plan
      *  IMMEDIATELY (marks null until the new route lands), so even a failed fetch keeps it -
-     *  the next reroute/recheck routes through it once the network recovers. */
-    /** Add [stop] to the drive: after the stops still ahead with [atEnd] (the phone, where the
-     *  stops editor can drag it into place), else before them as the next stop (the car, which
-     *  has no editor). */
-    fun addStop(stop: NavStop, loc: LatLng, atEnd: Boolean) {
+     *  the next reroute/recheck routes through it once the network recovers. It goes before the
+     *  stop still ahead at index [at] ([StopOrder.slot]), and last past the end of them. */
+    fun addStop(stop: NavStop, loc: LatLng, at: Int) {
         // VISIBLE stops only: setStops puts the silent detour vias back itself (withSilentVias), so
         // passing them here routed through every detour point twice.
         val remaining = synchronized(stopLock) { stops.drop(passedStops).filter { !it.silent } }
+        val i = at.coerceIn(0, remaining.size)
         // The count, not the label: the note goes into the trip file.
-        setStops(if (atEnd) remaining + stop else listOf(stop) + remaining, loc, "add stop mid-nav, ${if (atEnd) "last" else "next"} of ${remaining.size + 1}", "stop-added")
+        setStops(remaining.take(i) + stop + remaining.drop(i), loc, "add stop mid-nav, ${i + 1} of ${remaining.size + 1}", "stop-added")
     }
 
     /** [visible] (an edited stop list from the UI, which never sees silent stops) with the silent

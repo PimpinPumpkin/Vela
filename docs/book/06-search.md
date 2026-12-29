@@ -767,8 +767,9 @@ icon and color set on it. Both need Google: with "Use Vela without Google" on th
 
 ### Search along a route
 
-With a route on screen, the chooser's chips, the place sheet's along-route chips and the in-nav
-search field call `searchAlongRoute`:
+With a route on screen, the chooser's chips and the place sheet's along-route chips call
+`searchAlongRoute`. During a drive the stop search ([chapter 11](11-drive-chrome.md)) asks the same
+way for the road still ahead:
 
 - A route up to 25 km is one search centered on the route's middle point, with the template's own
   window (about 25 km) and no ranking point. A longer route gets a window every 20 km from the
@@ -798,9 +799,9 @@ search field call `searchAlongRoute`:
   road the route takes. The distance becomes the road distance from the car. The list goes least
   detour first, in whole minutes, then better rated, then nearer. A place the router cannot reach,
   and any past the first 30, follows the priced ones in travel order. A row says "On the way" under 30
-  seconds and "+N min" above. The search waits 3 seconds for the router, and that wait ends on
-  time even when the router is slow to answer. With no answer the list stays in travel order,
-  without the detour.
+  seconds and "+N min" above. On a planned trip the search waits 3 seconds for the router, and that
+  wait ends on time even when the router is slow to answer. With no answer the list stays in travel
+  order, without the detour. During a drive the places show at once and their times land after.
 - During a drive it searches only the route ahead of the car (`RouteCorridor.ahead`, cut at
   `NavState.traveledM`), so places already passed drop out and distances count from the car.
 - A pick becomes a stop. While planning, the destination is kept, the pick is added as a stop

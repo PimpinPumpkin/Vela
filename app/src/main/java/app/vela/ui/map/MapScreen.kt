@@ -620,9 +620,6 @@ fun MapScreen(
     // The endpoints card's bottom edge, so the notification column can sit under it in
     // directions mode instead of printing over it (user 2026-07-13).
     var topCardBottomPx by remember { mutableStateOf(0) }
-    // In-nav search-along-route: the map search FAB arms a panel (text field + chips) above
-    // the bar. Reset when nav ends so a stale-open panel can't greet the next drive.
-    var navSearchOpen by remember { mutableStateOf(false) }
     // Issue #629: the saved place whose own map icon is being picked.
     var iconPickFor by remember { mutableStateOf<app.vela.core.model.Place?>(null) }
     iconPickFor?.let { p ->
@@ -651,10 +648,9 @@ fun MapScreen(
             text = { Text(stringResource(R.string.nav_end_confirm_body)) },
         )
     }
-    var navSearchQuery by remember { mutableStateOf("") }
     LaunchedEffect(state.navigating) {
         // (The End prompt too: left up when a drive ended by itself, it opened on the next drive.)
-        if (!state.navigating) { navSearchOpen = false; navSearchQuery = ""; confirmEndNav = false }
+        if (!state.navigating) confirmEndNav = false
     }
     // Measured height of the nav BOTTOM bar (ETA + End) → everything stacked above it (speedometer,
     // speed-limit sign, re-center FAB, GPS-lost chip) offsets from the REAL height instead of a fixed
@@ -714,10 +710,8 @@ fun MapScreen(
             state.editingStops -> vm.closeStopsEditor()
             // During nav the sheet animates back into the bar first (StepsSheet closeTick).
             state.showSteps -> if (state.navigating) stepsCloseTick++ else vm.closeSteps()
-            // In-nav search: BACK peels the results list / the chip row before it can end the
-            // whole drive - ending nav because you browsed gas stations would be brutal.
+            state.navigating && state.stopFinder != null -> { focusManager.clearFocus(); vm.stopFinder.back() }
             state.navigating && state.results.isNotEmpty() -> vm.clearSearch()
-            state.navigating && navSearchOpen -> { navSearchOpen = false; focusManager.clearFocus() }
             state.navigating -> confirmEndNav = true
             state.transitDetail != null -> vm.closeTransitDetail()
             state.directionsOpen || state.activeRoute != null || state.routes.isNotEmpty() ||
@@ -1199,11 +1193,8 @@ fun MapScreen(
             metersPerPixelState = metersPerPixelState,
             puckScreen = puckScreen,
             mapDpad = mapDpad,
-            onMapTap = {
-                // Tapping the map with the along-route panel up dismisses it, same as a pan
-                // ("tap off of it should close it", user 2026-07-14).
-                if (navSearchOpen) { navSearchOpen = false; focusManager.clearFocus() }
-            },
+            // Tapping the map puts down the found place being looked at, or an unused stop search.
+            onMapTap = vm.stopFinder::mapTapped,
             onUserPan = {
                 // Grabbing the map is an explicit "let me look around" - stop tracking until the
                 // locate tap re-arms it (Google drops follow the moment you pan). Not in
@@ -1215,7 +1206,6 @@ fun MapScreen(
                 // Bump ticks, don't flip state here: each sheet GLIDES down first and only then
                 // flips its collapsed state, so the bar/card swap happens invisibly (flipping
                 // straight away unmounted the content mid-drop — the "pops down" report).
-                if (navSearchOpen) { navSearchOpen = false; focusManager.clearFocus() }
                 if (resultsShown) resultsPanTick++
                 if (state.selected != null && !searchOpen) sheetPanTick++
                 if (state.directionsOpen && !searchOpen) dirPanTick++
@@ -1543,12 +1533,8 @@ fun MapScreen(
         // (The faster-route offer renders in the stacked notification column below, so it can
         // never sit under the turn card or on top of another card.)
 
-        // Right-edge nav FAB stack: volume + search live ON THE MAP (the bottom bar was
-        // cramming four controls - user 2026-07-14; Google floats these there too), with the
-        // re-center button joining the stack when panned away / previewing a step. Hidden
-        // while the along-route results own the bottom slot, and while the step list is open
-        // (the sheet reaches the turn banner; they would sit on top of it).
-        if (state.navigating && state.results.isEmpty() && !state.showSteps && !state.editingStops) {
+        val showNavControls = state.navigating && state.results.isEmpty() && state.stopFinder == null && !state.showSteps && !state.editingStops
+        if (showNavControls) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 // END, not centered: the hold control grows to the LEFT when its mute button slides
@@ -1596,17 +1582,7 @@ fun MapScreen(
                     )
                 }
                 app.vela.ui.nav.NavFab(
-                    onClick = {
-                        // Three things have to line up for this panel to appear, and when it does
-                        // not the driver just sees a button that does nothing (user 2026-09-18).
-                        android.util.Log.d(
-                            "VelaNavSearch",
-                            "search FAB: opening=${!navSearchOpen} navigating=${state.navigating} " +
-                                "results=${state.results.size} steps=${state.showSteps} stops=${state.editingStops}",
-                        )
-                        navSearchOpen = !navSearchOpen
-                        if (!navSearchOpen) focusManager.clearFocus()
-                    },
+                    onClick = vm.stopFinder::open,
                     modifier = Modifier.dpadHighlight(CircleShape),
                 ) { Icon(Sym.Search, contentDescription = stringResource(R.string.place_search_along_route)) }
             }
@@ -1625,8 +1601,7 @@ fun MapScreen(
         val postedLimitKmh = state.speedLimitKmh ?: state.speedLimitOverlayKmh
         // Away from the car during a drive (panned, pinched, previewing a step): Google's labeled
         // Re-center pill takes the speed box's corner until the camera is back.
-        val navAway = state.navigating && !state.showSteps && !state.editingStops && state.results.isEmpty() &&
-            (state.navCameraDetached || state.previewStepIndex != null || navZoomOverride)
+        val navAway = showNavControls && (state.navCameraDetached || state.previewStepIndex != null || navZoomOverride)
         NavCorner(state, navAway, movingFree, postedLimitKmh, landscapeChrome, navBarClearance, chromeLift, onRecenter = { vm.recenterNav(); navRecenterTick++ })
 
         if (!state.navigating && state.showSearchThisArea && state.selected == null && !searchOpen && !resultsShown) {
@@ -1696,7 +1671,7 @@ fun MapScreen(
                 destinationName = state.arrivedLabel.ifBlank { stringResource(R.string.mapscreen_destination) },
                 stops = vm.navStopsForEditor(),
                 onApply = vm::applyStops,
-                onAddStop = { vm.closeStopsEditor(); navSearchOpen = true },
+                onAddStop = { vm.closeStopsEditor(); vm.stopFinder.open() },
                 onDismiss = vm::closeStopsEditor,
                 modifier = Modifier
                     .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
@@ -1806,8 +1781,14 @@ fun MapScreen(
                 )
             }
 
-            // While an in-nav search has results, the results branch below takes the bottom
-            // slot (Google's in-nav list does the same); clearing it brings the bar back.
+            // Finding a stop on the way, over a map that stays in view (StopFinder).
+            BottomOverlay.STOP_FINDER -> app.vela.ui.nav.StopFinderSheet(
+                state, vm.stopFinder,
+                Modifier
+                    .align(if (landscapeChrome) Alignment.BottomStart else Alignment.BottomCenter)
+                    .landscapeColumn(landscapeChrome, sidePanelWidthDp),
+            )
+
             // Landscape: the ETA/End bar joins the turn card in the LEFT column instead of
             // spanning the width (issue #297), so the map keeps the whole right side.
             BottomOverlay.NAV_CONTROLS -> Column(
@@ -2234,23 +2215,6 @@ fun MapScreen(
         // (Settings → Simulate driving) is meant to look like real nav — its own "End" button stops
         // it (stopNav cancels the demo), so don't show the replay pill over the nav chrome.
         MapFloaters(state, vm, sheetEdge)
-        // Search along the route: Google's page (the whole screen in portrait, the left column
-        // over a dimmed map in landscape). Drawn last, so it covers the banner, bar and buttons.
-        if (state.navigating && navSearchOpen && state.results.isEmpty()) {
-            app.vela.ui.nav.NavSearchChips(
-                query = navSearchQuery,
-                onQueryChange = { navSearchQuery = it },
-                onPick = { q ->
-                    navSearchOpen = false
-                    navSearchQuery = ""
-                    focusManager.clearFocus()
-                    android.util.Log.d("VelaNavSearch", "picked a search along the route")
-                    vm.searchAlongRoute(q)
-                },
-                onClose = { navSearchOpen = false; focusManager.clearFocus() },
-                recents = state.recents,
-            )
-        }
 
         // The locate + parking buttons yield to the bottom surfaces that actually REACH them:
         // the route chooser and step list always (full width), and in PORTRAIT the place/results
@@ -2680,7 +2644,8 @@ private fun BoxScope.NavCorner(
     val drivingBar = SearchGates.drivingChromeLive.value
     // Landscape drive: both sit in line with the bottom bar, just to its right.
     val beside = (state.navigating || drivingBar) && landscapeChrome
-    val barRightPx = if (state.navigating) navBarRightPx.intValue else app.vela.ui.nav.DrivingBar.rightPx.intValue
+    val finding = state.stopFinder != null
+    val barRightPx = if (finding) StopFinderEdge.rightPx.intValue else if (state.navigating) navBarRightPx.intValue else app.vela.ui.nav.DrivingBar.rightPx.intValue
     val besideStart = with(LocalDensity.current) { barRightPx.toDp() } + 10.dp
     val drivingClearance = with(LocalDensity.current) { app.vela.ui.nav.DrivingBar.heightPx.intValue.toDp() } + 16.dp
     if (navAway) app.vela.ui.nav.NavRecenterPill(
@@ -2689,7 +2654,8 @@ private fun BoxScope.NavCorner(
             .padding(start = if (landscapeChrome) besideStart else 16.dp, bottom = if (landscapeChrome) 16.dp else navBarClearance),
     )
     val drivingBox = drivingBar && state.myLocation != null
-    if (!navAway && app.vela.ui.SpeedDisplay.on.value && (((state.navigating && !state.showSteps && !state.editingStops) && state.mySpeed != null) || movingFree || drivingBox)) {
+    // The stop search takes the whole width in portrait and leaves the box no corner.
+    if (!navAway && !(finding && !landscapeChrome) && app.vela.ui.SpeedDisplay.on.value && (((state.navigating && !state.showSteps && !state.editingStops) && state.mySpeed != null) || movingFree || drivingBox)) {
         SpeedWidget(
             speedMps = state.mySpeed,
             limitKmh = postedLimitKmh,
@@ -3786,7 +3752,8 @@ private fun MapSurface(
         transitNavLeg = state.transitNav?.stepIndex,
         tripEndpoints = TripFit.ends(state),
         // Grayed, tappable alternates (Google-style) — only off-nav, with a chooser up.
-        alternates = if (state.navigating) emptyList() else run {
+        // During a drive: the route through the found stop being looked at, under the drive's own line.
+        alternates = if (state.navigating) foundStopLine(state) else run {
             val activeIdx = state.routes.indexOf(state.activeRoute)
             state.routes.mapIndexedNotNull { i, r ->
                 if (i != activeIdx && r.polyline.size >= 2) i to r.polyline else null
@@ -3819,7 +3786,7 @@ private fun MapSurface(
         // noise once you are choosing a route, and they crowd the very pins that matter
         // (user 2026-09-17). The destination keeps its own place pin (2026-09-30: a flag over
         // it read as a second thing); no rating bubble, the pin says what it is.
-        markers = if (!resultPins) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
+        markers = if (state.stopFinder != null) foundStopMarkers(state.stopFinder) else if (!resultPins) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
         holdViewMinHits = if (state.resultsBranchesLoaded) Int.MAX_VALUE else if (app.vela.core.search.SearchKind.isName(state.query, state.results.map { it.name })) HOLD_VIEW_HITS_NAME else HOLD_VIEW_HITS_KIND,
         frameMarkers = state.results.isNotEmpty() && state.selected == null && !state.resultsCollapsed,
         holdMarkerFit = state.selected != null || state.streetView != null || state.streetViewLoading,
@@ -3898,11 +3865,15 @@ private fun MapSurface(
         topographyOn = app.vela.ui.Topography.on.value,
         previewTarget = state.previewStepIndex?.let { state.activeRoute?.maneuvers?.getOrNull(it)?.location },
         navOverviewTick = navOverviewTick,
-        navRecenterTick = navRecenterTick,
+        navRecenterTick = navRecenterTick + state.navRecenterAsk,
+        stopFrame = remember(state.stopFinder?.frameTick) { stopFrameOf(state) },
         onNavZoomOverride = onNavZoomOverride,
         onPuckScreen = { x, y -> puckScreen.set(Offset(x, y)) },
         onPoiTap = vm::onPoiTap,
-        onMarkerTap = { i -> if (resultPins) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
+        onMarkerTap = { i ->
+            val finder = state.stopFinder
+            if (finder != null) finder.places.getOrNull(i)?.let { vm.stopFinder.pick(it.id, tapped = true) }
+            else if (resultPins) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
         parkingSpot = state.parkingSpot,
         onParkingTap = { vm.showParkedCar(context.getString(R.string.map_parked_car)) },
         // Saved places stick out while browsing (issue #171): every list place + quick-save
@@ -4000,7 +3971,8 @@ private fun MapSurface(
         },
         onBikeStationTap = vm::onBikeStationTap,
         navBannerBottomPx = if (state.navigating) navBannerBottomPx else 0,
-        navBarTopPx = navBarTopPx,
+        // The follow camera keeps the arrow above whatever stands in the bar's place.
+        navBarTopPx = if (state.stopFinder != null && StopFinderEdge.topPx.intValue > 0) StopFinderEdge.topPx.intValue.toFloat() else navBarTopPx,
         // Index into the SHOWN list (the same one ambientMarkersOf uploads), not the raw
         // pool - while a place is open the shown list drops the selected place's copy, so
         // raw-pool indices would be off by one past it.
