@@ -62,7 +62,7 @@ object LakeChain {
 
     /** Nearest-first priority: models of named lakes, national station feeds, then grids and buoys. */
     val sources: List<LakeWaterSource> = listOf(
-        AlplakesSource, SykeSource, MetNorwaySource, GlerlSource, CoopsSource, GeoMetMarineSource, UsgsSource, NdbcSource, CoastWatchErddapSource,
+        AlplakesSource, SykeSource, MetNorwaySource, GlerlSource, UsgsSource, CoopsSource, GeoMetMarineSource, NdbcSource, CoastWatchErddapSource,
     )
 
     suspend fun resolve(lat: Double, lng: Double, nowMs: Long, fetch: suspend (String) -> String?): LakeOutcome {
