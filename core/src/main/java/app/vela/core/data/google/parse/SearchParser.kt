@@ -24,6 +24,8 @@ import app.vela.core.model.distanceTo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Parses the `/search?tbm=map` response.
@@ -51,14 +53,15 @@ object SearchParser {
         if (root !is JsonArray) throw CalibrationNeededException("search: response not a JSON array")
         val corrected = root.atPath(pathOf(paths, "echo")).str()?.trim()
             ?.takeIf { it.isNotEmpty() && PlaceNames.normalized(it) != PlaceNames.normalized(query) }
+        val results = root.atPath(pathOf(paths, "results")).arr()
         val entries: List<JsonElement> =
-            root.atPath(pathOf(paths, "results")).arr()?.takeIf { it.isNotEmpty() }
+            results?.takeIf { it.isNotEmpty() }
                 ?: atThisPlaceEntries(root, paths) // an address → the business AT it
                 ?: singleResultEntry(root, paths)
                 ?: findResultsArray(root, paths)
                 ?: return SearchResult(query, emptyList(), corrected = corrected)
 
-        val focused = root.atPath(pathOf(paths, "results")).arr().isNullOrEmpty()
+        val focused = results.isNullOrEmpty()
         // A business that hides its address has a stand-in point: it is set aside (unlocated).
         val (unlocated, places) = entries.mapNotNull { entry -> toPlace(entry, near, paths) }.partition { it.locationHidden }
         // "People also search for" is a sibling of a FOCUSED result (root [2][11][0]) — absent
@@ -154,10 +157,14 @@ object SearchParser {
      *  is kept. */
     fun mergeBranches(places: List<Place>): List<Place> {
         val out = mutableListOf<Place>()
+        val keys = mutableListOf<String>()
         for (p in places) {
-            val i = out.indexOfFirst { nameKey(it.name) == nameKey(p.name) && it.location.distanceTo(p.location) < 50.0 }
-            if (i < 0) out += p
-            else if (out[i].address.isNullOrBlank() && !p.address.isNullOrBlank()) out[i] = p
+            val key = nameKey(p.name)
+            val i = out.indices.firstOrNull { keys[it] == key && out[it].location.distanceTo(p.location) < 50.0 }
+            if (i == null) {
+                out += p
+                keys += key
+            } else if (out[i].address.isNullOrBlank() && !p.address.isNullOrBlank()) out[i] = p
         }
         return out
     }
@@ -261,7 +268,10 @@ object SearchParser {
         // mismatched on every department store.
         val rich = field("statusRich").str()
         val s118 = field("status118").str()
-        val statusStr = rich ?: s118 ?: field("openStatus").str()
+        val openStatus = field("openStatus").str()
+        val price = field("priceText").str()
+        val placeType = placeTypeOf(field("placeType"))
+        val statusStr = rich ?: s118 ?: openStatus
         val sv = svThumb(entry)
         // The full address with city, state and ZIP as one line; else the component array joined
         // (without any component that is just the business name); else the street line. Some
@@ -284,17 +294,17 @@ object SearchParser {
             rating = field("rating").dbl(),
             reviewCount = field("reviewCount").int(),
             ratingHistogram = histogramOf(field("ratingHistogram")),
-            priceText = field("priceText").str(),
+            priceText = price,
             // Google's search response carries price as a dollar *range* ("$10–20" at
             // [1][4][2]), not the classic 1–4 level, so derive a comparable 1–4 from the
             // label (its lower bound, or the count of '$' for the "$$" symbol style) — the
             // price filter has nothing to compare against otherwise.
-            priceLevel = priceLevelOf(field("priceText").str()),
+            priceLevel = priceLevelOf(price),
             // Gas stations carry a live fuel price ("$5.34/Regular") ([fuelPriceOf]).
-            fuelPrice = fuelPriceOf(field("fuelPrice").str(), placeTypeOf(field("placeType"))),
+            fuelPrice = fuelPriceOf(field("fuelPrice").str(), placeType),
             // The reply's own type and country (SPEC 5.8): the same in every app language, so a
             // UK gas station is found as one whatever its category reads.
-            placeType = placeTypeOf(field("placeType")),
+            placeType = placeType,
             countryCode = field("countryCode").str()?.takeIf { it.length == 2 && it.all(Char::isLetter) }?.uppercase(),
             website = website,
             menuUrl = menuLink(entry.at(1)),
@@ -316,18 +326,14 @@ object SearchParser {
             // Dead POI: the `[23]==1` flag is the reliable signal (Caffé Italia has no
             // status text at all, so the text check alone missed it); keep the text
             // check as a belt-and-suspenders for places that DO spell it out.
-            permanentlyClosed = field("closedFlag").int() == 1 || isPermanentlyClosed(
-                field("status118").str(), field("statusRich").str(), field("openStatus").str(),
-            ),
+            permanentlyClosed = field("closedFlag").int() == 1 || isPermanentlyClosed(s118, rich, openStatus),
             // Owner-set TEMPORARY closure: when an owner marks the
             // business temporarily closed, Google replaces the status text with "Temporarily closed"
             // (localized) — surface it first-class so the UI can banner it and suppress the now-
             // misleading weekly hours, instead of quietly relying on the red status color alone.
             // Most temporary closures send no status text: Google drops the [203] hours block and
             // offers "Reopen this place" in the edit menu instead (issue #930).
-            temporarilyClosed = hasReopenAction(field("editMenu")) || isTemporarilyClosed(
-                field("status118").str(), field("statusRich").str(), field("openStatus").str(),
-            ),
+            temporarilyClosed = hasReopenAction(field("editMenu")) || isTemporarilyClosed(s118, rich, openStatus),
             // Coherent pairing: when the displayed status came from [118] (no [203] status), take
             // the hours from [118] first too - status and table then describe the same schedule.
             hours = parseHours(entry, paths, prefer118 = rich == null && s118 != null),
@@ -358,17 +364,27 @@ object SearchParser {
         )
     }
 
+    private val PRICE_NUMBER = Regex("\\d+")
+    private val PHOTO_SIZE = Regex("=w\\d+-h\\d+.*$")
     private val SV_THUMB = Regex(
         "streetviewpixels-pa\\.googleapis\\.com/v1/thumbnail\\?panoid=([A-Za-z0-9_-]{20,25})[^\"\\\\]*?yaw=([0-9.]+)",
     )
 
     /** Google's OWN Street View pick for a result: the thumbnail URL in the entry carries the exact
      *  `panoid` and camera `yaw` the Google app opens ("copy Google" - the nearest-pano heuristics
-     *  mis-pick on set-back geocodes). Matched by REGEX over the serialized entry, not a pb index:
-     *  the URL is a distinctive constant, so this survives shape drift that would break a path. */
+     *  mis-pick on set-back geocodes). Matched by its text wherever it sits, not by a pb index: the
+     *  URL is a distinctive constant, so this survives shape drift that would break a path. The
+     *  strings are read one by one: writing the whole entry (80 KB) back out as text to search it
+     *  cost as much as parsing it, for every place of every reply. */
     internal fun svThumb(entry: JsonElement): Pair<String, Double?>? {
-        val m = SV_THUMB.find(entry.toString()) ?: return null
-        return m.groupValues[1] to m.groupValues[2].toDoubleOrNull()
+        when (entry) {
+            is JsonArray -> for (i in entry.indices) svThumb(entry[i])?.let { return it }
+            is JsonObject -> for (e in entry.values) svThumb(e)?.let { return it }
+            is JsonPrimitive -> if (entry.isString && "streetviewpixels" in entry.content) {
+                SV_THUMB.find(entry.content)?.let { m -> return m.groupValues[1] to m.groupValues[2].toDoubleOrNull() }
+            }
+        }
+        return null
     }
 
     /** A 1–4 price level from Google's price label: its lower dollar bound, bucketed
@@ -377,7 +393,7 @@ object SearchParser {
      *  since the response only ships a dollar *range*, never the classic 1–4 level. */
     internal fun priceLevelOf(text: String?): Int? {
         if (text.isNullOrBlank()) return null
-        Regex("\\d+").find(text)?.value?.toIntOrNull()?.let { low ->
+        PRICE_NUMBER.find(text)?.value?.toIntOrNull()?.let { low ->
             return when {
                 low < 10 -> 1
                 low < 20 -> 2
@@ -483,7 +499,7 @@ object SearchParser {
         val urls = LinkedHashSet<String>()
         fun add(u: String?) {
             if (u != null && u.contains("googleusercontent"))
-                urls += u.replace(Regex("=w\\d+-h\\d+.*$"), "=w500-h350")
+                urls += u.replace(PHOTO_SIZE, "=w500-h350")
         }
         entry.atPath(pathOf(paths, "photos")).arr()?.forEach { add(it.at(6, 0).str()) }
         entry.at(1, 204, 0).arr()?.forEach { add(it.at(1, 2, 0, 0).str()) }
@@ -713,6 +729,10 @@ object SearchParser {
     private fun pathOf(paths: Map<String, List<Int>>, key: String): List<Int>? =
         paths[key] ?: Calibration.DEFAULT_PATHS[key]
 
-    private fun JsonElement?.atPath(path: List<Int>?): JsonElement? =
-        if (path == null) null else this.at(*path.toIntArray())
+    private fun JsonElement?.atPath(path: List<Int>?): JsonElement? {
+        if (path == null) return null
+        var node = this
+        for (i in path.indices) node = node.at(path[i]) ?: return null
+        return node
+    }
 }

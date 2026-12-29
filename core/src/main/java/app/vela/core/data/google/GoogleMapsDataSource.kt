@@ -259,11 +259,11 @@ class GoogleMapsDataSource @Inject constructor(
         SearchResult(query, (ranked + nearby).distinctBy { it.id })
     }
 
-    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult = io {
+    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, early: ((SearchResult) -> Unit)?): SearchResult = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io searchOpen(query, near, rankFrom)
         SearchRefusal.check()
         session.ensure()
-        searchGoogle(query, near, spanMeters, rankFrom, lang, town = null)
+        searchGoogle(query, near, spanMeters, rankFrom, lang, town = null, early = early)
     }
 
     /** A town a search runs over: what is wanted in it ("pizza" of "pizza near sacramento") and
@@ -300,7 +300,7 @@ class GoogleMapsDataSource @Inject constructor(
     }
 
     /** [search] with Google on. [town] set: the search runs over that town (a trailing town). */
-    private suspend fun searchGoogle(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, town: Town?): SearchResult {
+    private suspend fun searchGoogle(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, town: Town?, early: ((SearchResult) -> Unit)?): SearchResult {
         // Results are viewport-driven, so a location is required; callers
         // normally pass the user's location, with a fallback for the rare null.
         val cal = calibration.current()
@@ -348,7 +348,7 @@ class GoogleMapsDataSource @Inject constructor(
         // after a single place Google picked, which is its own reading of the words.
         if (there == null && named == null && !focused && app.vela.core.search.TrailingTown.on(cal)) {
             trailingTown(query, pageOne.second, near, spanMeters, rankFrom, cal, lang)?.let {
-                return searchGoogle(query, near, spanMeters, rankFrom, lang, it)
+                return searchGoogle(query, near, spanMeters, rankFrom, lang, it, early)
             }
         }
         val (nearby, first) = pageOne.let { (n, f) ->
@@ -366,6 +366,11 @@ class GoogleMapsDataSource @Inject constructor(
             focusPlace = null
             n to branchesOf(query, focus, f, viewport, span, rankAt, cal, lang, stripped)
         }
+        // A chain's own branches lead on the first page as well as in the complete list.
+        fun ordered(rows: List<Place>): List<Place> {
+            val listed = rows.distinctBy(::placeKey)
+            return if (byName) listed else app.vela.core.search.BrandFirst.order(what, listed, cal)
+        }
         // PAGINATE like the Google app: a page is !7iN results (20 today) and a FULL first page
         // means the viewport holds more. Google's keyless web ranking is prominence-heavy over
         // the whole box, so a modest place sitting right next to the user ranks 21-60 for a
@@ -377,6 +382,10 @@ class GoogleMapsDataSource @Inject constructor(
         // template without a !7i token skips pagination rather than guessing.
         val pageSize = SearchPb.pageSize(cal.searchPb)
         val more = if (pageSize != null && first.size >= pageSize - 2) {
+            if (early != null && !focused && app.vela.core.search.SearchKind.early(cal)) {
+                val start = CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(ordered(if (byName) first else nearby + first)))
+                early(SearchResult(query, start, nameOrder = byName))
+            }
             kotlinx.coroutines.coroutineScope {
                 val p2 = async { runCatching { page(pageSize) }.getOrDefault(emptyList()) }
                 val p3 = async { runCatching { page(pageSize * 2) }.getOrDefault(emptyList()) }
@@ -384,10 +393,7 @@ class GoogleMapsDataSource @Inject constructor(
             }
         } else emptyList()
         // The nearby page leads a kind of place; after a name, its rows follow Google's pages.
-        val listed = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
-        // Google pads a chain's list with other places of its kind, and by distance the café next
-        // door led "starbucks" (BrandFirst).
-        val places = if (byName) listed else app.vela.core.search.BrandFirst.order(what, listed, cal)
+        val places = ordered(if (byName) first + more + nearby else nearby + first + more)
         // A misspelled name ("nepture oyster") can come back with no place and the query as Google
         // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
         corrected?.takeIf { places.isEmpty() && first.isEmpty() && unlocated.isEmpty() }?.let { fixed ->
@@ -407,7 +413,16 @@ class GoogleMapsDataSource @Inject constructor(
             )
         }
         unlocated.forEach(app.vela.core.search.UnlocatedPlaces::note)
-        return SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName, unlocated = unlocated)
+        val refined = CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places))
+        return SearchResult(
+            query,
+            refined,
+            focus = focusPlace,
+            strippedFocus = stripped,
+            focusedSingle = focused && refined.size == 1,
+            nameOrder = byName,
+            unlocated = unlocated,
+        )
     }
 
     /** Google answers a business NAME with one focused branch wherever the map is, and lists only
@@ -1112,12 +1127,7 @@ class GoogleMapsDataSource @Inject constructor(
         override fun toString() = "$said, ${last - t0} ms in all$noted"
     }
 
-    /**
-     * What a fetch can show of [found], one source's whole answer, before its turns are put
-     * together: the same routes in the same order the finished list will have them, fastest first
-     * and look-alikes dropped. On Google's answer the finished top route follows this very line
-     * (except where a banned turn is replaced), so nothing moves when it comes.
-     */
+    /** Match the final list's order and deduplication while turns are still being named. */
     private fun earlyRoutes(found: List<Route>): List<Route> =
         dedupeRoutes(found.filter { it.polyline.size >= 5 }.sortedBy { it.durationInTrafficSeconds ?: it.durationSeconds })
             .take(MAX_ROUTES).map { it.copy(provisional = true, early = true, source = if (it.source == RouteSource.OSRM) it.source else RouteSource.GOOGLE_PROVISIONAL) }

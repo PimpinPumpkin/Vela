@@ -581,10 +581,17 @@ data class MapMarker(
     val placeType: String? = null,
 )
 
-/** What the results fit keys on: the markers without their fuel prices, which can land after
- *  the results do (UK prices, SPEC 5.8) and must not frame the cluster again. */
-private fun markerFitKey(markers: List<MapMarker>): Int =
-    markers.fold(markers.size) { h, m -> 31 * h + m.copy(fuelPrice = null).hashCode() }
+/** What the results fit keys on: the [lead] markers it frames, without their fuel prices. Prices
+ *  (UK, SPEC 5.8) and the later pages of a search land after the results are up and must not
+ *  frame the cluster again. */
+private fun markerFitKey(markers: List<MapMarker>, lead: Int): Int {
+    var key = 1
+    for (i in 0 until minOf(markers.size, lead.coerceAtLeast(1))) {
+        val pin = markers[i]
+        key = 31 * key + (if (pin.fuelPrice == null) pin else pin.copy(fuelPrice = null)).hashCode()
+    }
+    return key
+}
 
 // Last marker/ambient lists actually pushed to the GeoJSON sources, so applyData can skip a redundant
 // setGeoJson (a full symbol re-tessellation) when they're unchanged. Nulled on style reload (the fresh
@@ -1157,7 +1164,8 @@ fun VelaMapView(
     // The view to return to when a place opened from the results closes, and the tapped result
     // pin that shows without a zoom (issue #1003).
     // The results are the same when they would frame the same (a fuel price may land later).
-    val resultCam = remember { ResultCamera<MapMarker> { a, b -> markerFitKey(a) == markerFitKey(b) } }
+    val leadNow = rememberUpdatedState(fitLeadCount)
+    val resultCam = remember { ResultCamera<MapMarker> { a, b -> markerFitKey(a, leadNow.value) == markerFitKey(b, leadNow.value) } }
     val savedPinTap = rememberUpdatedState(onSavedPinTap)
     val ambientTap = rememberUpdatedState(onAmbientTap)
     val transitStopTap = rememberUpdatedState(onTransitStopTap)
@@ -6605,7 +6613,7 @@ fun VelaMapView(
 
             resultsView != null && !navMode && svPose == null -> {
                 // The results are framed already: the view they had is the one coming back.
-                if (frameMarkers) lastFittedMarkersKey = markerFitKey(markers)
+                if (frameMarkers) lastFittedMarkersKey = markerFitKey(markers, fitLeadCount)
                 flightDepth[0]++
                 map.animateCamera(
                     CameraUpdateFactory.newCameraPosition(
@@ -6618,8 +6626,8 @@ fun VelaMapView(
                 )
             }
 
-            frameMarkers && markers.isNotEmpty() && markerFitKey(markers) != lastFittedMarkersKey -> {
-                lastFittedMarkersKey = markerFitKey(markers)
+            frameMarkers && markers.isNotEmpty() && markerFitKey(markers, fitLeadCount) != lastFittedMarkersKey -> {
+                lastFittedMarkersKey = markerFitKey(markers, fitLeadCount)
                 // Consume the pending camera target: the results-sheet inset growing nulls
                 // lastCameraTarget (to re-frame a place against the sheet), and with it null the
                 // else-branch below re-fires on the STALE center (the VM center only updates on

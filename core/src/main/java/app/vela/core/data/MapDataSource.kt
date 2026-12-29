@@ -39,7 +39,11 @@ interface MapDataSource {
     // `near` (the viewport), which stays the SEARCH AREA either way.
     /** [lang] (an `hl` code) asks the source for its answer in that language instead of the app's;
      *  the tap resolve uses it for a label written in another script. Null = the app's. */
-    suspend fun search(query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null): SearchResult
+    suspend fun search(
+        query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null,
+        // Called at most once, from any thread, with a preview. Later pages can change the ranking.
+        early: ((SearchResult) -> Unit)? = null,
+    ): SearchResult
 
     /** The open search: what [search] answers with Google off, and what the app asks while Google
      *  refuses search ([app.vela.core.data.google.SearchRefusal]). Empty when the source has none. */

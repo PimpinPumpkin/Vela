@@ -1,5 +1,7 @@
 package app.vela.core.search
 
+import app.vela.core.config.Calibration
+import app.vela.core.config.CalibrationStore
 import app.vela.core.data.OfflineRank
 import app.vela.core.util.PlaceNames
 
@@ -43,6 +45,10 @@ object SearchKind {
 
     private val OTHER_PLACE = Regex("""(.+?)\s+(?:near|in|around)\s+(.+)""", RegexOption.IGNORE_CASE)
     private val HERE = setOf("me", "here", "my location", "you", "the area", "my area")
+
+    /** Whether a search shows its first page while the pages after it are fetched. Dial
+     *  `earlySearch`, 0 waits for all of them. */
+    fun early(c: Calibration = CalibrationStore.latest): Boolean = c.tune("earlySearch", 1.0) >= 0.5
 
     /**
      * Whether [query] asks for a kind of place by its words alone, before any result is back: a

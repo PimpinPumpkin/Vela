@@ -259,6 +259,11 @@ Online, one search is up to four requests:
   The page size is the template's `!7i` token, 20 today. Google's keyless ranking favors
   prominence across the whole window, so a small place next to you can rank 21st to 60th for a
   category. A specific name returns a short page and costs nothing extra.
+- The first page can appear while the others load. New branches of a chain can move ahead of
+  other places. A place you open from the first page stays open. Searches for addresses and
+  searches narrowed to the current view wait for all pages ([SPEC 5.6](../../SPEC.md)).
+- A new query clears the old rows and closes the open place. "Search this area" and the Open now
+  chip keep the rows until the new answer arrives.
 - The nearby pass is one page over a `NEARBY_SPAN_M` (2.5 km) window centered on you. It runs
   when you are within half the window's height of its center and the window is more than 1.5
   times `NEARBY_SPAN_M` tall. A search over another city keeps Google's order.
@@ -684,6 +689,8 @@ reads four shapes: `maps?saddr=..&daddr=..` (the last of several places is the d
 a pin with its address looked up. A name runs a search and takes the top hit. The link's travel
 mode applies to that trip only. A start within 150 m of you, "Current Location" or a blank start
 means from here.
+
+A link to a place or a search closes a trip being planned; during a drive it does not.
 
 A Street View link opens Vela's own Street View at that spot, on the panorama the link names
 when it names one, facing the way the link looks. Google's web map, its documented
