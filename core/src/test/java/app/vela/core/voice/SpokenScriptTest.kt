@@ -217,4 +217,13 @@ class SpokenScriptTest {
         org.junit.Assert.assertSame(phone, merge.of(phone, emptyMap()))
         org.junit.Assert.assertSame(route, merge.of(emptyMap(), route))
     }
+
+    @Test fun `display transliterates georgian and greek to latin while keeping bulgarian and ukrainian native`() {
+        assertEquals("Turn right onto Merab Kostavas", SpokenScript.forDisplay("Turn right onto მერაბ კოსტავას", "en", emptyMap()))
+        assertEquals("Turn onto SHOTA RUSTAVELI", SpokenScript.forDisplay("Turn onto ᲨᲝᲗᲐ ᲠᲣᲡᲗᲐᲕᲔᲚᲘ", "en", emptyMap()))
+        assertEquals("Turn onto მერაბ კოსტავას", SpokenScript.forDisplay("Turn onto მერაბ კოსტავას", "ka", emptyMap()))
+        assertEquals("Turn onto Leoforos Kifisias", SpokenScript.forDisplay("Turn onto Λεωφόρος Κηφισίας", "en", emptyMap()))
+        assertEquals("Head east on пл. „Независимост“", SpokenScript.forDisplay("Head east on пл. „Независимост“", "en", emptyMap()))
+        assertEquals("Head southwest on вул. Хрещатик", SpokenScript.forDisplay("Head southwest on вул. Хрещатик", "en", emptyMap()))
+    }
 }

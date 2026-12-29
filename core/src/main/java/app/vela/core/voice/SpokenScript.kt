@@ -39,6 +39,7 @@ object SpokenScript {
         "bg" to Character.UnicodeScript.CYRILLIC, "sr" to Character.UnicodeScript.CYRILLIC,
         "mk" to Character.UnicodeScript.CYRILLIC,
         "el" to Character.UnicodeScript.GREEK,
+        "ka" to Character.UnicodeScript.GEORGIAN,
         "th" to Character.UnicodeScript.THAI,
         "hi" to Character.UnicodeScript.DEVANAGARI,
         "ko" to Character.UnicodeScript.HANGUL,
@@ -55,9 +56,9 @@ object SpokenScript {
     /** Romanize the runs of [text] that the [voiceLang] voice can't pronounce. No-op (returns [text]
      *  unchanged) when every run is in the voice's own script or Latin, or if ICU is unavailable. */
     fun forVoice(text: String, voiceLang: String?): String {
-        val greekDone = romanizeGreek(text, voiceLang)
-        val tl = latinizer ?: return greekDone
-        return forVoice(greekDone, voiceLang) { run ->
+        val scriptDone = romanizeGeorgian(romanizeGreek(text, voiceLang), voiceLang)
+        val tl = latinizer ?: return scriptDone
+        return forVoice(scriptDone, voiceLang) { run ->
             synchronized(tl) { runCatching { tl.transliterate(run) }.getOrDefault(run) }
         }
     }
@@ -75,12 +76,13 @@ object SpokenScript {
         forVoice(applyDict(text, voiceLang, dict), voiceLang, romanize)
 
     /** DISPLAY romanization for the banner/steps: swap known local names for their real Latin form
-     *  from [dict], and transliterate remaining Greek runs (ELOT 743) for readers who do not read
-     *  Greek, matching Google Maps. Other scripts keep their local form when unmapped (no ICU
-     *  fallback, so vowel-less skeletons never appear on a sign). */
+     *  from [dict], and transliterate remaining Greek (ELOT 743) and Georgian (National system) runs
+     *  for readers who do not read those scripts, matching Google Maps. Bulgarian, Ukrainian and
+     *  other scripts keep their local form when unmapped (no ICU fallback, so vowel-less skeletons
+     *  never appear on a sign). */
     fun forDisplay(text: String, uiLang: String?, dict: Map<String, String>): String {
         val swapped = applyDict(text, uiLang, dict)
-        return romanizeGreek(swapped, uiLang)
+        return romanizeGeorgian(romanizeGreek(swapped, uiLang), uiLang)
     }
 
     /** [m] as a reader of [uiLang] sees it ([forDisplay] on its words): the instruction, the road,
@@ -338,6 +340,53 @@ object SpokenScript {
             }
             emit(single, upper)
             i++
+        }
+        return out.toString()
+    }
+
+    /** Georgian (National romanization system) to Latin for readers whose language does not use Georgian.
+     *  Matches Google Maps, which writes Tbilisi street names in Latin while keeping Bulgarian and Ukrainian
+     *  in native Cyrillic. Mkhedruli is unicameral, so each word is title-cased (Mtavruli words stay ALL CAPS). */
+    private fun romanizeGeorgian(text: String, lang: String?): String {
+        if (scriptOf(lang) == Character.UnicodeScript.GEORGIAN) return text
+        if (text.none { isGeorgianLetter(it) }) return text
+        val out = StringBuilder(text.length + 8)
+        var i = 0
+        val n = text.length
+        while (i < n) {
+            if (!isGeorgianLetter(text[i])) {
+                out.append(text[i++])
+                continue
+            }
+            val start = i
+            while (i < n && isGeorgianLetter(text[i])) i++
+            out.append(georgianWordToLatin(text.substring(start, i)))
+        }
+        return out.toString()
+    }
+
+    private fun isGeorgianLetter(c: Char): Boolean =
+        Character.isLetter(c) && Character.UnicodeScript.of(c.code) == Character.UnicodeScript.GEORGIAN
+
+    private fun georgianWordToLatin(word: String): String {
+        val allCaps = word.length > 1 && word.all { it.code in 0x1C90..0x1CBF }
+        val out = StringBuilder(word.length + 4)
+        for (i in word.indices) {
+            val raw = word[i]
+            val c = if (raw.code in 0x1C90..0x1CBF) (raw.code - 0x1C90 + 0x10D0).toChar() else raw
+            val mapped = when (c) {
+                'ა' -> "a"; 'ბ' -> "b"; 'გ' -> "g"; 'დ' -> "d"; 'ე' -> "e"
+                'ვ' -> "v"; 'ზ' -> "z"; 'თ' -> "t"; 'ი' -> "i"; 'კ' -> "k"
+                'ლ' -> "l"; 'მ' -> "m"; 'ნ' -> "n"; 'ო' -> "o"; 'პ' -> "p"
+                'ჟ' -> "zh"; 'რ' -> "r"; 'ს' -> "s"; 'ტ' -> "t"; 'უ' -> "u"
+                'ფ' -> "p"; 'ქ' -> "k"; 'ღ' -> "gh"; 'ყ' -> "q"; 'შ' -> "sh"
+                'ჩ' -> "ch"; 'ც' -> "ts"; 'ძ' -> "dz"; 'წ' -> "ts"; 'ჭ' -> "ch"
+                'ხ' -> "kh"; 'ჯ' -> "j"; 'ჰ' -> "h"
+                else -> raw.toString()
+            }
+            if (allCaps) out.append(mapped.uppercase())
+            else if (i == 0 && mapped.isNotEmpty()) out.append(mapped[0].uppercaseChar()).append(mapped.substring(1))
+            else out.append(mapped)
         }
         return out.toString()
     }
