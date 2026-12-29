@@ -60,8 +60,16 @@ class CarGlView(context: Context, private val model: CarModel, private val paint
 
     init {
         isOpaque = false
+        isClickable = false
+        isLongClickable = false
+        isFocusable = false
+        isFocusableInTouchMode = false
         surfaceTextureListener = this
     }
+
+    /** Never intercept touches: this TextureView sits over MapView and must pass all pan/zoom/rotate gestures through. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false
+    override fun onTouchEvent(event: android.view.MotionEvent?): Boolean = false
 
     /** Called from the UI thread with the newest pose; the next vsync draws the newest one. */
     fun setPose(pose: CarPose) {
