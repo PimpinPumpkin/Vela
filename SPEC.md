@@ -2832,13 +2832,15 @@ show), unless the opening it names has just passed (the status was read before t
 
 A drive that starts on the fastest route the picker listed (`startsOnFastest`, driving only) opens
 first with a card of its own: a thumbs-up, the route's line as the picker words it
-(`driveLeadText`, "Fastest route" and its forms) and **Dismiss**, which fills for 6 s of the 10 s
-the card stands. The bar is back for 0.6 s before a closed-place card follows.
+(`driveLeadText`, "Fastest route" and its forms) and **Dismiss**, which fills continuously across
+94% of the 7.5 s the card stands. The bar is back for 0.6 s before a closed-place card follows.
 
 The card (`DriveCard`, `DriveCards`) stands in place of the bottom bar, which `NavControls` draws
-again when it goes, so the buttons above the bar rise with it. Continue fills from left to right
-for 3.6 s and the card leaves after 6 s, or at once on Continue; Exit ends the drive. Moving the
-map does not stop the count. It slides in over 100 ms and out over 80 ms.
+again when it goes, so the buttons above the bar rise with it. Closed and closing-soon cards show
+"Estimated arrival at <time>" on a muted second line under the title. Continue fills from left to
+right across 94% of the 6 s the card stands (5.64 s) and the card leaves at 6 s, or at once on
+Continue; Exit ends the drive. Moving the map does not stop the count. It slides in over 100 ms
+and out over 80 ms.
 
 #### Drive options
 

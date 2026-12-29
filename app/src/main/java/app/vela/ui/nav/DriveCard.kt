@@ -62,6 +62,8 @@ import kotlinx.coroutines.launch
 internal class DriveCard(
     val title: String,
     val standMs: Long,
+    /** Optional secondary line in muted ink (e.g. "Estimated arrival at 8:13 PM"). */
+    val subtitle: String? = null,
     /** Ends the drive. Null on a card that only informs, whose one button is Dismiss. */
     val onExit: (() -> Unit)? = null,
     /** The route the drive started on, for the card that says why it is the one: its words are its title. */
@@ -92,11 +94,11 @@ internal fun DriveCardGap() {
     LaunchedEffect(card) { delay(CARD_GAP_MS); DriveCards.advance() }
 }
 
-/** How long each card stands; its button fills over the first [FILL_SHARE] of it. */
-internal const val ROUTE_CARD_MS = 10_000L
+/** How long each card stands; its button fills continuously across [FILL_SHARE] of it. */
+internal const val ROUTE_CARD_MS = 7_500L
 internal const val CLOSED_CARD_MS = 6_000L
 private const val CARD_GAP_MS = 600L
-private const val FILL_SHARE = 0.6f
+private const val FILL_SHARE = 0.94f
 private const val CARD_IN_MS = 100
 private const val CARD_OUT_MS = 80
 
@@ -153,11 +155,21 @@ internal fun DriveCardView(card: DriveCard, modifier: Modifier = Modifier) {
                     Icon(SymOutlined.Schedule, contentDescription = null, tint = red, modifier = Modifier.size(35.dp))
                 }
                 Spacer(Modifier.width(13.dp))
-                Text(
-                    card.route?.let { driveLeadText(it) } ?: card.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.6.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Column(Modifier.padding(top = 4.dp)) {
+                    Text(
+                        card.route?.let { driveLeadText(it) } ?: card.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.6.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+                    )
+                    if (!card.subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            card.subtitle,
+                            color = if (look.onDark) Color(0xFF9AA0A6) else Color(0xFF5F6368),
+                            fontSize = 15.sp,
+                            lineHeight = 19.sp,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(15.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
