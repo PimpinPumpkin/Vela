@@ -1,0 +1,390 @@
+Bring new tiles in a few at a time
+
+A zoom over a whole level brings a screen full of new tiles in one picture, and each layer of the
+style sets each of them up. While the view moves, at most two new tiles of a source are shown in a
+picture if tiles of another level already cover their place. A view that stands still shows all.
+A tile that is held back asks for no other tile.
+
+diff --git a/src/mln/algorithm/update_renderables.hpp b/src/mln/algorithm/update_renderables.hpp
+index f02a5f5eb39dc1c3115653b8eeda63a9f6804cff..b6f6f94c42ba8ead40d4aa8903aacb57390aa007 100644
+--- a/src/mln/algorithm/update_renderables.hpp
++++ b/src/mln/algorithm/update_renderables.hpp
+@@ -10,12 +10,23 @@
+ namespace mln {
+ namespace algorithm {
+ 
++/// Every tile may be shown as soon as it is loaded.
++struct ShowAtOnce {
++    template <typename Tile>
++    bool operator()(const UnwrappedTileID&, const Tile&) const {
++        return true;
++    }
++};
++
++/// `mayShow` can hold back an ideal tile that is loaded: the tiles that stand in for it while it loads then
++/// do so for another picture.
+ template <typename GetTileFn,
+           typename CreateTileFn,
+           typename RetainTileFn,
+           typename RenderTileFn,
+           typename IdealTileIDs,
+-          typename PrefetchedTileMap>
++          typename PrefetchedTileMap,
++          typename MayShowFn = ShowAtOnce>
+ void updateRenderables(GetTileFn getTile,
+                        CreateTileFn createTile,
+                        RetainTileFn retainTile,
+@@ -23,7 +34,8 @@ void updateRenderables(GetTileFn getTile,
+                        const IdealTileIDs& idealTileIDs,
+                        const PrefetchedTileMap& prefetchedTiles,
+                        const Range<uint8_t>& zoomRange,
+-                       const std::optional<uint8_t>& maxParentOverscaleFactor = std::nullopt) {
++                       const std::optional<uint8_t>& maxParentOverscaleFactor = std::nullopt,
++                       MayShowFn mayShow = {}) {
+     std::unordered_set<OverscaledTileID> checked;
+     bool covered = false;
+     bool parentOrChildTileFound = false;
+@@ -47,13 +59,15 @@ void updateRenderables(GetTileFn getTile,
+         }
+ 
+         // if (source has the tile and bucket is loaded) {
+-        if (tile->isRenderable()) {
++        if (tile->isRenderable() && mayShow(idealRenderTileID, *tile)) {
+             retainTile(*tile, TileNecessity::Required);
+             renderTile(idealRenderTileID, *tile);
+         } else {
+             // We are now attempting to load child and parent tiles.
++            // A tile that is only held back needs no other tile to be requested: it is covered by what is there.
++            const bool heldBack = tile->isRenderable();
+             bool parentHasTriedOptional = tile->hasTriedCache();
+-            bool parentIsLoaded = tile->isLoaded();
++            bool parentIsLoaded = !heldBack && tile->isLoaded();
+ 
+             // The tile isn't loaded yet, but retain it anyway because it's an ideal tile.
+             retainTile(*tile, TileNecessity::Required);
+@@ -110,7 +124,7 @@ void updateRenderables(GetTileFn getTile,
+                     }
+ 
+                     tile = getTile(parentDataTileID);
+-                    if (!tile && (parentHasTriedOptional || parentIsLoaded)) {
++                    if (!tile && !heldBack && (parentHasTriedOptional || parentIsLoaded)) {
+                         tile = createTile(parentDataTileID);
+                     }
+ 
+diff --git a/src/mln/renderer/render_orchestrator.cpp b/src/mln/renderer/render_orchestrator.cpp
+index 5c30cb53cc026156554148f40425528303486c1e..ce39fb1b636e6db9a28f4cd9e63042560c9441a6 100644
+--- a/src/mln/renderer/render_orchestrator.cpp
++++ b/src/mln/renderer/render_orchestrator.cpp
+@@ -243,6 +243,8 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+                                   .tileLodMode = updateParameters->tileLodMode,
+                                   .dynamicTextureAtlas = dynamicTextureAtlas,
+                                   .globalState = globalState,
++                                  .viewMoves = isMapModeContinuous &&
++                                               !sameView(transformState, updateParameters->transformState),
+                                   .captureRenderedFeatures = updateParameters->captureRenderedFeatures,
+                                   .renderedFeatureProperties = updateParameters->renderedFeatureProperties,
+                                   .layoutResourceManager = layoutResourceManager};
+diff --git a/src/mln/renderer/tile_parameters.hpp b/src/mln/renderer/tile_parameters.hpp
+index 37328bde9b60e658794177324fe43a2dbd410d76..b4241aea0a7c0ad1504bf458e80985ef35c1e789 100644
+--- a/src/mln/renderer/tile_parameters.hpp
++++ b/src/mln/renderer/tile_parameters.hpp
+@@ -44,6 +44,8 @@ public:
+     gfx::DynamicTextureAtlasPtr dynamicTextureAtlas;
+     std::shared_ptr<const GlobalStateMap> globalState = nullptr;
+     bool isUpdateSynchronous = false;
++    /// The view is another one than in the last picture, so a picture that takes long shows as a jerk.
++    bool viewMoves = false;
+     bool captureRenderedFeatures = false;
+     RenderedFeatureProperties renderedFeatureProperties = RenderedFeatureProperties::all();
+     // Shared by the tiles of a map. A tile without one makes its own.
+diff --git a/src/mln/renderer/tile_pyramid.cpp b/src/mln/renderer/tile_pyramid.cpp
+index a45781207b0e290075d0b1016298e3fcaf11d340..174417ea6df2d2fe6c462713d5ef08107c15e2e4 100644
+--- a/src/mln/renderer/tile_pyramid.cpp
++++ b/src/mln/renderer/tile_pyramid.cpp
+@@ -62,6 +62,8 @@ void TilePyramid::update(const std::vector<Immutable<style::LayerProperties>>& l
+                          const Range<uint8_t> zoomRange,
+                          std::optional<LatLngBounds> bounds,
+                          std::function<std::unique_ptr<Tile>(const OverscaledTileID&, TileObserver*)> createTile) {
++    waitingTiles = false;
++
+     // If we need a relayout, abandon any cached tiles; they're now stale.
+     if (needsRelayout) {
+         cache.clear();
+@@ -206,6 +208,37 @@ void TilePyramid::update(const std::vector<Immutable<style::LayerProperties>>& l
+ 
+     renderedTiles.clear();
+ 
++    // Each layer of the style sets a new tile up on its own, which adds up to a millisecond or more a tile.
++    // A zoom over a whole level brings a screen full of them at once. While the view moves, they come a few
++    // a picture, and the tiles of the other level go on covering for the rest.
++    constexpr std::size_t maxNewTiles = 2;
++    std::size_t newTiles = 0;
++    const auto covered = [&](const UnwrappedTileID& tileID) {
++        const auto shown = [&](const UnwrappedTileID& id) {
++            return previouslyRenderedTiles.contains(id) || renderedTiles.contains(id);
++        };
++        // Past the last level of a source its tiles keep their place and are laid out again for each zoom.
++        if (shown(tileID)) return true;
++        const auto& canonical = tileID.canonical;
++        const int32_t up = std::min<int32_t>(maxParentTileOverscaleFactor.value_or(4), 4);
++        for (int32_t z = canonical.z - 1; z >= 0 && z >= canonical.z - up; --z) {
++            if (shown({tileID.wrap, canonical.scaledTo(static_cast<uint8_t>(z))})) return true;
++        }
++        const auto children = canonical.children();
++        return std::ranges::all_of(children, [&](const auto& child) { return shown({tileID.wrap, child}); });
++    };
++    const auto mayShow = [&](const UnwrappedTileID& tileID, const Tile& tile) {
++        const auto before = previouslyRenderedTiles.find(tileID);
++        const bool shownBefore = before != previouslyRenderedTiles.end() && &before->second.get() == &tile;
++        if (!parameters.viewMoves || shownBefore) return true;
++        if (newTiles >= maxNewTiles && covered(tileID)) {
++            waitingTiles = true;
++            return false;
++        }
++        ++newTiles;
++        return true;
++    };
++
+     if (!panTiles.empty()) {
+         algorithm::updateRenderables(
+             getTileFn,
+@@ -225,7 +258,8 @@ void TilePyramid::update(const std::vector<Immutable<style::LayerProperties>>& l
+                                  idealTiles,
+                                  tiles,
+                                  zoomRange,
+-                                 maxParentTileOverscaleFactor);
++                                 maxParentTileOverscaleFactor,
++                                 mayShow);
+ 
+     for (auto previouslyRenderedTile : previouslyRenderedTiles) {
+         Tile& tile = previouslyRenderedTile.second;
+@@ -437,6 +471,7 @@ void TilePyramid::dumpDebugLogs() const {
+ 
+ void TilePyramid::clearAll() {
+     fadingTiles = false;
++    waitingTiles = false;
+     tiles.clear();
+     renderedTiles.clear();
+     cache.clear();
+diff --git a/src/mln/renderer/tile_pyramid.hpp b/src/mln/renderer/tile_pyramid.hpp
+index 56eda6aeb0aea358eab9eec78907da829026d783..e412d3297ea869e3b567931664da494b04e24a68 100644
+--- a/src/mln/renderer/tile_pyramid.hpp
++++ b/src/mln/renderer/tile_pyramid.hpp
+@@ -71,7 +71,8 @@ public:
+     void clearAll();
+ 
+     void updateFadingTiles();
+-    bool hasFadingTiles() const { return fadingTiles; }
++    /// Another picture is needed to finish what this one shows.
++    bool hasFadingTiles() const { return fadingTiles || waitingTiles; }
+ 
+ private:
+     void addRenderTile(const UnwrappedTileID& tileID, Tile& tile);
+@@ -85,6 +86,8 @@ private:
+     float prevLng = 0;
+ 
+     bool fadingTiles = false;
++    /// Loaded tiles that were held back for the next picture.
++    bool waitingTiles = false;
+     bool cacheEnabled = true;
+ };
+ 
+diff --git a/test/CMakeLists.txt b/test/CMakeLists.txt
+index c50e42b06ca096c843f2c4983cd1c0d3e9b1636f..56a4519e495b31441a2609cf2252c76d2e0ab2aa 100644
+--- a/test/CMakeLists.txt
++++ b/test/CMakeLists.txt
+@@ -27,6 +27,7 @@ add_library(
+     ${PROJECT_SOURCE_DIR}/test/renderer/image_manager.test.cpp
+     ${PROJECT_SOURCE_DIR}/test/renderer/pattern_atlas.test.cpp
+     ${PROJECT_SOURCE_DIR}/test/renderer/renderable.test.cpp
++    ${PROJECT_SOURCE_DIR}/test/renderer/tile_pyramid.test.cpp
+     ${PROJECT_SOURCE_DIR}/test/renderer/shader_registry.test.cpp
+     ${PROJECT_SOURCE_DIR}/test/renderer/source_state.test.cpp
+     $<$<BOOL:${MLN_WITH_WEBGPU}>:${PROJECT_SOURCE_DIR}/test/renderer/wgsl_preprocessor.test.cpp>
+diff --git a/test/algorithm/update_renderables.test.cpp b/test/algorithm/update_renderables.test.cpp
+index 6a0f80d31b85ecb0aa0124758826f5fbab2f2b91..e98299b5be9e99b7102c5f01b92dc4d073e65e44 100644
+--- a/test/algorithm/update_renderables.test.cpp
++++ b/test/algorithm/update_renderables.test.cpp
+@@ -1409,3 +1409,75 @@ TEST(UpdateRenderables, MaxParentOverscaleFactor) {
+                          GetTileDataAction{{5, 0, {5, 3, 1}}, NotFound}}),
+               log);
+ }
++
++TEST(UpdateRenderables, HeldBackTileIsCovered) {
++    ActionLog log;
++    MockSource source;
++    auto getTileData = getTileDataFn(log, source.dataTiles);
++    auto createTileData = createTileDataFn(log, source.dataTiles);
++    auto retainTileData = retainTileDataFn(log);
++    auto renderTile = renderTileFn(log);
++
++    source.idealTiles.emplace(OverscaledTileID{1, 0, 1});
++    auto tile_0_0_0_0 = source.createTileData(OverscaledTileID{0, 0, 0});
++    tile_0_0_0_0->renderable = true;
++    auto tile_1_1_0_1 = source.createTileData(OverscaledTileID{1, 0, 1});
++    tile_1_1_0_1->renderable = true;
++    tile_1_1_0_1->loaded = true;
++    tile_1_1_0_1->triedOptional = true;
++
++    // The ideal tile is loaded but may not be shown yet: it is kept, and its parent is drawn.
++    algorithm::updateRenderables(getTileData,
++                                 createTileData,
++                                 retainTileData,
++                                 renderTile,
++                                 source.idealTiles,
++                                 source.dataTiles,
++                                 source.zoomRange,
++                                 std::nullopt,
++                                 [](const auto&, const auto&) { return false; });
++    EXPECT_EQ(ActionLog({
++                  GetTileDataAction{{1, 0, {1, 0, 1}}, Found},                      // held back
++                  RetainTileDataAction{{1, 0, {1, 0, 1}}, TileNecessity::Required}, //
++                  GetTileDataAction{{2, 0, {2, 0, 2}}, NotFound},                   // child tile
++                  GetTileDataAction{{2, 0, {2, 0, 3}}, NotFound},                   // ...
++                  GetTileDataAction{{2, 0, {2, 1, 2}}, NotFound},                   // ...
++                  GetTileDataAction{{2, 0, {2, 1, 3}}, NotFound},                   // ...
++                  GetTileDataAction{{0, 0, {0, 0, 0}}, Found},                      // parent tile
++                  RetainTileDataAction{{0, 0, {0, 0, 0}}, TileNecessity::Optional}, //
++                  RenderTileAction{{0, 0, 0}, *tile_0_0_0_0},                       // stands in
++              }),
++              log);
++
++    // Without a parent at hand none is asked for.
++    log.clear();
++    source.dataTiles.erase(OverscaledTileID{0, 0, 0});
++    algorithm::updateRenderables(getTileData,
++                                 createTileData,
++                                 retainTileData,
++                                 renderTile,
++                                 source.idealTiles,
++                                 source.dataTiles,
++                                 source.zoomRange,
++                                 std::nullopt,
++                                 [](const auto&, const auto&) { return false; });
++    EXPECT_FALSE(source.dataTiles.contains(OverscaledTileID{0, 0, 0}));
++
++    // The next picture lets it through.
++    log.clear();
++    algorithm::updateRenderables(getTileData,
++                                 createTileData,
++                                 retainTileData,
++                                 renderTile,
++                                 source.idealTiles,
++                                 source.dataTiles,
++                                 source.zoomRange,
++                                 std::nullopt,
++                                 [](const auto&, const auto&) { return true; });
++    EXPECT_EQ(ActionLog({
++                  GetTileDataAction{{1, 0, {1, 0, 1}}, Found},                      //
++                  RetainTileDataAction{{1, 0, {1, 0, 1}}, TileNecessity::Required}, //
++                  RenderTileAction{{1, 0, 1}, *tile_1_1_0_1},                       //
++              }),
++              log);
++}
+diff --git a/test/renderer/tile_pyramid.test.cpp b/test/renderer/tile_pyramid.test.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0b0454ed1b0d5d3340aee01dfc60c1cb82849de
+--- /dev/null
++++ b/test/renderer/tile_pyramid.test.cpp
+@@ -0,0 +1,101 @@
++#include <mln/test/util.hpp>
++
++#include <mln/annotation/annotation_manager.hpp>
++#include <mln/test/vector_tile_test.hpp>
++
++#include <mln/renderer/tile_pyramid.hpp>
++#include <mln/style/sources/vector_source.hpp>
++#include <mln/style/source_impl.hpp>
++#include <mln/tile/vector_tile.hpp>
++#include <mln/util/range.hpp>
++
++#include <memory>
++
++using namespace mln;
++
++namespace {
++
++// Is loaded from the start.
++class LoadedTile : public VectorTile {
++public:
++    LoadedTile(const OverscaledTileID& id_, const TileParameters& parameters, const Tileset& tileset)
++        : VectorTile(id_, "source", parameters, tileset) {
++        renderable = true;
++    }
++
++    void setData(const std::shared_ptr<const std::string>&) override {}
++};
++
++class HeldBackTiles : public VectorTileTest {
++public:
++    Transform transform;
++    style::VectorSource source{"source", Tileset{{"https://example.com"}, {0, 22}, "none"}};
++    TilePyramid pyramid{threadPool};
++
++    HeldBackTiles() { transform.resize({512, 512}); }
++
++    void show(double zoom, bool viewMoves, bool needsRendering = true) {
++        transform.jumpTo(CameraOptions().withCenter(LatLng()).withZoom(zoom));
++        transformState = transform.getState();
++        tileParameters.viewMoves = viewMoves;
++        pyramid.update({},
++                       needsRendering,
++                       false,
++                       tileParameters,
++                       *source.baseImpl,
++                       512,
++                       {0, 22},
++                       std::nullopt,
++                       [&](const OverscaledTileID& id, TileObserver*) -> std::unique_ptr<Tile> {
++                           return std::make_unique<LoadedTile>(id, tileParameters, tileset);
++                       });
++    }
++
++    std::size_t shownAt(uint8_t zoom) const {
++        std::size_t count = 0;
++        for (const auto& entry : pyramid.getRenderedTiles()) count += entry.first.canonical.z == zoom;
++        return count;
++    }
++};
++
++} // namespace
++
++TEST(TilePyramid, HeldBackTilesComeWithTheNextPictures) {
++    HeldBackTiles test;
++    test.show(0, false);
++    EXPECT_EQ(1u, test.shownAt(0));
++
++    test.show(1, true);
++    EXPECT_EQ(2u, test.shownAt(1));
++    EXPECT_EQ(1u, test.shownAt(0)); // covers for the other two
++    EXPECT_TRUE(test.pyramid.hasFadingTiles());
++
++    test.show(1.1, true);
++    EXPECT_EQ(4u, test.shownAt(1));
++    EXPECT_FALSE(test.pyramid.hasFadingTiles());
++}
++
++TEST(TilePyramid, StillViewShowsAllTiles) {
++    HeldBackTiles test;
++    test.show(0, false);
++    test.show(1, true);
++    test.show(1, false);
++    EXPECT_EQ(4u, test.shownAt(1));
++    EXPECT_FALSE(test.pyramid.hasFadingTiles());
++}
++
++// A flag left on would have the map drawn forever.
++TEST(TilePyramid, HiddenSourceWaitsForNothing) {
++    HeldBackTiles test;
++    test.show(0, false);
++    test.show(1, true);
++    ASSERT_TRUE(test.pyramid.hasFadingTiles());
++    test.show(1, false, false);
++    EXPECT_FALSE(test.pyramid.hasFadingTiles());
++
++    test.show(0, false);
++    test.show(1, true);
++    ASSERT_TRUE(test.pyramid.hasFadingTiles());
++    test.pyramid.clearAll();
++    EXPECT_FALSE(test.pyramid.hasFadingTiles());
++}

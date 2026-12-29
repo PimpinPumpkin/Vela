@@ -1,0 +1,92 @@
+Build for speed, with an allocator of its own
+
+The published library is built for size (-Oz). MLN_ANDROID_OPTIMIZE and MLN_ANDROID_LTO choose.
+
+MLN_OWN_ALLOCATOR takes the engine's C++ objects from mimalloc. The engine makes and frees tens of
+thousands of small objects a second from five threads. With GrapheneOS's hardened allocator that was
+26% of the map thread's time and 43 to 47% of each tile worker's (Pixel 8 Pro, pinching over San
+Francisco). Memory that C code hands over (malloc, free) stays with the system. The settings keep
+huge pages off and give memory back within a quarter of a second: with the defaults the engine held
+some 110 MB more after a zoom.
+
+diff --git a/platform/android/MapLibreAndroid/src/cpp/CMakeLists.txt b/platform/android/MapLibreAndroid/src/cpp/CMakeLists.txt
+index b08f98ed844098df3b0d92c18d08ad25aa8a7b82..b0a94750276c259b5c72372df9702676888c167f 100644
+--- a/platform/android/MapLibreAndroid/src/cpp/CMakeLists.txt
++++ b/platform/android/MapLibreAndroid/src/cpp/CMakeLists.txt
+@@ -260,7 +260,7 @@ target_compile_options(maplibre
+                                $<$<CONFIG:Release>:-fvisibility-inlines-hidden>)
+ 
+ set(MLN_PLUGIN_EXPORTS "")
+-set(_export_configs "$<CONFIG:Release>")
++set(_export_configs "$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>")
+ if(MLN_WITH_PLUGINS)
+     set(MLN_PLUGIN_EXPORTS "    mln_plugin_register_v1;")
+     # AGP uses RelWithDebInfo for release variants. Keep the C API public there too,
+@@ -286,4 +286,15 @@ target_link_libraries(maplibre
+                               mbgl-core
+                               mbgl-vendor-unique_resource)
+ 
++# The engine makes and frees tens of thousands of small objects a second from five threads. A phone
++# whose system allocator takes a lock for each spends more time there than on the map.
++option(MLN_OWN_ALLOCATOR "C++ objects of the engine come from mimalloc" OFF)
++if(MLN_OWN_ALLOCATOR)
++    enable_language(C)
++    target_sources(maplibre PRIVATE ${MLN_MIMALLOC_DIR}/src/static.c ${PROJECT_SOURCE_DIR}/own_allocator.cpp)
++    target_include_directories(maplibre PRIVATE ${MLN_MIMALLOC_DIR}/include ${MLN_MIMALLOC_DIR}/src)
++    set_source_files_properties(${MLN_MIMALLOC_DIR}/src/static.c PROPERTIES COMPILE_OPTIONS
++        "-O3;-DNDEBUG;-DMI_DEBUG=0;-DMI_SHOW_ERRORS=0;-DMI_DEFAULT_ALLOW_THP=1;-DMI_NO_THP=1;-DMI_DEFAULT_ARENA_RESERVE=131072;-DMI_DEFAULT_ARENA_PURGE_IMMEDIATE_SIZE=512;-DMI_NO_PROCESS_DETACH=1;-fvisibility=hidden;-Wno-everything")
++endif()
++
+ install(TARGETS maplibre LIBRARY DESTINATION lib)
+diff --git a/platform/android/MapLibreAndroid/src/cpp/own_allocator.cpp b/platform/android/MapLibreAndroid/src/cpp/own_allocator.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c5caf8a2f335859cf85b4601f79e5aa11b44667
+--- /dev/null
++++ b/platform/android/MapLibreAndroid/src/cpp/own_allocator.cpp
+@@ -0,0 +1,14 @@
++// The engine's operator new and delete. Memory that C code hands over (malloc, free) stays with the system.
++#include <mimalloc.h>
++#include <mimalloc-new-delete.h>
++
++namespace {
++
++// Memory given back goes to the system within a quarter of a second. mimalloc keeps it ten times as long
++// for whole arenas, and a map that has just been zoomed holds some 60 MB it no longer uses.
++__attribute__((constructor(101))) void giveMemoryBackSoon() {
++    mi_option_set_default(mi_option_purge_delay, 250);
++    mi_option_set_default(mi_option_arena_purge_mult, 1);
++}
++
++} // namespace
+diff --git a/platform/android/android.cmake b/platform/android/android.cmake
+index 37f1a74caed60e16844db3dc4af795ffec16202e..e2987914c3be3a928677380e89306efb47308013 100644
+--- a/platform/android/android.cmake
++++ b/platform/android/android.cmake
+@@ -15,11 +15,13 @@ include(${PROJECT_SOURCE_DIR}/vendor/sqlite.cmake)
+ # Android AGP maps the release build variant to RelWithDebInfo (not Release), so we must
+ # include RelWithDebInfo here to ensure these flags are actually applied.
+ set(_OPT_CONFIGS "$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>")
+-target_compile_options(mbgl-vendor-csscolorparser PRIVATE $<${_OPT_CONFIGS}:-Oz> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:-flto>)
+-target_compile_options(mbgl-vendor-icu PRIVATE $<${_OPT_CONFIGS}:-Oz> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:-flto>)
+-target_compile_options(mbgl-vendor-parsedate PRIVATE $<${_OPT_CONFIGS}:-Oz> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:-flto>)
+-target_compile_options(mbgl-vendor-sqlite PRIVATE $<${_OPT_CONFIGS}:-Oz> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:-flto>)
+-target_compile_options(mbgl-compiler-options INTERFACE $<${_OPT_CONFIGS}:-Oz> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:-flto>)
++set(MLN_ANDROID_OPTIMIZE "-Oz" CACHE STRING "Optimization level of the Android library: -Oz for size, -O3 for speed")
++set(MLN_ANDROID_LTO "-flto" CACHE STRING "Link time optimization of the Android library")
++target_compile_options(mbgl-vendor-csscolorparser PRIVATE $<${_OPT_CONFIGS}:${MLN_ANDROID_OPTIMIZE}> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:${MLN_ANDROID_LTO}>)
++target_compile_options(mbgl-vendor-icu PRIVATE $<${_OPT_CONFIGS}:${MLN_ANDROID_OPTIMIZE}> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:${MLN_ANDROID_LTO}>)
++target_compile_options(mbgl-vendor-parsedate PRIVATE $<${_OPT_CONFIGS}:${MLN_ANDROID_OPTIMIZE}> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:${MLN_ANDROID_LTO}>)
++target_compile_options(mbgl-vendor-sqlite PRIVATE $<${_OPT_CONFIGS}:${MLN_ANDROID_OPTIMIZE}> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:${MLN_ANDROID_LTO}>)
++target_compile_options(mbgl-compiler-options INTERFACE $<${_OPT_CONFIGS}:${MLN_ANDROID_OPTIMIZE}> $<${_OPT_CONFIGS}:-Qunused-arguments> $<${_OPT_CONFIGS}:${MLN_ANDROID_LTO}>)
+ # cmake-format: on
+ 
+ target_link_libraries(
+@@ -27,7 +29,7 @@ target_link_libraries(
+     INTERFACE
+         $<${_OPT_CONFIGS}:-O2>
+         $<${_OPT_CONFIGS}:-Wl,--icf=all>
+-        $<${_OPT_CONFIGS}:-flto>
++        $<${_OPT_CONFIGS}:${MLN_ANDROID_LTO}>
+         $<${_OPT_CONFIGS}:-fuse-ld=lld>
+ )
+ 

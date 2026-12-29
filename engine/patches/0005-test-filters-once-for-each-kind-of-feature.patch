@@ -1,0 +1,768 @@
+Test filters once for each kind of feature
+
+A style reads the roads layer of a tile some thirty times, each time with another filter, and every
+feature was decoded for each. That was 56% of the tile workers' time over a zoom of San Francisco.
+Two features with the same geometry type and the same values for the properties a filter reads get
+the same answer, so a filter runs once for each such kind, and a feature that does not pass is not
+decoded. A filter that reads more than named properties runs for every feature, as before.
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 05c2a6da0fc03340617a5e9b780f14f2a7f017f8..7a8ff05f40817b8802cd90f0937618d452c0cb2a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -948,6 +948,8 @@ list(APPEND SRC_FILES
+     ${PROJECT_SOURCE_DIR}/src/mln/tile/vector_mlt_tile_data.hpp
+     ${PROJECT_SOURCE_DIR}/src/mln/tile/vector_mvt_tile.cpp
+     ${PROJECT_SOURCE_DIR}/src/mln/tile/vector_mvt_tile.hpp
++    ${PROJECT_SOURCE_DIR}/src/mln/tile/feature_kinds.cpp
++    ${PROJECT_SOURCE_DIR}/src/mln/tile/feature_kinds.hpp
+     ${PROJECT_SOURCE_DIR}/src/mln/tile/vector_mvt_tile_data.cpp
+     ${PROJECT_SOURCE_DIR}/src/mln/tile/vector_mvt_tile_data.hpp
+     ${PROJECT_SOURCE_DIR}/src/mln/util/action_journal.cpp
+diff --git a/bazel/core.bzl b/bazel/core.bzl
+index 6af1c54d4c5dc3c07d3540eb489e4d0cf23973c9..3de895c40c4ac833ec52dd23c2989d93974b126d 100644
+--- a/bazel/core.bzl
++++ b/bazel/core.bzl
+@@ -548,6 +548,8 @@ MLN_CORE_SOURCE = [
+     "src/mln/tile/vector_mlt_tile_data.hpp",
+     "src/mln/tile/vector_mvt_tile.cpp",
+     "src/mln/tile/vector_mvt_tile.hpp",
++    "src/mln/tile/feature_kinds.cpp",
++    "src/mln/tile/feature_kinds.hpp",
+     "src/mln/tile/vector_mvt_tile_data.cpp",
+     "src/mln/tile/vector_mvt_tile_data.hpp",
+     "src/mln/util/action_journal.cpp",
+diff --git a/include/mln/style/expression/is_constant.hpp b/include/mln/style/expression/is_constant.hpp
+index b7e3bd6b5721e1cfab03f6e637bb752c7efe964e..e2f9e634157f6a8fce6fce229d9193a23d4dd95f 100644
+--- a/include/mln/style/expression/is_constant.hpp
++++ b/include/mln/style/expression/is_constant.hpp
+@@ -3,6 +3,9 @@
+ #include <mln/style/expression/expression.hpp>
+ #include <mln/style/expression/compound_expression.hpp>
+ 
++#include <set>
++#include <string>
++
+ namespace mln {
+ namespace style {
+ namespace expression {
+@@ -28,6 +31,11 @@ bool isGlobalPropertyConstant(const Expression& expression, const T& properties)
+ }
+ 
+ bool isFeatureConstant(const Expression& expression);
++
++/// Adds the names of the feature properties the expression reads to `keys`. False when its result may also
++/// depend on something else of the feature than those and its geometry type (its id, its shape, or a
++/// property whose name is worked out).
++bool collectFeatureKeys(const Expression& expression, std::set<std::string>& keys);
+ bool isZoomConstant(const Expression& e);
+ 
+ /// Returns true if expression does not depend on information provided by the runtime.
+diff --git a/include/mln/style/filter.hpp b/include/mln/style/filter.hpp
+index 47fae84722561e5efb2b17aab8993261223b4c7e..21e86491daa974c97ae3208a7a08cdbe39142dcb 100644
+--- a/include/mln/style/filter.hpp
++++ b/include/mln/style/filter.hpp
+@@ -5,6 +5,7 @@
+ #include <mln/util/geometry.hpp>
+ #include <mln/style/expression/expression.hpp>
+ 
++#include <memory>
+ #include <string>
+ #include <vector>
+ #include <tuple>
+@@ -19,15 +20,16 @@ public:
+ 
+ private:
+     std::optional<mln::Value> legacyFilter;
++    std::shared_ptr<const std::vector<std::string>> featureKeys;
+ 
+ public:
+     Filter() = default;
+ 
+-    Filter(expression::ParseResult _expression, std::optional<mln::Value> _filter = std::nullopt)
+-        : expression(std::move(*_expression)),
+-          legacyFilter(std::move(_filter)) {
+-        assert(!expression || *expression != nullptr);
+-    }
++    Filter(expression::ParseResult, std::optional<mln::Value> legacyFilter = std::nullopt);
++
++    /// The properties that decide the filter's answer, together with the feature's geometry type. Null when
++    /// something else of the feature may.
++    const std::vector<std::string>* getFeatureKeys() const { return featureKeys.get(); }
+ 
+     bool operator()(const expression::EvaluationContext& context) const;
+ 
+diff --git a/src/mln/layout/circle_layout.hpp b/src/mln/layout/circle_layout.hpp
+index 79fcbe2b10504aa90640da525a69297090c547b0..5a918ad53753250d4a6ff4e6a790f8d940b378ea 100644
+--- a/src/mln/layout/circle_layout.hpp
++++ b/src/mln/layout/circle_layout.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <mln/tile/feature_kinds.hpp>
+ #include <mln/geometry/feature_index.hpp>
+ #include <mln/layout/layout.hpp>
+ #include <mln/renderer/bucket_parameters.hpp>
+@@ -35,13 +36,15 @@ public:
+         }
+ 
+         const size_t featureCount = sourceLayer->featureCount();
++        FeatureFilter filtered(leaderLayerProperties->layerImpl().filter, *sourceLayer);
++        const auto context = [&](const GeometryTileFeature* feature) {
++            return style::expression::EvaluationContext(zoom, feature)
++                .withCanonicalTileID(&parameters.tileID.canonical)
++                .withGlobalState(parameters.globalState.get());
++        };
+         for (size_t i = 0; i < featureCount; ++i) {
+-            auto feature = sourceLayer->getFeature(i);
+-            if (!leaderLayerProperties->layerImpl().filter(style::expression::EvaluationContext(zoom, feature.get())
+-                                                               .withCanonicalTileID(&parameters.tileID.canonical)
+-                                                               .withGlobalState(parameters.globalState.get()))) {
+-                continue;
+-            }
++            auto feature = filtered.get(i, context);
++            if (!feature) continue;
+ 
+             if (!sortFeaturesByKey) {
+                 features.push_back(
+diff --git a/src/mln/layout/pattern_layout.hpp b/src/mln/layout/pattern_layout.hpp
+index be2dc9d96d4f0fd621812fbea291d5c016234a46..781b7c1013f24b2da8d19ff8b5905264617489ac 100644
+--- a/src/mln/layout/pattern_layout.hpp
++++ b/src/mln/layout/pattern_layout.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <mln/tile/feature_kinds.hpp>
+ #include <mln/geometry/feature_index.hpp>
+ #include <mln/layout/layout.hpp>
+ #include <mln/renderer/bucket_parameters.hpp>
+@@ -126,14 +127,15 @@ public:
+         }
+ 
+         const size_t featureCount = sourceLayer->featureCount();
++        FeatureFilter filtered(leaderLayerProperties->layerImpl().filter, *sourceLayer);
++        const auto context = [&](const GeometryTileFeature* feature) {
++            return style::expression::EvaluationContext(this->zoom, feature)
++                .withCanonicalTileID(&parameters.tileID.canonical)
++                .withGlobalState(parameters.globalState.get());
++        };
+         for (size_t i = 0; i < featureCount; ++i) {
+-            auto feature = sourceLayer->getFeature(i);
+-            if (!leaderLayerProperties->layerImpl().filter(
+-                    style::expression::EvaluationContext(this->zoom, feature.get())
+-                        .withCanonicalTileID(&parameters.tileID.canonical)
+-                        .withGlobalState(parameters.globalState.get()))) {
+-                continue;
+-            }
++            auto feature = filtered.get(i, context);
++            if (!feature) continue;
+ 
+             PatternLayerMap patternDependencyMap;
+             if (hasPattern) {
+diff --git a/src/mln/layout/symbol_layout.cpp b/src/mln/layout/symbol_layout.cpp
+index c1c79ee9d774a3177d43e46edde80deac1c77558..753d876454a79262c654e96ede1b208c8d84b6ba 100644
+--- a/src/mln/layout/symbol_layout.cpp
++++ b/src/mln/layout/symbol_layout.cpp
+@@ -1,3 +1,4 @@
++#include <mln/tile/feature_kinds.hpp>
+ #include <mln/layout/symbol_layout.hpp>
+ 
+ #include <mln/layout/clip_lines.hpp>
+@@ -189,13 +190,15 @@ SymbolLayout::SymbolLayout(const BucketParameters& parameters,
+ 
+     // Determine glyph dependencies
+     const size_t featureCount = sourceLayer->featureCount();
++    FeatureFilter filtered(leader.filter, *sourceLayer);
++    const auto context = [&](const GeometryTileFeature* feature) {
++        return expression::EvaluationContext(this->zoom, feature)
++            .withCanonicalTileID(&parameters.tileID.canonical)
++            .withGlobalState(parameters.globalState.get());
++    };
+     for (size_t i = 0; i < featureCount; ++i) {
+-        auto feature = sourceLayer->getFeature(i);
+-        if (!leader.filter(expression::EvaluationContext(this->zoom, feature.get())
+-                               .withCanonicalTileID(&parameters.tileID.canonical)
+-                               .withGlobalState(parameters.globalState.get()))) {
+-            continue;
+-        }
++        auto feature = filtered.get(i, context);
++        if (!feature) continue;
+ 
+         SymbolFeature ft(std::move(feature));
+ 
+diff --git a/src/mln/style/expression/is_constant.cpp b/src/mln/style/expression/is_constant.cpp
+index 564b35057150e57a984767d4bb2eb6e1ace3637a..b4d8b795c5a6e3b7b31816b5fffe1a8b444afe37 100644
+--- a/src/mln/style/expression/is_constant.cpp
++++ b/src/mln/style/expression/is_constant.cpp
+@@ -1,5 +1,7 @@
+ #include <mln/style/expression/is_constant.hpp>
+ #include <mln/style/expression/collator_expression.hpp>
++#include <mln/style/expression/compound_expression.hpp>
++#include <mln/style/expression/literal.hpp>
+ 
+ namespace mln {
+ namespace style {
+@@ -52,6 +54,46 @@ bool isFeatureConstant(const Expression& expression) {
+     return featureConstant;
+ }
+ 
++bool collectFeatureKeys(const Expression& expression, std::set<std::string>& keys) {
++    switch (expression.getKind()) {
++        case Kind::FormatSectionOverride:
++        case Kind::Within:
++        case Kind::Distance:
++            return false;
++        case Kind::CompoundExpression: {
++            const auto& e = static_cast<const CompoundExpression&>(expression);
++            const std::string name = e.getOperator();
++            const bool legacy = name.starts_with(filter);
++            if (name == "properties" || name == "id" || name == "feature-state" || name.starts_with("filter-id-") ||
++                name == "filter-has-id") {
++                return false;
++            }
++            // `get` and `has` with a second argument read an object, not the feature.
++            const bool property = (name == "get" || name == "has") && e.getParameterCount() == std::size_t{1};
++            if (property || (legacy && !name.starts_with("filter-type-"))) {
++                std::optional<std::string> key;
++                bool first = true;
++                e.eachChild([&](const Expression& child) {
++                    if (first && child.getKind() == Kind::Literal) {
++                        const auto& value = static_cast<const Literal&>(child).getValue();
++                        if (value.is<std::string>()) key = value.get<std::string>();
++                    }
++                    first = false;
++                });
++                if (!key) return false;
++                keys.insert(*key);
++            }
++            break;
++        }
++        default:
++            break;
++    }
++
++    bool known = true;
++    expression.eachChild([&](const Expression& e) { known = known && collectFeatureKeys(e, keys); });
++    return known;
++}
++
+ namespace {
+ const auto zoomProperty = std::array<std::string_view, 1>{"zoom"};
+ }
+diff --git a/src/mln/style/filter.cpp b/src/mln/style/filter.cpp
+index ffc6805d4c53a48ad97ef43a57d9e6a341345018..ba331a64b2e05f933ab0e4e8fd4ed8b8c8e8f37b 100644
+--- a/src/mln/style/filter.cpp
++++ b/src/mln/style/filter.cpp
+@@ -1,9 +1,22 @@
++#include <mln/style/expression/is_constant.hpp>
+ #include <mln/style/filter.hpp>
+ #include <mln/tile/geometry_tile_data.hpp>
+ 
++#include <set>
++
+ namespace mln {
+ namespace style {
+ 
++Filter::Filter(expression::ParseResult expression_, std::optional<mln::Value> legacyFilter_)
++    : expression(std::move(*expression_)),
++      legacyFilter(std::move(legacyFilter_)) {
++    assert(!expression || *expression != nullptr);
++    std::set<std::string> keys;
++    if (expression && expression::collectFeatureKeys(**expression, keys)) {
++        featureKeys = std::make_shared<const std::vector<std::string>>(keys.begin(), keys.end());
++    }
++}
++
+ bool Filter::operator()(const expression::EvaluationContext &context) const {
+     if (!this->expression) return true;
+ 
+diff --git a/src/mln/tile/feature_kinds.cpp b/src/mln/tile/feature_kinds.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..dcf5bce33c772283b5517d409e135633016405fd
+--- /dev/null
++++ b/src/mln/tile/feature_kinds.cpp
+@@ -0,0 +1,60 @@
++#include <mln/tile/feature_kinds.hpp>
++#include <mln/util/containers.hpp>
++
++#include <algorithm>
++#include <limits>
++
++namespace mln {
++
++FeatureKinds::FeatureKinds(Table table_)
++    : table(std::move(table_)) {}
++
++const FeatureKinds::Kinds& FeatureKinds::by(const std::vector<std::string>& properties) const {
++    const auto hit = known.find(properties);
++    if (hit != known.end()) return hit->second;
++
++    Kinds kinds{.of = {table.types.begin(), table.types.end()}, .count = std::numeric_limits<uint8_t>::max() + 1u};
++    for (const auto& property : properties) refine(kinds, property);
++    return known.emplace(properties, std::move(kinds)).first->second;
++}
++
++void FeatureKinds::refine(Kinds& kinds, const std::string& property) const {
++    // A layer may hold a key twice.
++    std::vector<uint8_t> isKey(table.keys.size(), 0);
++    bool any = false;
++    for (std::size_t k = 0; k < table.keys.size(); ++k) {
++        if (table.keys[k] == property) {
++            isKey[k] = 1;
++            any = true;
++        }
++    }
++    if (!any) return;
++
++    // The old kind and the value together make the new kind, numbered in the order they come up.
++    mln::unordered_map<uint64_t, uint32_t> numbers;
++    for (std::size_t i = 0; i < kinds.of.size(); ++i) {
++        uint64_t value = 0;
++        for (auto t = table.starts[i]; t < table.starts[i + 1]; ++t) {
++            if (isKey[table.tags[t].first]) {
++                value = uint64_t{table.tags[t].second} + 1;
++                break;
++            }
++        }
++        const uint64_t both = kinds.of[i] * (uint64_t{table.valueCount} + 1) + value;
++        kinds.of[i] = numbers.try_emplace(both, static_cast<uint32_t>(numbers.size())).first->second;
++    }
++    kinds.count = static_cast<uint32_t>(numbers.size());
++}
++
++FeatureFilter::FeatureFilter(const style::Filter& filter_, const GeometryTileLayer& layer_)
++    : filter(filter_),
++      layer(layer_) {
++    const auto* const keys = filter.getFeatureKeys();
++    const auto* const sorted = keys ? layer.getFeatureKinds() : nullptr;
++    if (sorted) {
++        kinds = &sorted->by(*keys);
++        answers.resize(kinds->count, Answer::Unknown);
++    }
++}
++
++} // namespace mln
+diff --git a/src/mln/tile/feature_kinds.hpp b/src/mln/tile/feature_kinds.hpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe5967f8cd9a7eff96664a4e6e90ced6d4888abb
+--- /dev/null
++++ b/src/mln/tile/feature_kinds.hpp
+@@ -0,0 +1,81 @@
++#pragma once
++
++#include <mln/style/expression/expression.hpp>
++#include <mln/style/filter.hpp>
++#include <mln/tile/geometry_tile_data.hpp>
++
++#include <cstdint>
++#include <map>
++#include <memory>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace mln {
++
++/// Sorts the features of a tile's layer into kinds: two features are of one kind when they have the same
++/// geometry type and the same values for some properties. A layer of ten thousand roads has a few dozen
++/// kinds by the properties a style's filters read, and a style reads the same layer some thirty times.
++class FeatureKinds {
++public:
++    /// The number of its kind for each feature, from 0 to `count` - 1.
++    struct Kinds {
++        std::vector<uint32_t> of;
++        uint32_t count = 0;
++    };
++
++    /// Tags are pairs of a place in `keys` and the number of a value.
++    struct Table {
++        std::vector<std::string> keys;
++        std::vector<uint8_t> types;
++        /// Where the tags of each feature start, and where the last one's end.
++        std::vector<uint32_t> starts;
++        std::vector<std::pair<uint32_t, uint32_t>> tags;
++        uint32_t valueCount = 0;
++    };
++
++    explicit FeatureKinds(Table);
++
++    /// The kinds by the given properties. Kept, as many style layers ask with the same ones.
++    const Kinds& by(const std::vector<std::string>& properties) const;
++
++private:
++    void refine(Kinds&, const std::string& property) const;
++
++    Table table;
++    mutable std::map<std::vector<std::string>, Kinds> known;
++};
++
++/// Tells which features of a layer pass a filter. The filter runs once for each kind of feature when it
++/// reads nothing else, and features that do not pass are not decoded.
++class FeatureFilter {
++public:
++    FeatureFilter(const style::Filter&, const GeometryTileLayer&);
++
++    /// The feature at this position, or null when it does not pass. `context` makes the evaluation context
++    /// for a feature.
++    template <typename MakeContext>
++    std::unique_ptr<GeometryTileFeature> get(std::size_t i, const MakeContext& context) {
++        Answer* const answer = kinds ? &answers[kinds->of[i]] : nullptr;
++        if (answer && *answer == Answer::No) return nullptr;
++        auto feature = layer.getFeature(i);
++        if (answer && *answer == Answer::Yes) return feature;
++        const bool passes = filter(context(feature.get()));
++        if (answer) *answer = passes ? Answer::Yes : Answer::No;
++        return passes ? std::move(feature) : nullptr;
++    }
++
++private:
++    enum class Answer : uint8_t {
++        Unknown,
++        Yes,
++        No,
++    };
++
++    const style::Filter& filter;
++    const GeometryTileLayer& layer;
++    const FeatureKinds::Kinds* kinds = nullptr;
++    std::vector<Answer> answers;
++};
++
++} // namespace mln
+diff --git a/src/mln/tile/geometry_tile_data.hpp b/src/mln/tile/geometry_tile_data.hpp
+index 1ff0a29dcafe778b45de6aae1e1cc43ab4e751e1..57cd02ebecc0d747959b044662d7286d74c013fa 100644
+--- a/src/mln/tile/geometry_tile_data.hpp
++++ b/src/mln/tile/geometry_tile_data.hpp
+@@ -15,6 +15,7 @@ class MapLibreTile;
+ namespace mln {
+ 
+ class CanonicalTileID;
++class FeatureKinds;
+ 
+ // Normalized vector tile coordinates.
+ // Each geometry coordinate represents a point in a bidimensional space,
+@@ -80,6 +81,10 @@ public:
+     virtual std::unique_ptr<GeometryTileFeature> getFeature(std::size_t) const = 0;
+ 
+     virtual std::string getName() const = 0;
++
++    /// The features of the layer sorted into kinds, for reading them without decoding each. Null when the
++    /// format does not offer it.
++    virtual const FeatureKinds* getFeatureKinds() const { return nullptr; }
+ };
+ 
+ class GeometryTileData {
+diff --git a/src/mln/tile/geometry_tile_worker.cpp b/src/mln/tile/geometry_tile_worker.cpp
+index cb462bab722f76a5512e383849cdda34d7fc06c9..abd79f5e8bd90c83e244f97ec8a12a3f148ac88d 100644
+--- a/src/mln/tile/geometry_tile_worker.cpp
++++ b/src/mln/tile/geometry_tile_worker.cpp
+@@ -1,3 +1,4 @@
++#include <mln/tile/feature_kinds.hpp>
+ #include <mln/layermanager/layer_manager.hpp>
+ #include <mln/layout/layout.hpp>
+ #include <mln/layout/pattern_layout.hpp>
+@@ -482,6 +483,9 @@ void GeometryTileWorker::parse() {
+     ImageDependencies imageDependencies;
+     LayoutResourceDependencies resourceDependencies;
+ 
++    // Many style layers read one layer of the tile. Holding on to each keeps what is worked out about it.
++    std::unordered_map<std::string, std::unique_ptr<GeometryTileLayer>> openLayers;
++
+     // Create render layers and group by layout
+     GroupMap groupMap = groupLayers(*layers);
+ 
+@@ -508,6 +512,9 @@ void GeometryTileWorker::parse() {
+         if (!geometryLayer) {
+             continue;
+         }
++        if (!openLayers.contains(leaderImpl.sourceLayer)) {
++            openLayers.emplace(leaderImpl.sourceLayer, (*data)->getLayer(leaderImpl.sourceLayer));
++        }
+ 
+         std::vector<std::string> layerIDs;
+         layerIDs.reserve(group.size());
+@@ -547,15 +554,15 @@ void GeometryTileWorker::parse() {
+             bucket->setRenderedFeatureProperties(renderedFeatureProperties);
+             bucket->reserveFeatures(geometryLayer->featureCount());
+ 
++            FeatureFilter filtered(filter, *geometryLayer);
++            const auto context = [&](const GeometryTileFeature* feature) {
++                return expression::EvaluationContext(static_cast<float>(id.overscaledZ), feature)
++                    .withCanonicalTileID(&id.canonical)
++                    .withGlobalState(globalState.get());
++            };
+             for (std::size_t i = 0; !obsolete && i < geometryLayer->featureCount(); i++) {
+-                auto feature = geometryLayer->getFeature(i);
+-
+-                const auto effectiveZ = static_cast<float>(id.overscaledZ);
+-                if (!filter(expression::EvaluationContext(effectiveZ, feature.get())
+-                                .withCanonicalTileID(&id.canonical)
+-                                .withGlobalState(globalState.get()))) {
+-                    continue;
+-                }
++                auto feature = filtered.get(i, context);
++                if (!feature) continue;
+ 
+                 const GeometryCollection& geometries = feature->getGeometries();
+                 bucket->addFeature(*feature, geometries, {}, PatternLayerMap(), i, id.canonical);
+diff --git a/src/mln/tile/vector_mvt_tile_data.cpp b/src/mln/tile/vector_mvt_tile_data.cpp
+index a9f4bb035a5ace7442fc22a4e9d51dd4f0fcd868..df8ebb9216df90a19012540f48d33edabf21e1f2 100644
+--- a/src/mln/tile/vector_mvt_tile_data.cpp
++++ b/src/mln/tile/vector_mvt_tile_data.cpp
+@@ -1,9 +1,12 @@
++#include <mln/tile/feature_kinds.hpp>
+ #include <mln/tile/vector_mvt_tile_data.hpp>
+ 
+ #include <mln/util/constants.hpp>
+ #include <mln/util/instrumentation.hpp>
+ #include <mln/util/logging.hpp>
+ 
++#include <algorithm>
++
+ #if ANDROID
+ #include <mlt/decoder.hpp>
+ #endif
+@@ -62,20 +65,104 @@ const GeometryCollection& VectorMVTTileFeature::getGeometries() const {
+     return *lines;
+ }
+ 
+-VectorMVTTileLayer::VectorMVTTileLayer(std::shared_ptr<const std::string> data_, const protozero::data_view& view)
++namespace {
++
++/// The tags of all features, or null when the layer is malformed. Reading its features then reports why.
++std::unique_ptr<const FeatureKinds> sortFeatures(const mapbox::vector_tile::layer& layer,
++                                                 const protozero::data_view& view) {
++    using mapbox::vector_tile::FeatureType;
++    using mapbox::vector_tile::LayerType;
++    try {
++        FeatureKinds::Table table;
++        protozero::pbf_reader reader(view);
++        while (reader.next()) {
++            switch (reader.tag()) {
++                case LayerType::KEYS:
++                    table.keys.push_back(reader.get_string());
++                    break;
++                case LayerType::VALUES:
++                    reader.skip();
++                    ++table.valueCount;
++                    break;
++                default:
++                    reader.skip();
++                    break;
++            }
++        }
++
++        const auto count = layer.featureCount();
++        table.types.reserve(count);
++        table.starts.reserve(count + 1);
++        table.starts.push_back(0);
++        for (std::size_t i = 0; i < count; ++i) {
++            uint32_t type = 0;
++            const auto start = table.tags.size();
++            protozero::pbf_reader feature(layer.getFeature(i));
++            while (feature.next()) {
++                switch (feature.tag()) {
++                    case FeatureType::TAGS: {
++                        // As with the decoder of a single feature, the last list counts.
++                        table.tags.resize(start);
++                        const auto tags = feature.get_packed_uint32();
++                        for (auto it = tags.begin(); it != tags.end(); ++it) {
++                            const uint32_t key = *it;
++                            if (++it == tags.end()) return nullptr;
++                            const uint32_t value = *it;
++                            if (key >= table.keys.size() || value >= table.valueCount) return nullptr;
++                            table.tags.emplace_back(key, value);
++                        }
++                        break;
++                    }
++                    case FeatureType::TYPE:
++                        type = static_cast<uint32_t>(feature.get_enum());
++                        break;
++                    default:
++                        feature.skip();
++                        break;
++                }
++            }
++            table.types.push_back(static_cast<uint8_t>(std::min(type, 4u)));
++            table.starts.push_back(static_cast<uint32_t>(table.tags.size()));
++        }
++        return std::make_unique<const FeatureKinds>(std::move(table));
++    } catch (const std::exception&) {
++        return nullptr;
++    }
++}
++
++} // namespace
++
++VectorMVTTileLayer::Opened::Opened(std::shared_ptr<const std::string> data_, const protozero::data_view& view_)
+     : data(std::move(data_)),
+-      layer(view) {}
++      layer(view_),
++      view(view_) {}
++
++VectorMVTTileLayer::VectorMVTTileLayer(std::shared_ptr<const std::string> data_, const protozero::data_view& view)
++    : opened(std::make_shared<Opened>(std::move(data_), view)) {}
++
++VectorMVTTileLayer::VectorMVTTileLayer(std::shared_ptr<Opened> opened_)
++    : opened(std::move(opened_)) {}
++
++VectorMVTTileLayer::~VectorMVTTileLayer() = default;
+ 
+ std::size_t VectorMVTTileLayer::featureCount() const {
+-    return layer.featureCount();
++    return opened->layer.featureCount();
+ }
+ 
+ std::unique_ptr<GeometryTileFeature> VectorMVTTileLayer::getFeature(std::size_t i) const {
+-    return std::make_unique<VectorMVTTileFeature>(layer, layer.getFeature(i));
++    return std::make_unique<VectorMVTTileFeature>(opened->layer, opened->layer.getFeature(i));
+ }
+ 
+ std::string VectorMVTTileLayer::getName() const {
+-    return layer.getName();
++    return opened->layer.getName();
++}
++
++const FeatureKinds* VectorMVTTileLayer::getFeatureKinds() const {
++    if (!opened->sorted) {
++        opened->kinds = sortFeatures(opened->layer, opened->view);
++        opened->sorted = true;
++    }
++    return opened->kinds.get();
+ }
+ 
+ VectorMVTTileData::VectorMVTTileData(std::shared_ptr<const std::string> data_)
+@@ -98,7 +185,13 @@ std::unique_ptr<GeometryTileLayer> VectorMVTTileData::getLayer(const std::string
+ 
+     auto it = layers.find(name);
+     if (it != layers.end()) {
+-        return std::make_unique<VectorMVTTileLayer>(data, it->second);
++        auto& known = opened[name];
++        auto layer = known.lock();
++        if (!layer) {
++            layer = std::make_shared<VectorMVTTileLayer::Opened>(data, it->second);
++            known = layer;
++        }
++        return std::make_unique<VectorMVTTileLayer>(std::move(layer));
+     }
+     return nullptr;
+ }
+diff --git a/src/mln/tile/vector_mvt_tile_data.hpp b/src/mln/tile/vector_mvt_tile_data.hpp
+index e4cff721e6817b46c1105b624d7f5691f0f0939d..ae43e6c5ecbb8e1f225da1d4ee49bdb53892b0bb 100644
+--- a/src/mln/tile/vector_mvt_tile_data.hpp
++++ b/src/mln/tile/vector_mvt_tile_data.hpp
+@@ -35,15 +35,28 @@ private:
+ 
+ class VectorMVTTileLayer : public GeometryTileLayer {
+ public:
++    /// The opened layer. Several style layers read one, each through a `VectorMVTTileLayer` of its own.
++    struct Opened {
++        Opened(std::shared_ptr<const std::string> data, const protozero::data_view&);
++
++        std::shared_ptr<const std::string> data;
++        mapbox::vector_tile::layer layer;
++        protozero::data_view view;
++        std::unique_ptr<const FeatureKinds> kinds;
++        bool sorted = false;
++    };
++
+     VectorMVTTileLayer(std::shared_ptr<const std::string> data, const protozero::data_view&);
++    explicit VectorMVTTileLayer(std::shared_ptr<Opened>);
++    ~VectorMVTTileLayer() override;
+ 
+     std::size_t featureCount() const override;
+     std::unique_ptr<GeometryTileFeature> getFeature(std::size_t i) const override;
+     std::string getName() const override;
++    const FeatureKinds* getFeatureKinds() const override;
+ 
+ private:
+-    std::shared_ptr<const std::string> data;
+-    mapbox::vector_tile::layer layer;
++    std::shared_ptr<Opened> opened;
+ };
+ 
+ class VectorMVTTileData : public GeometryTileData {
+@@ -59,6 +72,8 @@ private:
+     std::shared_ptr<const std::string> data;
+     mutable bool parsed = false;
+     mutable std::map<std::string, const protozero::data_view> layers;
++    /// The layers someone still reads.
++    mutable std::map<std::string, std::weak_ptr<VectorMVTTileLayer::Opened>> opened;
+ };
+ 
+ } // namespace mln
+diff --git a/test/tile/vector_tile.test.cpp b/test/tile/vector_tile.test.cpp
+index ecf39a03e4ef40718e678446fc7a2fa034bacc70..eb4b20bf218851e03f8c33925c145eccef3ea758 100644
+--- a/test/tile/vector_tile.test.cpp
++++ b/test/tile/vector_tile.test.cpp
+@@ -2,6 +2,9 @@
+ #include <mln/test/fake_file_source.hpp>
+ #include <mln/tile/vector_mvt_tile.hpp>
+ #include <mln/tile/vector_mvt_tile_data.hpp>
++#include <mln/tile/feature_kinds.hpp>
++#include <mln/style/conversion/filter.hpp>
++#include <mln/style/conversion/json.hpp>
+ #include <mln/tile/tile_loader_impl.hpp>
+ #include <mln/storage/resource_options.hpp>
+ 
+@@ -126,3 +129,62 @@ TEST(VectorTileData, MLTParseResults) {
+         ASSERT_EQ(feature->getValue("invalid"), std::nullopt);
+     }
+ }
++
++TEST(VectorTileData, FilterByKind) {
++    // Filters by the features' properties, by their type, by the zoom, by a property no feature has, and two
++    // that read more than the properties (the id, a name that is worked out) and so run for every feature.
++    const std::vector<std::string> filters = {
++        R"(["==", "class", "street"])",
++        R"(["!=", "class", "street"])",
++        R"(["in", "class", "motorway", "main", "service"])",
++        R"(["all", ["==", "$type", "LineString"], ["!has", "oneway"]])",
++        R"(["any", ["<=", "admin_level", 2], [">", "scalerank", 3]])",
++        R"(["==", "$type", "Polygon"])",
++        R"(["==", ["get", "class"], "street"])",
++        R"(["all", ["==", ["geometry-type"], "LineString"], ["match", ["get", "class"], ["main", "street"], true, false]])",
++        R"([">=", ["zoom"], 5])",
++        R"(["has", "no_such_property"])",
++        R"([">", ["length", ["to-string", ["get", "name"]]], 8])",
++        R"([">", ["to-number", ["id"], 0], 100])",
++        R"(["==", ["get", ["concat", "cla", "ss"]], "street"])",
++        R"([">", ["length", ["to-string", ["properties"]]], 60])",
++    };
++    std::size_t features = 0;
++    std::size_t passed = 0;
++    std::size_t byKind = 0;
++    for (const auto* path : {"test/fixtures/api/assets/streets/10-163-395.vector.pbf",
++                             "test/fixtures/api/assets/streets/0-0-0.vector.pbf",
++                             "test/fixtures/map/issue12432/0-0-0.mvt"}) {
++        const VectorMVTTileData data(std::make_shared<std::string>(util::read_file(path)));
++        for (const auto& name : data.layerNames()) {
++            const auto layer = data.getLayer(name);
++            ASSERT_TRUE(layer);
++            for (const auto& json : filters) {
++                style::conversion::Error error;
++                const auto filter = style::conversion::convertJSON<style::Filter>(json, error);
++                ASSERT_TRUE(filter) << json << ": " << error.message;
++                const auto context = [](const GeometryTileFeature* feature) {
++                    return style::expression::EvaluationContext{4.0f, feature};
++                };
++                FeatureFilter passing(*filter, *layer);
++                if (filter->getFeatureKeys()) ++byKind;
++                for (std::size_t i = 0; i < layer->featureCount(); ++i) {
++                    const auto feature = layer->getFeature(i);
++                    const bool expected = (*filter)(context(feature.get()));
++                    const auto got = passing.get(i, context);
++                    ASSERT_EQ(expected, got != nullptr) << name << " feature " << i << " with " << json;
++                    if (got) {
++                        ++passed;
++                        ASSERT_EQ(feature->getID(), got->getID());
++                    }
++                    ++features;
++                }
++            }
++        }
++    }
++    // The tiles have something for the filters to tell apart.
++    EXPECT_GT(features, 100000u);
++    EXPECT_GT(passed, 10000u);
++    EXPECT_LT(passed, features);
++    EXPECT_GT(byKind, 0u);
++}

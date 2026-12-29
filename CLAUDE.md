@@ -169,6 +169,10 @@ addresses and "checked on a drive to X" notes add up to where the developer live
 - The Gradle actions (setup and wrapper validation) stay on v5. From v6 their caching is closed
   source under Gradle's terms. Every action in every workflow is pinned to a commit SHA, and a
   new workflow declares `permissions:`.
+- `libmaplibre.so` is Vela's own build (`engine/patches`, SPEC 6, The map engine). A change to a patch or
+  to `scripts/build-map-engine.sh` raises the number in `vela.mapEngine`; push the branch and wait for
+  `map-engine.yml` before CI can build an app with it. A MapLibre upgrade starts with the patches: the
+  script stops at one that does not apply.
 - Library versions held for the build tools' sake (lint, the plugin classpath, the baseline
   profile module) are at the top and bottom of the root `build.gradle.kts`.
 
@@ -245,7 +249,7 @@ screen silently stops recomposing.
 ### The other releases are the download backend
 
 Every tag that does not start with `v0.` is file hosting: voices, speech models, the Cronet
-and sherpa builds, routing regions, place packs, the places and basemap archives, overlays,
+and sherpa builds, the map engine, routing regions, place packs, the places and basemap archives, overlays,
 map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist nowhere else.
 
 - Anything that deletes or edits releases selects by the tag pattern `v0.*`. Never by

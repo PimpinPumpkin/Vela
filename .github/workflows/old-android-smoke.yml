@@ -63,6 +63,7 @@ jobs:
           curl -fSL -o "app/libs/cronet-$v.aar" "https://github.com/${{ github.repository }}/releases/download/cronet-runtime/cronet-$v.aar" \
             || curl -fSL -o "app/libs/cronet-$v.aar" "https://github.com/PimpinPumpkin/Vela/releases/download/cronet-runtime/cronet-$v.aar" \
             || bash scripts/build-cronet-aar.sh "$v" app/libs
+          bash scripts/fetch-map-engine.sh
 
       - name: Build the per-chip release APKs
         run: ./gradlew :app:assembleRelease -PabiSplits -PappVersionCode=100 -PappVersionName=smoke --no-daemon

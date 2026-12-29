@@ -524,10 +524,10 @@ Zoomed about the fingers, the map would carry the arrow off the screen. A pinch 
 The zoom gestures are Vela's own (`MapZoomGestures`): the fingers add to a pending zoom the camera
 takes a share of each frame, and a quick lift flings on like a list (SPEC 4.7, Nav camera). With
 "Smooth zoom" off in Settings > Map they are MapLibre's.
-A map you browse with your fingers steps and is drawn 60 times a second, evenly, as Google Maps is
-(`GesturePace`), and 40 times on a fast screen when the phone cannot keep that up: an even 40 looks
-smoother than 50 that come one refresh apart, then three. Android is also asked for the clock speed
-that takes, for as long as the fingers are down and the map is flung.
+On a 120 Hz or faster screen, Vela's map engine can draw on every refresh while you browse.
+When the phone warms up, or on other screens and builds, `GesturePace` aims for 60 pictures
+a second and spaces them evenly across screen refreshes. A warm phone can step down to 40
+on a 120 Hz screen. This applies to a drag, zoom, turn or tilt and the fling that follows it.
 The camera steps 60 times a second, and 30 while the picture hardly moves, the phone is warm or the map
 is a picture-in-picture window (`DriveFramePacer`). Every step draws the whole map, and a 120 Hz screen would have it draw twice as
 often for a road that moves a third of a pixel a frame. MapLibre asks itself for the frames in between
@@ -543,6 +543,8 @@ away) is held back the same way (`RestingView`). Only the arrow moves on it, a p
 and it is written again only once that shows.
 A drive also leaves the land-use shading (shops, plazas, pitches, school grounds) off the map
 (`DriveGround`): a driver does not read it, and it was a tenth of a frame's work.
+Vela's build of MapLibre spreads tile loading and label placement across frames while the
+map moves (SPEC 6, The map engine).
 Pinching out flattens the camera, fully by zoom 12.5, and zooming back in past 15 tilts it
 again: tilted at 55 degrees, a view of a whole city reaches the horizon and stalled the map for
 up to a second on a Pixel 4a.

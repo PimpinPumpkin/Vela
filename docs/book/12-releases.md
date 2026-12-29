@@ -375,7 +375,7 @@ back when it fails.
 
 Every release whose tag does not start with `v0.` holds files the app or the build downloads: the
 datasets in [chapter 2](02-data-and-rebakes.md) and the build inputs (`tts-runtime`,
-`obf-runtime`, `obf-tools`, `cronet-runtime`). The files exist nowhere else. These releases are
+`obf-runtime`, `obf-tools`, `cronet-runtime`, `map-engine`). The files exist nowhere else. These releases are
 prereleases too, so a cleanup of old prereleases matches them.
 
 Anything that deletes, edits or picks releases selects by the tag pattern `v0.*`, never by

@@ -28,8 +28,7 @@ internal class GesturePacer {
         }
     }
 
-    fun stepNs(hz: Float): Long {
-        val fps = AppTune.value("gestureFps", FPS).coerceIn(0.0, 240.0)
+    fun stepNs(hz: Float, fps: Double = FPS): Long {
         if (fps < 1.0 || hz <= 0f) return 0L
         val refresh = 1e9 / hz
         val least = DriveFramePacer.refreshes(hz, fps)
@@ -46,6 +45,10 @@ internal class GesturePacer {
 
     companion object {
         const val FPS = 60.0
+        // On a 120 Hz screen the extra wait can cost two refreshes during a pinch.
+        fun target(hz: Float, warm: Boolean, velaEngine: Boolean) =
+            if (velaEngine && !warm && hz >= 119f) 0.0 else FPS
+
         const val LONGEST_MS = 25.0
         private const val WINDOW = 15
 
@@ -59,6 +62,7 @@ internal class GesturePace(private val gate: MapDrawGate, private val view: View
     private val boost = if (Build.VERSION.SDK_INT >= 31) GestureBoost(view.context) else null
     @Volatile private var stepNs = 0L
     private var hz = 60f
+    private var fps = 0.0
     private var lastNs = 0L
 
     val on get() = stepNs > 0L
@@ -68,7 +72,9 @@ internal class GesturePace(private val gate: MapDrawGate, private val view: View
         gate.drew = report
         if (followed) return
         hz = view.display?.refreshRate?.takeIf { it > 1f } ?: 60f
-        stepNs = pacer.stepNs(hz)
+        val target = GesturePacer.target(hz, HeatCap.warm, app.vela.BuildConfig.VELA_MAP_ENGINE)
+        fps = AppTune.value("gestureFps", target).coerceIn(0.0, 240.0)
+        stepNs = pacer.stepNs(hz, fps)
         if (stepNs == 0L) return
         lastNs = 0L
         gate.readScreen(view.display, hz)
@@ -80,7 +86,7 @@ internal class GesturePace(private val gate: MapDrawGate, private val view: View
     fun stepped(frameNs: Long) {
         if (!on) return // The last settle step can end the gesture in this same frame.
         lastNs = frameNs
-        val now = pacer.stepNs(hz)
+        val now = pacer.stepNs(hz, fps)
         if (now > 0L && now != stepNs) {
             stepNs = now
             gate.holdHand(now)

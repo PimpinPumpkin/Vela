@@ -44,7 +44,7 @@ Not in the table:
 
 - Speech models (`asr-models`) and Piper voices (sherpa-onnx's own `tts-models` release) are
   fixed files.
-- `tts-runtime`, `obf-runtime`, `obf-tools` and `cronet-runtime` hold build inputs.
+- `tts-runtime`, `obf-runtime`, `obf-tools`, `cronet-runtime` and `map-engine` hold build inputs.
   `cronet-build.yml` adds the newest Chrome for Android stable build to `cronet-runtime` daily at
   06:20 UTC. The app's pin follows a week later ([chapter 12](12-releases.md)).
 - `painted-roads` holds one developer test bake of road markings

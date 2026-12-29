@@ -1,0 +1,151 @@
+The tile database writes ahead
+
+Each tile put into the cache waited for the disk (fsync), 28% of the cache thread's time. The
+database now uses SQLite's write-ahead log with synchronous = NORMAL. It stays whole when the app or
+the phone stops; the last tiles written may be missing after a power cut and are then downloaded
+again. The log is folded into the file when the cache is cleared or packed, so the space is given
+back at once, and it keeps no more than 4 MB otherwise.
+
+diff --git a/platform/default/include/mln/storage/offline_database.hpp b/platform/default/include/mln/storage/offline_database.hpp
+index e9bca6b43466ee691bb91efc7c4cdb69d1c0ba46..96196fd005f626fe3cbc0d7f32f452941d4d92bc 100644
+--- a/platform/default/include/mln/storage/offline_database.hpp
++++ b/platform/default/include/mln/storage/offline_database.hpp
+@@ -112,6 +112,7 @@ private:
+     void removeExisting();
+     void removeOldCacheTable();
+     void createSchema();
++    void writeAhead();
+     void migrateToVersion5();
+     void migrateToVersion3();
+     void migrateToVersion6();
+diff --git a/platform/default/src/mln/storage/offline_database.cpp b/platform/default/src/mln/storage/offline_database.cpp
+index 253e4d0376970c8fabf15a84bcbec8a8ee00465c..80f343596361bdd8e431824890a19ef5183e7d94 100644
+--- a/platform/default/src/mln/storage/offline_database.cpp
++++ b/platform/default/src/mln/storage/offline_database.cpp
+@@ -56,6 +56,7 @@ void OfflineDatabase::initialize() {
+         mapbox::sqlite::Database::open(path, mapbox::sqlite::ReadWriteCreate));
+     db->setBusyTimeout(Milliseconds::max());
+     db->exec("PRAGMA foreign_keys = ON");
++    writeAhead();
+ 
+     const auto userVersion = getPragma<int64_t>("PRAGMA user_version");
+     switch (userVersion) {
+@@ -167,6 +168,9 @@ void OfflineDatabase::removeExisting() {
+ 
+     if (!filename.empty()) {
+         util::deleteFile(filename);
++        // A log left behind would be played into the next file of this name.
++        util::deleteFile(filename + "-wal");
++        util::deleteFile(filename + "-shm");
+     }
+ }
+ 
+@@ -178,13 +182,23 @@ void OfflineDatabase::removeOldCacheTable() {
+     if (autopack) vacuum();
+ }
+ 
++// With a rollback journal every tile that is saved waits for the storage several times, in the middle of the
++// gesture that asked for the tile. With a write-ahead log it waits only when the log is folded back into the
++// file. A loss of power can undo the last tiles saved. It cannot damage the file.
++void OfflineDatabase::writeAhead() {
++    assert(db);
++    db->exec("PRAGMA journal_mode = WAL");
++    db->exec("PRAGMA synchronous = NORMAL");
++    // The log keeps the size it once grew to unless it is given a limit.
++    db->exec("PRAGMA journal_size_limit = 4194304");
++}
++
+ void OfflineDatabase::createSchema() {
+     assert(db);
+     checkFlags();
+ 
+     vacuum();
+-    db->exec("PRAGMA journal_mode = DELETE");
+-    db->exec("PRAGMA synchronous = FULL");
++    writeAhead();
+     mapbox::sqlite::Transaction transaction(*db);
+     db->exec(offlineDatabaseSchema);
+     db->exec("PRAGMA user_version = 6");
+@@ -209,8 +223,7 @@ void OfflineDatabase::migrateToVersion5() {
+     assert(db);
+     checkFlags();
+ 
+-    db->exec("PRAGMA journal_mode = DELETE");
+-    db->exec("PRAGMA synchronous = FULL");
++    writeAhead();
+     db->exec("PRAGMA user_version = 5");
+ }
+ 
+@@ -239,6 +252,8 @@ void OfflineDatabase::vacuum() {
+     } else {
+         db->exec("PRAGMA incremental_vacuum");
+     }
++    // The space is only given back once the log is folded into the file.
++    db->exec("PRAGMA wal_checkpoint(TRUNCATE)");
+ }
+ 
+ void OfflineDatabase::checkFlags() const {
+diff --git a/test/storage/offline_database.test.cpp b/test/storage/offline_database.test.cpp
+index 3270602c2abb8806f88e6922b10bda8296306e29..b21fd89715f35386e6ac99178cd1ede9ae256086 100644
+--- a/test/storage/offline_database.test.cpp
++++ b/test/storage/offline_database.test.cpp
+@@ -811,6 +811,7 @@ TEST(OfflineDatabase, TEST_REQUIRES_WRITE(Pack)) {
+     deleteDatabaseFiles();
+ 
+     OfflineDatabase db(filename, fixture::tileServerOptions);
++    db.pack(); // folds the log with the new tables into the file
+     size_t initialSize = util::read_file(filename).size();
+     db.runPackDatabaseAutomatically(false);
+ 
+@@ -829,13 +830,15 @@ TEST(OfflineDatabase, TEST_REQUIRES_WRITE(Pack)) {
+     ASSERT_GT(populatedSize, initialSize);
+ 
+     db.clearAmbientCache();
+-    EXPECT_EQ(populatedSize, util::read_file(filename).size());
++    // What was still in the log may have been folded into the file since.
++    EXPECT_LE(populatedSize, util::read_file(filename).size());
+     EXPECT_EQ(0u, log.uncheckedCount());
+ 
+     db.pack();
+ #ifndef __QT__ // Qt doesn't decrease the size of the database file.
+     EXPECT_EQ(initialSize, util::read_file(filename).size());
+ #endif
++    EXPECT_EQ(0u, util::read_file(filename + "-wal"s).size());
+     EXPECT_EQ(0u, log.uncheckedCount());
+ }
+ 
+@@ -1528,10 +1531,10 @@ TEST(OfflineDatabase, MigrateFromV4Schema) {
+ 
+     EXPECT_EQ(6, databaseUserVersion(filename));
+ 
+-    // Journal mode should be DELETE after migration to v5.
+-    EXPECT_EQ("delete", databaseJournalMode(filename));
++    // The write-ahead log stays on.
++    EXPECT_EQ("wal", databaseJournalMode(filename));
+ 
+-    // Synchronous setting should be FULL (2) after migration to v5.
++    // The synchronous setting belongs to a connection, and this is a new one: FULL (2) is SQLite's own.
+     EXPECT_EQ(2, databaseSyncMode(filename));
+ 
+     EXPECT_EQ(0u, log.uncheckedCount());
+@@ -1666,17 +1669,11 @@ TEST(OfflineDatabase, CorruptDatabaseOnQuery) {
+     util::deleteFile(filename);
+     util::copyFile(filename, "test/fixtures/offline_database/corrupt-delayed.db");
+ 
+-    // This database is corrupt in a way that won't manifest itself until we
+-    // start querying it, so just opening it will not cause an error.
++    // PRAGMA user_version succeeds with this database. Turning the write-ahead log on reads more of it and
++    // finds that it is corrupt, so it is removed when it is opened.
+     OfflineDatabase db(filename, fixture::tileServerOptions);
+-
+-    // Just opening this corrupt database should not have produced an error yet,
+-    // since PRAGMA user_version still succeeds with this database.
+-    EXPECT_EQ(0u, log.uncheckedCount());
+-
+-    // The first request fails because the database is corrupt and has to be recreated.
+     EXPECT_EQ(std::nullopt, db.get(fixture::tile));
+-    EXPECT_EQ(1u, log.count(error(ResultCode::Corrupt, "Can't read resource: database disk image is malformed"), true));
++    EXPECT_EQ(1u, log.count(error(ResultCode::Corrupt, "Can't open database: database disk image is malformed"), true));
+     EXPECT_EQ(
+         1u,
+         log.count({EventSeverity::Warning, Event::Database, -1, "Removing existing incompatible offline database"}));

@@ -1,0 +1,593 @@
+A flat collision grid
+
+The grid that labels are tested against kept a vector for each of its cells and was made anew for
+each placement. Its cells now share one block. The tables of labels are open-addressing maps.
+
+diff --git a/src/mln/layout/symbol_projection.cpp b/src/mln/layout/symbol_projection.cpp
+index 7e63017f0e7c98fc33735282e0e3841186c13ae5..394d45233142958f039e789fba112b85a4ae223e 100644
+--- a/src/mln/layout/symbol_projection.cpp
++++ b/src/mln/layout/symbol_projection.cpp
+@@ -183,11 +183,10 @@ void addDynamicAttributes(const Point<float>& anchorPoint,
+                           const float angle,
+                           SymbolBucket::DynamicAttributeVector& dynamicAttributeData) {
+     auto dynamicAttributes = SymbolBucket::dynamicLayoutAttributes(anchorPoint, angle);
++#if MLN_USE_SYMBOL_INSTANCING
+     dynamicAttributeData.emplace_back(dynamicAttributes);
+-#if !MLN_USE_SYMBOL_INSTANCING
+-    dynamicAttributeData.emplace_back(dynamicAttributes);
+-    dynamicAttributeData.emplace_back(dynamicAttributes);
+-    dynamicAttributeData.emplace_back(dynamicAttributes);
++#else
++    dynamicAttributeData.extend(4, dynamicAttributes);
+ #endif
+ }
+ 
+@@ -198,12 +197,7 @@ void hideGlyphs(size_t numGlyphs, SymbolBucket::DynamicAttributeVector& dynamicV
+     const size_t count = 4;
+ #endif
+     const Point<float> offscreenPoint = {-INFINITY, -INFINITY};
+-    if (dynamicVertexArray.empty()) {
+-        dynamicVertexArray.reserve(count * numGlyphs);
+-    }
+-    for (size_t i = 0; i < numGlyphs; i++) {
+-        addDynamicAttributes(offscreenPoint, 0, dynamicVertexArray);
+-    }
++    dynamicVertexArray.extend(count * numGlyphs, SymbolBucket::dynamicLayoutAttributes(offscreenPoint, 0));
+ }
+ 
+ enum PlacementResult {
+diff --git a/src/mln/renderer/bucket.hpp b/src/mln/renderer/bucket.hpp
+index 42e3be6adaa68c59b19382b6306c97b485ab76b2..b49e091e9e0034b99f21e03e982111c3e52dd994 100644
+--- a/src/mln/renderer/bucket.hpp
++++ b/src/mln/renderer/bucket.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <mln/util/containers.hpp>
+ #include <mln/layout/symbol_instance.hpp>
+ #include <mln/map/rendered_feature_properties.hpp>
+ #include <mln/style/image_impl.hpp>
+@@ -69,9 +70,9 @@ public:
+         return std::make_pair(0u, false);
+     }
+     // Places this bucket to the given placement.
+-    virtual void place(Placement&, const BucketPlacementData&, std::set<uint32_t>&) {}
++    virtual void place(Placement&, const BucketPlacementData&, mln::unordered_set<uint32_t>&) {}
+     virtual void updateVertices(
+-        const Placement&, bool /*updateOpacities*/, const TransformState&, const RenderTile&, std::set<uint32_t>&) {}
++        const Placement&, bool /*updateOpacities*/, const TransformState&, const RenderTile&, mln::unordered_set<uint32_t>&) {}
+ 
+     const util::SimpleIdentity& getID() const { return bucketID; }
+ 
+diff --git a/src/mln/renderer/buckets/symbol_bucket.cpp b/src/mln/renderer/buckets/symbol_bucket.cpp
+index 84be26f319d0f119cf81f7c6edae63d90c41a836..e17dbcf7d117134c9025d06f0ed015c335c81de0 100644
+--- a/src/mln/renderer/buckets/symbol_bucket.cpp
++++ b/src/mln/renderer/buckets/symbol_bucket.cpp
+@@ -1,3 +1,4 @@
++#include <mln/util/containers.hpp>
+ #include <mln/renderer/bucket_parameters.hpp>
+ #include <mln/renderer/buckets/symbol_bucket.hpp>
+ #include <mln/renderer/layers/render_symbol_layer.hpp>
+@@ -353,7 +354,7 @@ std::pair<uint32_t, bool> SymbolBucket::registerAtCrossTileIndex(CrossTileSymbol
+     return std::make_pair(bucketInstanceId, firstTimeAdded);
+ }
+ 
+-void SymbolBucket::place(Placement& placement, const BucketPlacementData& data, std::set<uint32_t>& seenIds) {
++void SymbolBucket::place(Placement& placement, const BucketPlacementData& data, mln::unordered_set<uint32_t>& seenIds) {
+     placement.placeSymbolBucket(data, seenIds);
+ }
+ 
+@@ -361,7 +362,7 @@ void SymbolBucket::updateVertices(const Placement& placement,
+                                   bool updateOpacities,
+                                   const TransformState& state,
+                                   const RenderTile& tile,
+-                                  std::set<uint32_t>& seenIds) {
++                                  mln::unordered_set<uint32_t>& seenIds) {
+     if (updateOpacities) {
+         placement.updateBucketOpacities(*this, state, seenIds);
+         placementChangesUploaded = false;
+diff --git a/src/mln/renderer/buckets/symbol_bucket.hpp b/src/mln/renderer/buckets/symbol_bucket.hpp
+index c9361a7ba2e119b1f3d5b7340feb5d24d37c3335..0ac7b94a970dd9e4921085fb5ed1ae5af67d44f7 100644
+--- a/src/mln/renderer/buckets/symbol_bucket.hpp
++++ b/src/mln/renderer/buckets/symbol_bucket.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <mln/util/containers.hpp>
+ #include <mln/gfx/index_buffer.hpp>
+ #include <mln/gfx/vertex_buffer.hpp>
+ #include <mln/layout/symbol_feature.hpp>
+@@ -279,9 +280,9 @@ public:
+     bool hasData() const override;
+     void update(const FeatureStates&, const GeometryTileLayer&, const std::string&, const ImagePositions&) override;
+     std::pair<uint32_t, bool> registerAtCrossTileIndex(CrossTileSymbolLayerIndex&, const RenderTile&) override;
+-    void place(Placement&, const BucketPlacementData&, std::set<uint32_t>&) override;
++    void place(Placement&, const BucketPlacementData&, mln::unordered_set<uint32_t>&) override;
+     void updateVertices(
+-        const Placement&, bool updateOpacities, const TransformState&, const RenderTile&, std::set<uint32_t>&) override;
++        const Placement&, bool updateOpacities, const TransformState&, const RenderTile&, mln::unordered_set<uint32_t>&) override;
+     void retainFeatureProperties(const std::string& featureId, std::shared_ptr<const PropertyMap> properties) {
+         retainedFeatureProperties.emplace(featureId, std::move(properties));
+     }
+diff --git a/src/mln/text/placement.cpp b/src/mln/text/placement.cpp
+index 41eaaa395d26cfa3b3c8932ff2e046fb15818de9..4a93036802154121c0dbcbcd46d2b17a2fea50c4 100644
+--- a/src/mln/text/placement.cpp
++++ b/src/mln/text/placement.cpp
+@@ -1,3 +1,4 @@
++#include <mln/util/containers.hpp>
+ #include <mln/text/placement.hpp>
+ 
+ #include <mln/layout/symbol_layout.hpp>
+@@ -207,7 +208,7 @@ Placement::~Placement() = default;
+ 
+ void Placement::placeLayers(const RenderLayerReferences& layers) {
+     for (auto it = layers.crbegin(); it != layers.crend(); ++it) {
+-        std::set<uint32_t> seenCrossTileIDs;
++        mln::unordered_set<uint32_t> seenCrossTileIDs;
+         placeLayer(*it, seenCrossTileIDs);
+     }
+     commit();
+@@ -218,7 +219,7 @@ bool Placement::continuePlacement(const RenderLayerReferences& layers, std::opti
+     for (auto it = layers.crbegin(); it != layers.crend(); ++it) {
+         const RenderLayer& layer = *it;
+         if (layer.getLayerIndex() >= nextLayerBelow) continue; // placed for an earlier picture
+-        std::set<uint32_t> seenCrossTileIDs;
++        mln::unordered_set<uint32_t> seenCrossTileIDs;
+         placeLayer(layer, seenCrossTileIDs);
+         nextLayerBelow = layer.getLayerIndex();
+         if (budget && Clock::now() - start >= *budget && std::next(it) != layers.crend()) {
+@@ -243,7 +244,7 @@ mat4 Placement::placementMatrix(const RenderTile& tile) const {
+     return result;
+ }
+ 
+-void Placement::placeLayer(const RenderLayer& layer, std::set<uint32_t>& seenCrossTileIDs) {
++void Placement::placeLayer(const RenderLayer& layer, mln::unordered_set<uint32_t>& seenCrossTileIDs) {
+     for (const BucketPlacementData& data : layer.getPlacementData()) {
+         Bucket& bucket = data.bucket;
+         bucket.place(*this, data, seenCrossTileIDs);
+@@ -270,7 +271,7 @@ Point<float> calculateVariableLayoutOffset(style::SymbolAnchorType anchor,
+ }
+ } // namespace
+ 
+-void Placement::placeSymbolBucket(const BucketPlacementData& params, std::set<uint32_t>& seenCrossTileIDs) {
++void Placement::placeSymbolBucket(const BucketPlacementData& params, mln::unordered_set<uint32_t>& seenCrossTileIDs) {
+     assert(updateParameters);
+     const auto& symbolBucket = static_cast<const SymbolBucket&>(params.bucket.get());
+     const RenderTile& renderTile = params.tile;
+@@ -789,7 +790,7 @@ void Placement::commit() {
+ }
+ 
+ void Placement::updateLayerBuckets(const RenderLayer& layer, const TransformState& state, bool updateOpacities) const {
+-    std::set<uint32_t> seenCrossTileIDs;
++    mln::unordered_set<uint32_t> seenCrossTileIDs;
+     for (const auto& item : layer.getPlacementData()) {
+         if (!item.sortKeyRange || item.sortKeyRange->isFirstRange()) {
+             item.bucket.get().updateVertices(*this, updateOpacities, state, item.tile, seenCrossTileIDs);
+@@ -1000,7 +1001,7 @@ bool Placement::updateBucketDynamicAttributeData(SymbolBucket& bucket,
+ 
+ void Placement::updateBucketOpacities(SymbolBucket& bucket,
+                                       const TransformState& state,
+-                                      std::set<uint32_t>& seenCrossTileIDs) const {
++                                      mln::unordered_set<uint32_t>& seenCrossTileIDs) const {
+     if (bucket.hasTextData()) bucket.text.sharedOpacityAttributeData->clear();
+     if (bucket.hasIconData()) bucket.icon.sharedOpacityAttributeData->clear();
+     if (bucket.hasSdfIconData()) bucket.sdfIcon.sharedOpacityAttributeData->clear();
+@@ -1421,7 +1422,7 @@ public:
+ 
+ private:
+     void placeLayers(const RenderLayerReferences&) override;
+-    void placeSymbolBucket(const BucketPlacementData&, std::set<uint32_t>&) override;
++    void placeSymbolBucket(const BucketPlacementData&, mln::unordered_set<uint32_t>&) override;
+     void collectPlacedSymbolData(bool enable) override { collectData = enable; }
+     const std::vector<PlacedSymbolData>& getPlacedSymbolsData() const override { return placedSymbolsData; }
+ 
+@@ -1443,7 +1444,7 @@ private:
+ 
+     std::unordered_map<uint32_t, bool> locationCache;
+     std::optional<CollisionBoundaries> tileBorders;
+-    std::set<uint32_t> seenCrossTileIDs;
++    mln::unordered_set<uint32_t> seenCrossTileIDs;
+     std::vector<PlacedSymbolData> placedSymbolsData;
+     std::vector<Intersection> intersections;
+     bool populateIntersections = false;
+@@ -1512,7 +1513,7 @@ std::optional<CollisionBoundaries> TilePlacement::getAvoidEdges(const SymbolBuck
+     return std::nullopt;
+ }
+ 
+-void TilePlacement::placeSymbolBucket(const BucketPlacementData& params, std::set<uint32_t>& seen) {
++void TilePlacement::placeSymbolBucket(const BucketPlacementData& params, mln::unordered_set<uint32_t>& seen) {
+     assert(updateParameters);
+     const auto& bucket = static_cast<const SymbolBucket&>(params.bucket.get());
+     const auto& layout = *bucket.layout;
+diff --git a/src/mln/text/placement.hpp b/src/mln/text/placement.hpp
+index 0bd826b1764d46bcaf08e47a177b13a0c18a56d3..9eedfd2f767accd329ca0beed951b2c0ddb64d05 100644
+--- a/src/mln/text/placement.hpp
++++ b/src/mln/text/placement.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <mln/util/containers.hpp>
+ #include <mln/layout/symbol_projection.hpp>
+ #include <mln/renderer/renderer.hpp>
+ #include <mln/style/transition_options.hpp>
+@@ -56,13 +57,13 @@ public:
+ 
+     bool placed() const { return text || icon; }
+ 
+-    const bool text;
+-    const bool icon;
++    bool text;
++    bool icon;
+     // skipFade = outside viewport, but within CollisionIndex::viewportPadding
+     // px of the edge Because these symbols aren't onscreen yet, we can skip the
+     // "fade in" animation, and if a subsequent viewport change brings them into
+     // view, they'll be fully visible right away.
+-    const bool skipFade;
++    bool skipFade;
+ };
+ 
+ struct RetainedQueryData {
+@@ -155,9 +156,9 @@ public:
+ 
+ protected:
+     friend SymbolBucket;
+-    virtual void placeSymbolBucket(const BucketPlacementData&, std::set<uint32_t>& seenCrossTileIDs);
++    virtual void placeSymbolBucket(const BucketPlacementData&, mln::unordered_set<uint32_t>& seenCrossTileIDs);
+     JointPlacement placeSymbol(const SymbolInstance& symbolInstance, const PlacementContext&);
+-    void placeLayer(const RenderLayer&, std::set<uint32_t>&);
++    void placeLayer(const RenderLayer&, mln::unordered_set<uint32_t>&);
+     mat4 placementMatrix(const RenderTile&) const;
+     virtual void commit();
+     virtual void newSymbolPlaced(const SymbolInstance&,
+@@ -184,7 +185,7 @@ protected:
+ 
+     // Returns `true` if bucket vertices were updated; returns `false` otherwise.
+     bool updateBucketDynamicAttributeData(SymbolBucket&, const TransformState&, const RenderTile& tile) const;
+-    void updateBucketOpacities(SymbolBucket&, const TransformState&, std::set<uint32_t>&) const;
++    void updateBucketOpacities(SymbolBucket&, const TransformState&, mln::unordered_set<uint32_t>&) const;
+     void markUsedJustification(SymbolBucket&,
+                                style::TextVariableAnchorType,
+                                const SymbolInstance&,
+@@ -203,10 +204,10 @@ protected:
+     float placementZoom = 0.0f;
+     float prevZoomAdjustment = 0.0f;
+ 
+-    std::unordered_map<uint32_t, JointPlacement> placements;
+-    std::unordered_map<uint32_t, JointOpacityState> opacities;
+-    std::unordered_map<uint32_t, VariableOffset> variableOffsets;
+-    std::unordered_map<uint32_t, style::TextWritingModeType> placedOrientations;
++    mln::unordered_map<uint32_t, JointPlacement> placements;
++    mln::unordered_map<uint32_t, JointOpacityState> opacities;
++    mln::unordered_map<uint32_t, VariableOffset> variableOffsets;
++    mln::unordered_map<uint32_t, style::TextWritingModeType> placedOrientations;
+ 
+     std::unordered_map<uint32_t, RetainedQueryData> retainedQueryData;
+     CollisionGroups collisionGroups;
+diff --git a/src/mln/util/grid_index.hpp b/src/mln/util/grid_index.hpp
+index c463e6176fe831cb1ab1b32387cac71124d32fe6..5cce6eaa714ebbf3fcef71bfb285537714d0511b 100644
+--- a/src/mln/util/grid_index.hpp
++++ b/src/mln/util/grid_index.hpp
+@@ -53,6 +53,50 @@ constexpr bool operator!=(circle<T> const& lhs, circle<T> const& rhs) {
+  the number of comparisons necessary.
+ */
+ 
++/// The elements of each cell of a grid, in the order they were added. One block holds them all, so a grid
++/// that lives for a few pictures does not allocate for each of its cells.
++class GridCells {
++public:
++    explicit GridCells(std::size_t count)
++        : cells(count) {}
++
++    void push(std::size_t cell, uint32_t uid) {
++        const auto index = static_cast<uint32_t>(nodes.size());
++        nodes.push_back({.uid = uid, .next = none});
++        auto& ends = cells[cell];
++        if (ends.first == none) {
++            ends.first = index;
++        } else {
++            nodes[ends.last].next = index;
++        }
++        ends.last = index;
++    }
++
++    void reserve(std::size_t elements) { nodes.reserve(elements); }
++
++    /// Calls `f` with each element of the cell until it returns true. True when one did.
++    template <typename F /* bool(uint32_t) */>
++    bool any(std::size_t cell, F f) const {
++        for (auto i = cells[cell].first; i != none; i = nodes[i].next) {
++            if (f(nodes[i].uid)) return true;
++        }
++        return false;
++    }
++
++private:
++    static constexpr uint32_t none = std::numeric_limits<uint32_t>::max();
++    struct Ends {
++        uint32_t first = none;
++        uint32_t last = none;
++    };
++    struct Node {
++        uint32_t uid;
++        uint32_t next;
++    };
++    std::vector<Ends> cells;
++    std::vector<Node> nodes;
++};
++
+ template <class T>
+ class GridIndex {
+ public:
+@@ -62,7 +106,7 @@ public:
+     using BCircle = geometry::circle<float>;
+ 
+     /// Set the expected number of elements per cell to avoid small re-allocations for populated cells
+-    void reserve(std::size_t value) { estimatedElementsPerCell = value; }
++    void reserve(std::size_t value) { boxCells.reserve(value * xCellCount * yCellCount); }
+ 
+     void insert(T&& t, const BBox&);
+     void insert(T&& t, const BCircle&);
+@@ -70,8 +114,9 @@ public:
+     std::vector<T> query(const BBox&) const;
+     std::vector<std::pair<T, BBox>> queryWithBoxes(const BBox&) const;
+ 
+-    bool hitTest(const BBox&, std::optional<std::function<bool(const T&)>> predicate = std::nullopt) const;
+-    bool hitTest(const BCircle&, std::optional<std::function<bool(const T&)>> predicate = std::nullopt) const;
++    using Predicate = std::optional<std::function<bool(const T&)>>;
++    bool hitTest(const BBox&, const Predicate& predicate = std::nullopt) const;
++    bool hitTest(const BCircle&, const Predicate& predicate = std::nullopt) const;
+ 
+     bool empty() const;
+ 
+@@ -93,8 +138,6 @@ private:
+     const float width;
+     const float height;
+ 
+-    std::size_t estimatedElementsPerCell = 0;
+-
+     const std::size_t xCellCount;
+     const std::size_t yCellCount;
+     const double xScale;
+@@ -103,8 +146,8 @@ private:
+     std::vector<std::pair<T, BBox>> boxElements;
+     std::vector<std::pair<T, BCircle>> circleElements;
+ 
+-    std::vector<std::vector<uint32_t>> boxCells;
+-    std::vector<std::vector<uint32_t>> circleCells;
++    GridCells boxCells;
++    GridCells circleCells;
+ };
+ 
+ template <class T>
+@@ -114,11 +157,11 @@ GridIndex<T>::GridIndex(const float width_, const float height_, const uint32_t
+       xCellCount(static_cast<size_t>(std::ceil(width / cellSize_))),
+       yCellCount(static_cast<size_t>(std::ceil(height / cellSize_))),
+       xScale(xCellCount / width),
+-      yScale(yCellCount / height) {
++      yScale(yCellCount / height),
++      boxCells(xCellCount * yCellCount),
++      circleCells(xCellCount * yCellCount) {
+     assert(width > 0.0f);
+     assert(height > 0.0f);
+-    boxCells.resize(xCellCount * yCellCount);
+-    circleCells.resize(xCellCount * yCellCount);
+ }
+ 
+ template <class T>
+@@ -133,11 +176,7 @@ void GridIndex<T>::insert(T&& t, const BBox& bbox) {
+ 
+     for (std::size_t x = cx1; x <= cx2; ++x) {
+         for (std::size_t y = cy1; y <= cy2; ++y) {
+-            auto& cell = boxCells[xCellCount * y + x];
+-            if (estimatedElementsPerCell && cell.empty()) {
+-                cell.reserve(estimatedElementsPerCell);
+-            }
+-            cell.push_back(uid);
++            boxCells.push(xCellCount * y + x, uid);
+         }
+     }
+ 
+@@ -156,11 +195,7 @@ void GridIndex<T>::insert(T&& t, const BCircle& bcircle) {
+ 
+     for (std::size_t x = cx1; x <= cx2; ++x) {
+         for (std::size_t y = cy1; y <= cy2; ++y) {
+-            auto& cell = circleCells[xCellCount * y + x];
+-            if (estimatedElementsPerCell && cell.empty()) {
+-                cell.reserve(estimatedElementsPerCell);
+-            }
+-            cell.push_back(uid);
++            circleCells.push(xCellCount * y + x, uid);
+         }
+     }
+ 
+@@ -187,32 +222,67 @@ std::vector<std::pair<T, typename GridIndex<T>::BBox>> GridIndex<T>::queryWithBo
+     return result;
+ }
+ 
++// The label placement asks this for every box and circle of every label. An element in two cells is only
++// tested twice, which costs less than remembering which ones were seen.
+ template <class T>
+-bool GridIndex<T>::hitTest(const BBox& queryBBox, std::optional<std::function<bool(const T&)>> predicate) const {
+-    bool hit = false;
+-    query(queryBBox, [&](const T& t, const BBox&) -> bool {
+-        if (!predicate || (*predicate)(t)) {
+-            hit = true;
+-            return true;
+-        } else {
+-            return false;
++bool GridIndex<T>::hitTest(const BBox& queryBBox, const Predicate& predicate) const {
++    if (noIntersection(queryBBox)) {
++        return false;
++    }
++    const auto cx1 = convertToXCellCoord(queryBBox.min.x);
++    const auto cy1 = convertToYCellCoord(queryBBox.min.y);
++    const auto cx2 = convertToXCellCoord(queryBBox.max.x);
++    const auto cy2 = convertToYCellCoord(queryBBox.max.y);
++    for (std::size_t x = cx1; x <= cx2; ++x) {
++        for (std::size_t y = cy1; y <= cy2; ++y) {
++            const auto cell = xCellCount * y + x;
++            if (boxCells.any(cell,
++                             [&](const uint32_t uid) {
++                                 const auto& element = boxElements[uid];
++                                 return boxesCollide(queryBBox, element.second) &&
++                                        (!predicate || (*predicate)(element.first));
++                             }) ||
++                circleCells.any(cell, [&](const uint32_t uid) {
++                    const auto& element = circleElements[uid];
++                    return circleAndBoxCollide(element.second, queryBBox) &&
++                           (!predicate || (*predicate)(element.first));
++                })) {
++                return true;
++            }
+         }
+-    });
+-    return hit;
++    }
++    return false;
+ }
+ 
+ template <class T>
+-bool GridIndex<T>::hitTest(const BCircle& queryBCircle, std::optional<std::function<bool(const T&)>> predicate) const {
+-    bool hit = false;
+-    query(queryBCircle, [&](const T& t, const BBox&) -> bool {
+-        if (!predicate || (*predicate)(t)) {
+-            hit = true;
+-            return true;
+-        } else {
+-            return false;
++bool GridIndex<T>::hitTest(const BCircle& queryBCircle, const Predicate& predicate) const {
++    const BBox queryBBox = convertToBox(queryBCircle);
++    if (noIntersection(queryBBox)) {
++        return false;
++    }
++    const auto cx1 = convertToXCellCoord(queryBBox.min.x);
++    const auto cy1 = convertToYCellCoord(queryBBox.min.y);
++    const auto cx2 = convertToXCellCoord(queryBBox.max.x);
++    const auto cy2 = convertToYCellCoord(queryBBox.max.y);
++    for (std::size_t x = cx1; x <= cx2; ++x) {
++        for (std::size_t y = cy1; y <= cy2; ++y) {
++            const auto cell = xCellCount * y + x;
++            if (boxCells.any(cell,
++                             [&](const uint32_t uid) {
++                                 const auto& element = boxElements[uid];
++                                 return circleAndBoxCollide(queryBCircle, element.second) &&
++                                        (!predicate || (*predicate)(element.first));
++                             }) ||
++                circleCells.any(cell, [&](const uint32_t uid) {
++                    const auto& element = circleElements[uid];
++                    return circlesCollide(queryBCircle, element.second) &&
++                           (!predicate || (*predicate)(element.first));
++                })) {
++                return true;
++            }
+         }
+-    });
+-    return hit;
++    }
++    return false;
+ }
+ 
+ template <class T>
+@@ -264,33 +334,37 @@ void GridIndex<T>::query(const BBox& queryBBox, std::function<bool(const T&, con
+         for (y = cy1; y <= cy2; ++y) {
+             cellIndex = xCellCount * y + x;
+             // Look up other boxes
+-            for (auto uid : boxCells[cellIndex]) {
+-                if (!seenBoxes.contains(uid)) {
+-                    seenBoxes.insert(uid);
++            if (boxCells.any(cellIndex, [&](const uint32_t uid) {
++                if (seenBoxes.insert(uid).second) {
+ 
+                     auto& pair = boxElements.at(uid);
+                     auto& bbox = pair.second;
+                     if (boxesCollide(queryBBox, bbox)) {
+                         if (resultFn(pair.first, bbox)) {
+-                            return;
++                            return true;
+                         }
+                     }
+                 }
++                return false;
++            })) {
++                return;
+             }
+ 
+             // Look up circles
+-            for (auto uid : circleCells[cellIndex]) {
+-                if (!seenCircles.contains(uid)) {
+-                    seenCircles.insert(uid);
++            if (circleCells.any(cellIndex, [&](const uint32_t uid) {
++                if (seenCircles.insert(uid).second) {
+ 
+                     auto& pair = circleElements.at(uid);
+                     auto& bcircle = pair.second;
+                     if (circleAndBoxCollide(bcircle, queryBBox)) {
+                         if (resultFn(pair.first, convertToBox(bcircle))) {
+-                            return;
++                            return true;
+                         }
+                     }
+                 }
++                return false;
++            })) {
++                return;
+             }
+         }
+     }
+@@ -298,8 +372,8 @@ void GridIndex<T>::query(const BBox& queryBBox, std::function<bool(const T&, con
+ 
+ template <class T>
+ void GridIndex<T>::query(const BCircle& queryBCircle, std::function<bool(const T&, const BBox&)> resultFn) const {
+-    std::unordered_set<size_t> seenBoxes;
+-    std::unordered_set<size_t> seenCircles;
++    std::unordered_set<uint32_t> seenBoxes;
++    std::unordered_set<uint32_t> seenCircles;
+ 
+     BBox queryBBox = convertToBox(queryBCircle);
+     if (noIntersection(queryBBox)) {
+@@ -329,33 +403,37 @@ void GridIndex<T>::query(const BCircle& queryBCircle, std::function<bool(const T
+         for (y = cy1; y <= cy2; ++y) {
+             cellIndex = xCellCount * y + x;
+             // Look up boxes
+-            for (auto uid : boxCells[cellIndex]) {
+-                if (!seenBoxes.contains(uid)) {
+-                    seenBoxes.insert(uid);
++            if (boxCells.any(cellIndex, [&](const uint32_t uid) {
++                if (seenBoxes.insert(uid).second) {
+ 
+                     auto& pair = boxElements.at(uid);
+                     auto& bbox = pair.second;
+                     if (circleAndBoxCollide(queryBCircle, bbox)) {
+                         if (resultFn(pair.first, bbox)) {
+-                            return;
++                            return true;
+                         }
+                     }
+                 }
++                return false;
++            })) {
++                return;
+             }
+ 
+             // Look up other circles
+-            for (auto uid : circleCells[cellIndex]) {
+-                if (!seenCircles.contains(uid)) {
+-                    seenCircles.insert(uid);
++            if (circleCells.any(cellIndex, [&](const uint32_t uid) {
++                if (seenCircles.insert(uid).second) {
+ 
+                     auto& pair = circleElements.at(uid);
+                     auto& bcircle = pair.second;
+                     if (circlesCollide(queryBCircle, bcircle)) {
+                         if (resultFn(pair.first, convertToBox(bcircle))) {
+-                            return;
++                            return true;
+                         }
+                     }
+                 }
++                return false;
++            })) {
++                return;
+             }
+         }
+     }

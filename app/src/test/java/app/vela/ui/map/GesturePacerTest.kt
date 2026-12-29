@@ -25,7 +25,16 @@ class GesturePacerTest {
         assertNotNull(gate.drew)
     }
 
-    @Test fun `sixty a second on a fast screen, and every refresh on a slow one`() {
+    @Test fun `only the Vela engine on a cool high refresh screen skips the gesture wait`() {
+        for (hz in listOf(60f, 90f, 118.99f, 119f, 119.88f, 120f, 144f)) {
+            val fps = GesturePacer.target(hz, warm = false, velaEngine = true)
+            assertEquals(hz >= 119f, GesturePacer().stepNs(hz, fps) == 0L)
+            assertEquals(60.0, GesturePacer.target(hz, warm = true, velaEngine = true), 0.0)
+            assertEquals(60.0, GesturePacer.target(hz, warm = false, velaEngine = false), 0.0)
+        }
+    }
+
+    @Test fun `the paced path targets sixty a second on a fast screen, and every refresh on a slow one`() {
         assertEquals(2, GesturePacer().refreshes(120f))
         assertEquals(1, GesturePacer().refreshes(90f))
         assertEquals(1, GesturePacer().refreshes(60f))

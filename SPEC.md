@@ -4863,9 +4863,14 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
 - The camera moves by `MapLibreMap.setZoom`, which fires no camera idle. When a zoom and its fling
   end, one `moveCamera` of 1e-6 levels fires the move-started and idle pair, and `zoomSettling`
   marks that move as the user's so it neither drops the follow nor reads as a program's move.
-- From first touch through fling, `GesturePace` and `MapDrawGate` advance and draw browsing gestures
-  (including MapLibre drag, rotation and tilt) once per whole number of refreshes. Following keeps
-  its own pace. Target `FPS` (60, matching Google Maps on a 120 Hz Pixel 8 Pro). If 3 of 15 frames
+- At first touch, `GesturePace` lets Vela's map engine draw detached gestures and flings without
+  an extra wait on screens reporting at least 119 Hz (including fractional 120 Hz), below
+  Android's moderate thermal status. In two pairs of 12 San Francisco pinches with traffic at
+  50 degrees on a Pixel 8 Pro, gaps over 34 ms fell from 40 to 2. Process CPU time during those
+  gestures rose from 40 to 46 seconds. Check heat again at the next gesture. A camera in
+  follow mode keeps its own pace.
+- Otherwise `GesturePace` and `MapDrawGate` advance and draw browsing gestures (including
+  MapLibre drag, rotation and tilt) once per whole number of refreshes. Target `FPS` (60). If 3 of 15 frames
   exceed 95% of a step, add one refresh up to `LONGEST_MS` (25 ms). Remove one when 13 of 15 finish
   under 75% of the shorter step. This gives 60 or 40 fps at 120 Hz, always 60 at 60 Hz. Present
   one step plus `HAND_SHOW_MS` (4 ms) later. Dials are `gestureFps` and `gestureShowMs`.
@@ -8186,14 +8191,43 @@ prices under the Open Government Licence v3.0.
 
 ## 6. Map rendering
 
-The engine is MapLibre Native Android 13.8.1, artifact `android-sdk-opengl`. The plain `android-sdk`
-artifact is Vulkan since 13.0.0. From 13.8.0 it no longer checks every label of every loaded tile
-for damage each time it draws (`MLN_SYMBOL_GUARDS`). That was over half of its own time at z17: per
-picture of a pinch in San Francisco, on an emulator and with the graphics driver left out, the
-engine took 52% less at z17 and 33% less at z14 than 13.6.1. On a warm Pixel 8 Pro, pinched there
-between z13 and z17.7 with Traffic on, a build with it drew 28 and 29 pictures a second against 23
-and 24, two runs each. It also no longer rebuilds the fills'
-vertex data for each picture, and frees a tile's copy of what the graphics memory holds.
+MapLibre Native Android 13.8.1 uses `android-sdk-opengl` (the plain `android-sdk` uses Vulkan since
+13.0.0). Since 13.8.0, `MLN_SYMBOL_GUARDS` skips per-frame checks of every loaded label. Fill vertices
+are reused and tiles release copies of GPU data. Against 13.6.1, emulator engine time excluding the
+driver fell 52% at z17 and 33% at z14. Warm Pixel 8 Pro pinches over San Francisco with Traffic on
+(z13–17.7) reached 28 and 29 fps, up from 23 and 24.
+
+### The map engine
+
+Vela keeps Maven's Java API and replaces `libmaplibre.so` with the same version built with `engine/patches`.
+
+| Patch | Change |
+| --- | --- |
+| 0001 | `-O3` and ThinLTO replace Maven's `-Oz`. C++ objects use mimalloc 3.7.2 with huge pages off and memory returned within 250 ms. C `malloc` stays with the system. On a GrapheneOS Pixel 8 Pro, allocation and freeing took 26% of map thread time and 43–47% per tile worker. |
+| 0002 | Map uniform buffers once and write in place with `GL_EXT_buffer_storage`. Skip redundant unbinds. |
+| 0003 | Budget 1.5 ms per moving frame for incremental label placement by layer. Place all at once when stationary, label fades are disabled or style layers change. |
+| 0004 | Flat collision grids and label tables avoid per-cell and per-label allocations. |
+| 0005 | Cache filter results per tile by geometry type and referenced property values. Skip decoding rejected features. Run filters with other dependencies per feature. Filtering took 56% of tile worker time. |
+| 0006 | `journal_mode = WAL`, `synchronous = NORMAL` avoid waiting for disk per tile, including on FAT SD cards. Power loss can require redownloading recent tiles. Cap the log at 4 MB and checkpoint on close, clear or pack. |
+| 0007 | During motion admit at most two new tiles per source per frame where other zooms provide coverage. Deferred tiles trigger no further requests. |
+
+Alternating with Maven on a 120 Hz Pixel 8 Pro (San Francisco pinch, Traffic on,
+`scripts/jitter/phone_session.sh`) gave 70–76 vs 52–55 fps, 0.5–1.0% vs 9.5% of frames at least
+three refreshes late and 6.2–7.2 vs 11.5–12.2 ms per map frame. Emulator times excluding the driver
+were 7.1 vs 14.8 ms (slowest 5% 13.5 vs 27), with sharp tiles after 1.5–1.7 vs 1.6–1.8 s.
+The app retains 40–60 MB more after zooming. GrapheneOS allocator hardening excludes engine C++ objects.
+
+- `vela.mapEngine` in `gradle.properties` is the MapLibre version plus a dash and revision. Bump
+  the revision for any patch or script change. Match `maplibre` in `gradle/libs.versions.toml` and
+  the pinned build commit. `scripts/build-map-engine.sh` rejects mismatches or failed patches.
+- The script patches pinned MapLibre, builds with pinned mimalloc and packages four ABIs in
+  `app/libs/map-engine-<version>.zip` (gitignored), licenses for APK `assets/licenses` and separate
+  symbols. Patches include MapLibre tests.
+- Pushes changing the engine on any branch run `map-engine.yml`. Forks publish only on manual runs.
+  The `map-engine` release rejects different sources for a published version. CI fetches the archive
+  with `scripts/fetch-map-engine.sh`. Only pull requests can build a missing archive from source in
+  that job. The `check` step rejects an APK with the wrong library. Without the archive, local builds
+  warn and use Maven's library.
 
 ### 6.1 Basemap and fonts
 
@@ -9046,7 +9080,7 @@ exists and shows one status line asking the user to download those regions again
 | Glyphs | `scripts/build-map-fonts.sh` | `map-fonts`, asset `map-fonts.zip` | none | by hand | `glyphs/<stack>/<range>.pbf` |
 
 The glyph set is also unpacked to GitHub Pages (`/fonts`) for the online map. The releases
-`obf-tools` (the pinned `mapcreator.zip` the obf bakes use), `obf-runtime`, `cronet-runtime`,
+`obf-tools` (the pinned `mapcreator.zip` the obf bakes use), `obf-runtime`, `cronet-runtime`, `map-engine`,
 `tts-runtime` and `asr-models` hold build and voice files, with URLs in the scripts and code.
 
 A manifest is `{regions: [...]}` with rows `{id, name, url, sizeMb, bbox: [S,W,N,E]}`. Obf,
@@ -13444,7 +13478,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `freeFusedOff` | 0 | switch | remote+adb | `FreeFused.kt` | 1 steers guidance by the fix as it came instead of FreeFused (4.6) |
 | `gestureBoostMs` | 10 | 0 to 100, 0 off | remote+adb | `GesturePace.kt` | ms Android is told a picture may take under a gesture, so it raises the clocks (4.7, Nav camera) |
 | `gestureDeclutter` | 0 | switch, not 0 | adb-only | `VelaMapView.kt` | brings back hiding the drive's labels during gestures, for A/B |
-| `gestureFps` | 60 (`GesturePacer.FPS`) | 0 to 240, under 1 leaves it to MapLibre | remote+adb | `GesturePace.kt` | pictures a second of the browsed map under a gesture and its fling (4.7, Nav camera) |
+| `gestureFps` | 0 or 60 (`GesturePacer.target`) | 0 to 240, under 1 leaves it to MapLibre | remote+adb | `GesturePace.kt` | pictures a second of the browsed map under a gesture and its fling (4.7, Nav camera) |
 | `gestureShowMs` | 4 (`MapDrawGate.HAND_SHOW_MS`) | 0 to 100, 0 shows each when it is ready | remote+adb | `MapDrawGate.kt` | ms over one step's time from a gesture's step to its picture on the screen (4.7, Nav camera) |
 | `googleArriveSide` | 1 | switch | remote+adb | `NavEngine.kt` | a route from Google's answer says the destination's side as Google's reply gives it, or none where it gives none (4.6, Guidance); 0 reads the pin as for the other routers |
 | `googleKeepFill` | 1 | switch | remote+adb | `NamingDials.kt` | such a keep that the built hybrid route still has no step for goes in as a keep step at Google's point, with the open router's lanes at that junction (4.2, Stretches); 0 sends the route out as it was stitched |
@@ -14433,6 +14467,8 @@ is separate and also never committed. The `MAPTILER_KEY` secret reaches `BuildCo
   issue when their source stops updating.
 - `tolls.yml` rebuilds the toll price file on Mondays on its own cron (section 4.3) and publishes
   it only when it changed.
+- `map-engine.yml` builds the map engine when a push changes it and publishes it on the `map-engine`
+  release (section 6, The map engine).
 - `cronet-build.yml` publishes the newest Chrome for Android stable build to the `cronet-runtime`
   release daily at 06:20 UTC, and moves the app's Cronet pin (`vela.cronetVersion`, section 3.6)
   on canary. It never commits to main.

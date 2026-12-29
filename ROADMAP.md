@@ -888,6 +888,14 @@ All of this has been seen on an emulator with software graphics and in unit test
   shields and lanes alone, the "Then" tab with its arrow alone, an arrival, a roundabout, and
   TalkBack reading each arrow.
 
+#### The map engine
+
+- The map draws with Vela's own build of MapLibre (SPEC 6, The map engine). On a Pixel 8 Pro the labels,
+  road shields, place icons and traffic colors match Maven's library at three zooms, and pinching
+  draws 70 to 76 pictures a second against 52 to 55. Check on a drive that it stays that smooth and
+  that nothing blinks while labels are placed over several pictures. The app's memory on a phone,
+  the car map (drawn with `MapSnapshotter`) and phones with 32-bit processors have not been tried.
+
 #### Position and the dot
 
 - On a route that drives a street both ways on one line (out to a U-turn and back), the arrow

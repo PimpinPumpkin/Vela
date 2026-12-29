@@ -193,6 +193,15 @@ jobs:
             "https://github.com/PimpinPumpkin/Vela/releases/download/tts-runtime/sherpa-onnx-1.13.3.aar"
           test "$(stat -c%s app/libs/sherpa-onnx-1.13.3.aar)" -gt 50000000
 
+      - name: Fetch the map engine or build an unpublished version for a pull request
+        run: |
+          if bash scripts/fetch-map-engine.sh; then exit 0; fi
+          # A contributor's branch cannot publish a new version in this repository.
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || exit 1
+          sudo apt-get install -y -q ninja-build > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' > /dev/null
+          ANDROID_NDK_HOME= bash scripts/build-map-engine.sh
+
       - name: Build release APK
         env:
           VELA_KEYSTORE_PATH: ${{ runner.temp }}/vela-release.jks
@@ -204,6 +213,9 @@ jobs:
           -PappVersionCode=${{ steps.ver.outputs.code }}
           -PmaptilerKey=${{ secrets.MAPTILER_KEY }}
           ${{ vars.ABI_SPLITS == 'true' && '-PabiSplits' || '' }}
+
+      - name: Check the map engine in the APKs
+        run: bash scripts/fetch-map-engine.sh check app/build/outputs/apk/release/*.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
