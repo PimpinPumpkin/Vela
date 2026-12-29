@@ -2053,7 +2053,7 @@ fun DirectionsPanel(
                 }
             }
               }
-                if (routes.isNotEmpty()) {
+                if (currentMode != TravelMode.TRANSIT && routes.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = startClick, modifier = Modifier.weight(1f)) {
@@ -2078,15 +2078,17 @@ fun DirectionsPanel(
                 }
               }
             }
-            // Minimized: keep a Start button reachable without expanding. It FOLDS IN as the
-            // body folds out (inverse fraction of the same height), so neither end pops.
-            val startComposed by remember(destinationName) {
-                derivedStateOf { collapsed.value || dirH.value < 160f }
+            // Minimized: keep a Start button reachable without expanding for Drive/Walk/Bike.
+            // Public transport collapses cleanly to its header and mode tabs with no Start button
+            // (matching Google Maps).
+            val hasCollapsedStart = directionsHasCollapsedStart(currentMode)
+            val startComposed by remember(destinationName, hasCollapsedStart) {
+                derivedStateOf { hasCollapsedStart && (collapsed.value || dirH.value < 160f) }
             }
             // Grows in only over the SAME last-160dp window the body fades out in - starting
             // it at the first pixel of travel had two Start buttons on screen mid-drag.
-            app.vela.ui.SheetFold(startComposed, { ((160f - dirH.value) / 160f).coerceIn(0f, 1f) }) {
-                Button(
+            app.vela.ui.SheetFold(startComposed, { if (hasCollapsedStart) ((160f - dirH.value) / 160f).coerceIn(0f, 1f) else 0f }) {
+                if (hasCollapsedStart) Button(
                     onClick = startClick,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp),
                 ) {
@@ -2097,6 +2099,9 @@ fun DirectionsPanel(
         }
     }
 }
+
+/** Drive/Walk/Bike show a quick Start bar when the directions sheet is collapsed; Public transport does not. */
+internal fun directionsHasCollapsedStart(mode: TravelMode): Boolean = mode != TravelMode.TRANSIT
 
 /** The depart or arrive time last picked in [DepartTimeChooser], kept outside the composable so it
  *  survives the sheet dropping its content. Held for one destination ([key]) and only while the
