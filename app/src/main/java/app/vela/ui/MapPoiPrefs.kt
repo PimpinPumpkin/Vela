@@ -73,7 +73,7 @@ object MapPoiPrefs {
         placesSource.value = explicitSource ?: remoteDefault
         placesWithDownloads.value = p.getBoolean(KEY_PLACES_WITH_DOWNLOADS, true)
         lookupTappedPlaces.value = p.getBoolean(KEY_LOOKUP_TAPPED, true)
-        navTapPlaces.value = p.getBoolean(KEY_NAV_TAP_PLACES, false)
+        navTapPlaces.value = p.getBoolean(KEY_NAV_TAP_PLACES, true)
     }
 
     fun setLookupTappedPlaces(context: Context, value: Boolean) {
@@ -85,7 +85,7 @@ object MapPoiPrefs {
      *  a tap on one offer it as a stop. Off by default - nav hides places on purpose, both for the
      *  frame rate and for a readable map. Turning it on needs the master places switch, so it turns
      *  that on too and remembers it did, and putting it back off undoes exactly that. */
-    val navTapPlaces = mutableStateOf(false)
+    val navTapPlaces = mutableStateOf(true)
 
     fun setNavTapPlaces(context: Context, value: Boolean) {
         navTapPlaces.value = value

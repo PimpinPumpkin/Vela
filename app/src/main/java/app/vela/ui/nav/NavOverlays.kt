@@ -107,6 +107,12 @@ import app.vela.ui.formatArrivalClock
 import kotlinx.coroutines.launch
 import app.vela.ui.formatDistance
 import app.vela.ui.formatDuration
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.draw.drawBehind
+import app.vela.ui.theme.isMapDark
 import app.vela.ui.theme.isAppInDarkTheme
 import app.vela.ui.theme.isAppInAmoled
 import androidx.compose.foundation.BorderStroke
@@ -1629,70 +1635,264 @@ fun NavStopOffer(
     autoDismissMs: Long = 10_000L,
     // Changes on every offer, so a second tap on the same place restarts the clock.
     offerKey: Any = name,
+    fromSearch: Boolean = false,
+    category: String? = null,
+    rating: Double? = null,
+    reviewCount: Int? = null,
+    etaText: String? = null,
+    detourText: String? = null,
 ) {
-    // Focus anywhere on the card stops the clock until it leaves, as on the faster-route card.
+    val dismiss = rememberUpdatedState(onDismiss)
+    val add = rememberUpdatedState(onAdd)
+    val totalMs = autoDismissMs.coerceAtLeast(1L)
+    val dark = isMapDark()
+    val surface = if (dark) Color.Black else Color.White
+    val textInk = if (dark) Color(0xFFE8EAED) else Color(0xFF202124)
+    val subInk = if (dark) Color(0xFF9AA0A6) else Color(0xFF5F6368)
+    val etaGreen = if (dark) Color(0xFF81C995) else Color(0xFF188038)
+    val restTeal = if (dark) Color(0xFF57B8CA) else Color(0xFF007B8B)
+    val fillTeal = if (dark) Color(0xFF89CED9) else Color(0xFF00696F)
+    val onTeal = if (dark) Color(0xFF012031) else Color.White
+    val ring = if (dark) Color(0xFFE8EAED) else Color(0xFF5F6368)
+
+    val progress = remember(offerKey) { Animatable(0f) }
     var held by remember(offerKey) { mutableStateOf(false) }
+    var cardPressed by remember(offerKey) { mutableStateOf(false) }
+    val pausedNow by rememberUpdatedState(held || cardPressed)
+    LaunchedEffect(offerKey, totalMs) {
+        progress.snapTo(0f)
+        var elapsed = 0L
+        var last = 0L
+        while (elapsed < totalMs) {
+            val now = androidx.compose.runtime.withFrameNanos { it }
+            if (last != 0L && !pausedNow) elapsed += ((now - last) / 1_000_000L).coerceAtLeast(0L)
+            last = now
+            progress.snapTo((elapsed.toFloat() / totalMs).coerceIn(0f, 1f))
+        }
+        if (fromSearch && onRemove == null) add.value() else dismiss.value()
+    }
+
+    val badgeInfo = remember(fromSearch, category) {
+        if (!fromSearch) Color(0xFF077036) to Sym.AltRoute
+        else {
+            val c = category.orEmpty().lowercase()
+            when {
+                "gas" in c || "fuel" in c || "petrol" in c -> Color(0xFF7E8CE0) to Sym.LocalGasStation
+                "coffee" in c || "cafe" in c -> Color(0xFFE67C23) to SymOutlined.LocalCafe
+                "restaurant" in c || "food" in c || "burger" in c || "pizza" in c -> Color(0xFFE67C23) to SymOutlined.Restaurant
+                "grocery" in c || "supermarket" in c || "market" in c -> Color(0xFF4285F4) to SymOutlined.LocalGroceryStore
+                "hotel" in c || "motel" in c || "lodg" in c -> Color(0xFFEC407A) to SymOutlined.Hotel
+                "parking" in c || "rest" in c -> Color(0xFF4285F4) to Sym.LocalParking
+                else -> Color(0xFF077036) to Sym.AltRoute
+            }
+        }
+    }
+
     Surface(
-        // Kept above a 3-button navigation bar, which otherwise covers the card's lower half and
-        // its close button.
         modifier = modifier
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
             .coversMap()
             .fillMaxWidth()
             .onFocusChanged { held = it.hasFocus },
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        color = surface,
+        contentColor = textInk,
+        shadowElevation = 8.dp,
     ) {
-        Column(Modifier.padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
-            Text(
-                name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-            if (meta.isNotBlank()) {
-                Text(
-                    meta,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-            // Google Maps' timed prompt under the name: the dismiss as an X pill carrying the clock,
-            // then the action pills at the same width. Restarts on a new offer only: a recomposition while the same offer is up (a
-            // speedo tick, the detour figure landing) must not give the driver back their ten seconds.
-            val clock = app.vela.ui.rememberPromptCountdown(autoDismissMs, onDismiss, restartKey = offerKey, held = held)
-            val card = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                app.vela.ui.TimedCloseButton(
-                    label = stringResource(R.string.mapscreen_dismiss),
-                    onClick = onDismiss,
-                    countdown = clock,
-                    card = card,
-                )
-                if (onRemove != null) {
-                    Spacer(Modifier.width(8.dp))
-                    app.vela.ui.TimedPromptButton(
-                        label = stringResource(R.string.nav_stop_offer_remove),
-                        onClick = onRemove,
-                        countdown = null,
-                        modifier = Modifier.weight(1f),
-                        card = card,
+        val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .pointerInput(offerKey) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        cardPressed = true
+                        try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            cardPressed = false
+                        }
+                    }
+                }
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp + inset),
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.padding(top = 2.dp).size(36.dp).background(badgeInfo.first, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        badgeInfo.second,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                app.vela.ui.TimedPromptButton(
-                    label = stringResource(R.string.nav_stop_offer_add),
-                    onClick = onAdd,
-                    countdown = null,
-                    modifier = Modifier.weight(1f),
-                    primary = true,
-                    card = card,
-                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        name,
+                        color = textInk,
+                        fontSize = 19.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (fromSearch && rating != null && rating > 0.0) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                String.format(java.util.Locale.US, "%.1f", rating),
+                                color = Color(0xFFE37400),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            app.vela.ui.RatingStars(rating = rating, starSize = 15.dp)
+                            if (reviewCount != null && reviewCount > 0) {
+                                Spacer(Modifier.width(4.dp))
+                                Text("($reviewCount)", color = subInk, fontSize = 15.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (fromSearch && etaText != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(etaText, color = etaGreen, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            if (detourText != null) {
+                                Text(
+                                    "  \u2022  +$detourText detour",
+                                    color = subInk,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else if (meta.isNotBlank()) {
+                        Text(
+                            meta,
+                            color = subInk,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (fromSearch && onRemove == null) {
+                    StopOfferOutlinedPill(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(R.string.list_cancel),
+                        icon = Sym.Close,
+                        ink = textInk,
+                        ring = ring,
+                        onClick = onDismiss,
+                    )
+                    StopOfferProgressivePill(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(R.string.nav_stop_offer_add),
+                        icon = SymOutlined.AddLocationAlt,
+                        restColor = restTeal,
+                        fillColor = fillTeal,
+                        ink = onTeal,
+                        progress = progress,
+                        onClick = onAdd,
+                    )
+                } else {
+                    StopOfferProgressivePill(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(R.string.list_cancel),
+                        icon = Sym.Close,
+                        restColor = restTeal,
+                        fillColor = fillTeal,
+                        ink = onTeal,
+                        progress = progress,
+                        onClick = onDismiss,
+                    )
+                    if (onRemove != null) {
+                        StopOfferOutlinedPill(
+                            modifier = Modifier.weight(1f),
+                            text = stringResource(R.string.nav_stop_offer_remove),
+                            icon = SymOutlined.Delete,
+                            ink = textInk,
+                            ring = ring,
+                            onClick = onRemove,
+                        )
+                    } else {
+                        StopOfferOutlinedPill(
+                            modifier = Modifier.weight(1f),
+                            text = stringResource(R.string.nav_stop_offer_add),
+                            icon = SymOutlined.AddLocationAlt,
+                            ink = textInk,
+                            ring = ring,
+                            onClick = onAdd,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StopOfferProgressivePill(
+    modifier: Modifier = Modifier,
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    restColor: Color,
+    fillColor: Color,
+    ink: Color,
+    progress: Animatable<Float, *>,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .height(52.dp)
+            .clip(CircleShape)
+            .dpadHighlight(CircleShape)
+            .clickable(onClick = onClick)
+            .drawBehind {
+                drawRect(restColor)
+                val frac = progress.value.coerceIn(0f, 1f)
+                if (frac > 0f) {
+                    drawRect(fillColor, size = androidx.compose.ui.geometry.Size(size.width * frac, size.height))
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun StopOfferOutlinedPill(
+    modifier: Modifier = Modifier,
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    ink: Color,
+    ring: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .height(52.dp)
+            .clip(CircleShape)
+            .border(1.dp, ring, CircleShape)
+            .dpadHighlight(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
         }
     }
 }

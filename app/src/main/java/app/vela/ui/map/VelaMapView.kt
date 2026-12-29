@@ -6307,6 +6307,7 @@ fun VelaMapView(
             // A drive drawn free (paused, off its route) is a drive too: followed, the branch below
             // has it, and with the camera taken (a pan, the overview) nothing here may move it.
             routePolyline.size >= 2 && !(navFreeDrawn && driveFollowing) &&
+                !(navMode && frameMarkers && markers.isNotEmpty()) &&
                 (navMode || navFreeDrawn || (routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx) != lastFittedRouteKey) -> {
                 if (!navMode && !navFreeDrawn) { // in-nav framing is owned by the follow ticker + navOverviewTick
                     lastFittedRouteKey = routePolyline.hashCode() * 31 + cameraBottomInsetPx * 7 + cameraLeftInsetPx * 13 + cameraTopInsetPx
@@ -6379,6 +6380,23 @@ fun VelaMapView(
                 // user gestures) — one recomposition after this frame it yanked the camera back
                 // to wherever you were before the search (device-seen 2026-07-09).
                 lastCameraTarget = cameraTarget
+                if (navMode) {
+                    // Search along route during nav: flat north-up overview framing the car and result pins.
+                    val b = MLLatLngBounds.Builder()
+                    markers.forEach { b.include(MLLatLng(it.location.lat, it.location.lng)) }
+                    myLocation?.let { b.include(MLLatLng(it.lat, it.lng)) }
+                    val topPad = maxOf(cameraTopInsetPx, (map.height * 0.24f).toInt())
+                    val botPad = maxOf(cameraBottomInsetPx, (map.height * 0.38f).toInt())
+                    val fp = fitPadding(map, topPad, botPad, 120)
+                    runCatching {
+                        flightDepth[0]++
+                        map.animateCamera(
+                            CameraUpdateFactory.newLatLngBounds(b.build(), 0.0, 0.0, fp.side, fp.top, fp.side, fp.bottom),
+                            650,
+                            flightCb(),
+                        )
+                    }
+                } else {
                 // HOLD THE VIEW when the user searched from a close zoom and enough hits landed in
                 // it (user 2026-09-15: zoomed in to a few blocks, "food" flew the map out to frame
                 // every hit; Google keeps the view and lets the list carry the rest). The strip
@@ -6431,6 +6449,7 @@ fun VelaMapView(
                         flightDepth[0]++
                         map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), fp[0], fp[1], fp[2], fp[3]), 700, flightCb())
                     }
+                }
                 }
                 }
             }
