@@ -81,7 +81,7 @@ object FootprintRules {
 
     internal val TABLE: List<FootprintRule> = listOf(
         FootprintRule(HighlightKind.NONE, AreaHint.NONE, false, listOf(
-            "university", "college", "airport", "reservoir", "lake", "river", "creek", "pond", "beach",
+            "university", "college", "airport", "reservoir", "lake", "river", "creek", "pond",
             "mountain", "peak", "trail", "hiking", "campground", "amusement", "trailer", "parking",
             "school district", "bus stop", "transit stop", "subway station", "train station", "atm",
             "intersection", "postal code", "zip code",
@@ -99,7 +99,7 @@ object FootprintRules {
             "garden center", "garden centre",
         )),
         FootprintRule(HighlightKind.BUILDING, AreaHint.NONE, false, listOf("restaurant", "cafe", "coffee shop")),
-        FootprintRule(HighlightKind.AREA_DASHED, AreaHint.PARK, false, listOf("park", "garden", "nature reserve")),
+        FootprintRule(HighlightKind.AREA_DASHED, AreaHint.PARK, false, listOf("park", "garden", "nature reserve", "beach")),
         FootprintRule(HighlightKind.AREA_DASHED, AreaHint.NEIGHBORHOOD, false, listOf(
             "neighborhood", "neighbourhood", "district", "suburb", "sublocality",
         )),
