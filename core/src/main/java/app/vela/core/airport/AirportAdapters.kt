@@ -262,7 +262,6 @@ internal class FallbackAdapter(
     private val secondary: AirportAdapter,
 ) : AirportAdapter {
     override val source: String get() = primary.source
-    override fun needsPage(iata: String): Boolean = primary.needsPage(iata) && secondary.needsPage(iata)
     override suspend fun fetch(iata: String): AirportWait? {
         val first = primary.fetch(iata)
         if (first != null && !first.noData) return first
