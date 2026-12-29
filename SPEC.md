@@ -8659,7 +8659,7 @@ are not touched.
 
 **Colors** (`AreaInk`) are the map's own (`LightGround`, `DarkGround`, `DriveColors`), so a tile and the
 ground beside it agree. The kinds the map has no layer for were read off Google's map under the same
-shapes: hospital `#fce8e6` and `#3d3d57`, parking lot `#ffffff` and `#2c4258`, dry ground `#f5f0e5` and
+shapes: hospital `#fce8e6` to `#fffaf9` (z15 to z16) and `#3d3d57` to `#2b3a55` (z15 to z16), parking lot `#ffffff` and `#2c4258`, dry ground `#f5f0e5` and
 `#32394e`, airport `#e6edf7` and `#2e476d`, runway `#f3f6ff` and `#273f62`, shops `#fdf9ef` and
 `#313e6e`. Classic, Black and Contrast by night use their own four colors.
 
