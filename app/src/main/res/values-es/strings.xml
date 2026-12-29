@@ -762,7 +762,6 @@
     <string name="settings_places_source_open">Datos de Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Ambos</string>
-    <string name="settings_places_source_open_hint">Los iconos salen de los datos propios de Vela. Desplazar el mapa nunca consulta a Google y funciona sin conexión.</string>
     <string name="settings_places_source_google_hint">Los iconos vienen de Google. Cada desplazamiento envía tu posición del mapa a Google y no se dibuja nada sin conexión.</string>
     <string name="settings_places_source_both_hint">Los iconos de Vela, más lo que Google tenga de más cuando dejas de desplazar el mapa.</string>
     <string name="settings_places_source_more">Más información</string>
@@ -770,7 +769,6 @@
     <string name="settings_places_lookup">Buscar en Google los lugares que tocas</string>
     <string name="settings_places_lookup_hint">Al tocar un lugar se obtienen su horario, sus reseñas y sus fotos de Google, y Vela recuerda la coincidencia para que el siguiente toque sea instantáneo. Desactivado = un lugar que toques muestra solo lo que tienen los datos de Vela (nombre, tipo, dirección, teléfono, sitio web) y nada de ese toque llega a Google. La búsqueda y las indicaciones siguen usando Google.</string>
     <string name="settings_places_source_more_title">De dónde vienen los datos de lugares de Vela</string>
-    <string name="settings_places_source_more_body">Los datos de lugares de Vela son de Overture Maps, un conjunto de datos abierto de negocios mantenido por Meta, Microsoft y otros. Vela los sirve desde su propio repositorio de GitHub, así que nada sobre dónde miras llega a Meta ni a Google.\n\nSe cargan a medida que exploras y se descargan junto con una región para usarlos sin conexión. Donde Vela aún no tiene datos de una zona, el mapa recurre a Google.\n\nLa búsqueda, los detalles de los lugares, el horario, las reseñas y las fotos siempre vienen de Google, elijas la opción que elijas.</string>
     <string name="settings_show_civic">Parques, escuelas y lugares públicos</string>
     <string name="settings_show_civic_hint">La capa de iconos de lugares que no son negocios. Desactivado = solo negocios.</string>
     <string name="settings_show_transit_stops">Paradas de transporte</string>
@@ -1471,7 +1469,6 @@
     <string name="welcome_google_intro">Puedes cambiarlo más tarde en Ajustes, o desactivar solo una parte.</string>
     <string name="welcome_google_on_title">Usar Google</string>
     <string name="welcome_google_on_gives">Reseñas, fotos, tráfico en directo y Street View.</string>
-    <string name="welcome_google_on_sends">Las búsquedas y las rutas van a Google, sin cuenta.</string>
     <string name="welcome_google_off_title">Sin Google</string>
     <string name="welcome_google_off_gives">Solo datos abiertos. Sin reseñas, fotos ni tráfico en directo.</string>
     <string name="welcome_google_off_sends">No se envía nada a Google.</string>

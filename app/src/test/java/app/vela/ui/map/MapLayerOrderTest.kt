@@ -83,7 +83,18 @@ class MapLayerOrderTest {
             if (sat) satellite()
             if (traffic) place(L(MapLayerOrder.TRAFFIC, "raster"), MapLayerOrder.traffic(stack))
             if (transit) place(L("vela-transit", "line"), MapLayerOrder.transit(stack))
+            raiseNames()
             return this
+        }
+
+        /** `raiseNames`, the last call of the style-load callback. */
+        fun raiseNames() {
+            val up = MapLayerOrder.namesOnTop(stack) ?: return
+            for (id in up.move) {
+                val l = layers.first { it.id == id }
+                layers.remove(l)
+                place(l, up.to)
+            }
         }
 
         private fun ensureLayers() {
@@ -206,7 +217,7 @@ class MapLayerOrderTest {
         }
 
         /** Every optional layer: transit lines and labels, bike share, drawings, a GPX track,
-         *  route stop numbers, painted roads, a transit preview, deep imagery. */
+         *  route stop numbers, street paint, a transit preview, deep imagery. */
         fun everything(): Model {
             place(L("vela-transit-lines", "line"), MapLayerOrder.transitLines(stack))
             place(L("vela-transit-labels", "symbol"), MapLayerOrder.transitLabels(stack))
@@ -223,11 +234,16 @@ class MapLayerOrderTest {
             place(L("vela-gpx-track-casing", "line"), track); place(L("vela-gpx-track", "line"), track)
             place(L("vela-gpx-start", "symbol"), MapLayerOrder.besideResults(stack))
             place(L("vela-stopnums", "symbol"), MapLayerOrder.besideResults(stack))
-            var paint = MapLayerOrder.paintedRoads(stack)
-            for (p in listOf("median", "surface", "crosswalk", "stop", "bike", "lane", "center", "arrow")) {
-                place(L("vela-paint-$p", if (p == "arrow") "symbol" else "line"), paint)
-                paint = MapLayerOrder.Slot.Above("vela-paint-$p")
+            fun paint(ids: List<String>, first: MapLayerOrder.Slot) {
+                var slot = first
+                for (id in ids) {
+                    place(L(id, if ("arrow" in id) "symbol" else if ("zebra" in id || "box" in id || "pavement" in id && "curb" !in id) "fill" else "line"), slot)
+                    slot = MapLayerOrder.Slot.Above(id)
+                }
             }
+            paint(MapLayerOrder.STREET_PAINT.toList(), MapLayerOrder.streetPaint(stack))
+            paint(MapLayerOrder.PAVEMENT, MapLayerOrder.pavement(stack))
+            paint(listOf("casing", "surface", "median", "lane", "lane-fw", "edge", "center", "arrow").map { "vela-paint-$it-b" }, MapLayerOrder.bridgePaint(stack))
             for (p in listOf("walk", "ride", "stops")) below("vela-transit-prev-$p", if (p == "stops") "circle" else "line", MapLayerOrder.ROUTE)
             if (has("vela-sat")) above("vela-sat-deep", "raster", "vela-sat")
             return this
@@ -242,6 +258,23 @@ class MapLayerOrderTest {
         "everything" to Model(look).load(traffic = true, transit = true).overlays().everything().preview().drive().ids(),
         "satellite" to Model(look, sat = true).load(traffic = true, transit = true).overlays().everything().preview().drive().ids(),
     )
+
+    @Test fun `city names are placed before shields, signs, pictures and pins, and the smaller name gives way`() {
+        val m = Model("liberty").load()
+        // GooglePlaceLayers.add: its stations and its cities stand right above the pins.
+        for (id in listOf("vela-gname-station", "vela-gname-town", "vela-gname-city")) m.above(id, "symbol", MapLayerOrder.AMBIENT)
+        m.raiseNames()
+        val ids = m.overlays().ids()
+        fun at(id: String) = ids.indexOf(id).also { assertTrue("no $id", it >= 0) }
+        val yields = MapLayerOrder.BASEMAP_SHIELDS.filter { it in ids } +
+            listOf(MapLayerOrder.AMBIENT, "vela-gname-station", "vela-places-0", MapLayerOrder.TRANSIT_STOPS, "vela-osm-stations")
+        val names = MapLayerOrder.NAMES_ON_TOP.filter { it != MapLayerOrder.MARKERS }
+        assertTrue("a sign or pin placed before a name", yields.maxOf { at(it) } < names.minOf { at(it) })
+        // The higher layer places first: town under city under capital under country, and the results over all, under the dot.
+        assertEquals(names, ids.filter { it in names })
+        assertEquals(at("vela-me-accuracy") - 1, at(MapLayerOrder.MARKERS))
+        assertEquals("a second lift moves nothing", null, MapLayerOrder.namesOnTop(m.stack))
+    }
 
     // --- Known disagreements ---------------------------------------------------------------
 
@@ -434,7 +467,30 @@ class MapLayerOrderTest {
         "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
         // The route's second copies, the turn arrow shafts, the drawn lines.
         "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
+        // The pavement's outlines and curbs.
+        "PavementLayer.kt: FillLayer(id" to MapLayerOrder.PAVEMENT.filter { "curb" !in it },
+        "PavementLayer.kt: ids[1]" to listOf(MapLayerOrder.PAVEMENT[1]),
+        "PavementLayer.kt: LineLayer(id" to MapLayerOrder.PAVEMENT.filter { "curb" in it },
+        // The street paint of a drive, and its arrows on both maps.
+        "PaintedRoadsLayer.kt: LineLayer(id" to listOf("vela-paint-drive-edge", "vela-paint-drive-center", "vela-paint-drive-lane"),
+        "PaintedRoadsLayer.kt: ZEBRA_LAYER + sfx" to listOf("vela-paint-zebra", "vela-paint-zebra-b"),
+        "PaintedRoadsLayer.kt: SymbolLayer(id" to listOf("vela-paint-arrow", "vela-paint-arrow-b", "vela-paint-drive-arrow"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        // Google's roads far out.
+        "GoogleRoads.kt: LineLayer(id" to listOf("bridge_vela-r-case", "bridge_vela-r-fill"),
+        // Google's railways, ferries and paths.
+        "GoogleWays.kt: id(kind" to listOf("vela-gway-w_rail"),
+        "GoogleWays.kt: stripes(kind" to listOf("vela-gway-w_rail_jp-d"),
+        // Google's street names: a layer a size of letters and level.
+        "GoogleNames.kt: SymbolLayer(id" to listOf("vela-gstreet-name-minor", "vela-gstreet-name-far-minor"),
+        // Google's streets up close: a layer a part and level.
+        "GoogleStreets.kt: FillLayer(id" to listOf("bridge_vela-g-pave-0"),
+        "GoogleStreets.kt: LineLayer(id" to listOf("bridge_vela-g-edge-0"),
+        "GoogleStreets.kt: SymbolLayer(id" to listOf("bridge_vela-g-way-0"),
+        // The groups of Google's ground.
+        "GoogleAreas.kt: LineLayer(id" to listOf("vela-garea-far-stream", "vela-garea-close-stream", "vela-garea-close-edge"),
+        "GoogleAreas.kt: FillLayer(id" to listOf("vela-garea-far-base", "vela-garea-close-base", "vela-garea-close-house"),
+        "GooglePlaceLayers.kt: SymbolLayer(id" to listOf("vela-gname-city", "vela-gname-town", "vela-gname-hood", "vela-gname-water", "vela-gname-area", "vela-gname-station", "vela-gname-terminal", "vela-gname-lot"),
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),
         "CarLiveMap.kt: SymbolLayer(id" to listOf("vela-car-arrow-head-edge", "vela-car-arrow-head", "vela-car-stops", "vela-car-lights"),
