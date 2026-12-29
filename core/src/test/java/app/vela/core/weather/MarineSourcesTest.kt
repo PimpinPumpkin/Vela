@@ -46,8 +46,8 @@ class MarineSourcesTest {
         assertEquals("NOAA CoastWatch SST", step.reading!!.source)
     }
 
-    @Test fun `NdbcSource covers global coordinates`() {
-        assertTrue(NdbcSource.covers(-12.0, 65.0))
-        assertTrue(NdbcSource.covers(25.2, 55.2))
+    @Test fun `CoastWatchErddapSource covers North American coastal waters`() {
+        assertTrue(CoastWatchErddapSource.covers(37.8, -122.4))
+        assertTrue(CoastWatchErddapSource.covers(25.8, -80.1))
     }
 }

@@ -381,7 +381,7 @@ object NdbcSource : LakeWaterSource {
     override val name = "NOAA NDBC buoy"
     private const val WTMP = 18
 
-    override fun covers(lat: Double, lng: Double) = true
+    override fun covers(lat: Double, lng: Double) = UsgsSource.covers(lat, lng)
 
     override fun firstUrl(lat: Double, lng: Double, nowMs: Long) = "https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt"
 
@@ -498,7 +498,7 @@ object GeoMetMarineSource : LakeWaterSource {
 object CoastWatchErddapSource : LakeWaterSource {
     override val name = "NOAA CoastWatch SST"
 
-    override fun covers(lat: Double, lng: Double) = lat in -80.0..80.0 && lng in -180.0..180.0
+    override fun covers(lat: Double, lng: Double) = lat in 17.0..72.0 && lng in -180.0..-52.0
 
     override fun firstUrl(lat: Double, lng: Double, nowMs: Long): String = String.format(
         Locale.US,
