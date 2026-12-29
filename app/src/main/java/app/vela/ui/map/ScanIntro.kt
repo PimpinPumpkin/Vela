@@ -232,7 +232,7 @@ private class HoloPaint(style: Style, private val dark: Boolean) {
     private val b3d = runCatching { style.getLayer("building-3d") as? FillExtrusionLayer }.getOrNull()
     private val opacity: PropertyValue<Float>? = b3d?.let { runCatching { it.fillExtrusionOpacity }.getOrNull() }
     private val rawColor: PropertyValue<String>? = b3d?.let { runCatching { it.fillExtrusionColor }.getOrNull() }
-    private val color: PropertyValue<String>? = rawColor?.takeUnless { isScanCyan(it.value) }
+    private val color: PropertyValue<String>? = rawColor?.takeUnless { isScanCyan(it) }
         ?: PropertyFactory.fillExtrusionColor(if (dark) "#26344A" else "#E6E2DC")
     private val opacityT: TransitionOptions? = b3d?.let { runCatching { it.fillExtrusionOpacityTransition }.getOrNull() }
     private val colorT: TransitionOptions? = b3d?.let { runCatching { it.fillExtrusionColorTransition }.getOrNull() }
@@ -279,7 +279,7 @@ private class HoloPaint(style: Style, private val dark: Boolean) {
             b3d?.fillExtrusionOpacityTransition = TransitionOptions(0, 0)
             b3d?.setProperties(opacity)
         }
-        if (tinted && color != null) {
+        if ((tinted || isScanCyan(b3d?.fillExtrusionColor)) && color != null) {
             b3d?.fillExtrusionColorTransition = TransitionOptions(0, 0)
             b3d?.setProperties(color)
             tinted = false
@@ -291,11 +291,21 @@ private class HoloPaint(style: Style, private val dark: Boolean) {
     }
 }
 
+internal fun isScanCyan(pv: PropertyValue<String>?): Boolean {
+    if (pv == null) return false
+    val ci = runCatching { pv.colorInt }.getOrNull()
+    if (ci != null) {
+        val rgb = ci and 0xFFFFFF
+        if (rgb == 0x36D8F2 || rgb == 0x12B2D4) return true
+    }
+    return isScanCyan(pv.value)
+}
+
 internal fun isScanCyan(colorValue: String?): Boolean {
-    val s = colorValue?.trim()?.lowercase() ?: return false
+    val s = colorValue?.replace("\\s".toRegex(), "")?.lowercase() ?: return false
     return s == SCAN_CITY_NIGHT.lowercase() || s == SCAN_CITY_DAY.lowercase() ||
-        s.startsWith("rgba(54, 216, 242") || s.startsWith("rgba(18, 178, 212") ||
-        s.startsWith("rgb(54, 216, 242") || s.startsWith("rgb(18, 178, 212")
+        s.startsWith("rgba(54,216,242") || s.startsWith("rgba(18,178,212") ||
+        s.startsWith("rgb(54,216,242") || s.startsWith("rgb(18,178,212")
 }
 
 /** One visible building's hologram: its footprint in local meters, base and top heights, the nearest
