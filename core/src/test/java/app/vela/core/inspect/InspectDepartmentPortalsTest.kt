@@ -155,6 +155,6 @@ class InspectDepartmentPortalsTest {
         val ids = FoodInspections.catalog(SafetyFetcher(OkHttpSafetyHttp()), InspectionHttp { null }).map { it.id }
         assertTrue(ids.indexOf("us-mhd-net") in 0 until ids.indexOf("passorfail"))
         assertTrue(ids.containsAll(listOf("us-la-ldh", "us-ri-doh")))
-        assertEquals(44, MhdNetSource.SITES.count { it.proven })
+        assertEquals(45, MhdNetSource.SITES.count { it.proven })
     }
 }

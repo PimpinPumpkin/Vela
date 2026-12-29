@@ -92,4 +92,25 @@ class InspectMhdTest {
             assertFalse(d.id, s.covers(0.0, 0.0, null))
         }
     }
+
+    @Test fun placerCountyPlacardsMapToInspectionStatus() = runBlocking {
+        val body = """
+            [
+              {"permitID":"P1","establishmentName":"Roseville Coffee","addressLine1":"101 Main St","city":"Roseville","zip":"95678","programName":"Retail Food","inspectionDate":"2026-11-12","InspectionOutcome":"Green Placard"},
+              {"permitID":"P2","establishmentName":"Auburn Grill","addressLine1":"202 High St","city":"Auburn","zip":"95603","programName":"Retail Food","inspectionDate":"2026-11-10","InspectionOutcome":"Yellow Placard"},
+              {"permitID":"P3","establishmentName":"Rocklin Diner","addressLine1":"303 Oak St","city":"Rocklin","zip":"95677","programName":"Retail Food","inspectionDate":"2026-11-09","InspectionOutcome":"Red Placard"}
+            ]
+        """.trimIndent()
+        val s = MhdSource(site("us-ca-placer"), Fake(body)) { "2026-12-01" }
+        assertTrue(s.covers(38.7521, -121.2880, null))
+        val g = s.lookup("Roseville Coffee", "101 Main St, Roseville, CA 95678", 38.7521, -121.2880)!!
+        assertEquals("Green Placard", g.headline)
+        assertEquals(InspectionStatus.PASS, g.status)
+        val y = s.lookup("Auburn Grill", "202 High St, Auburn, CA 95603", 38.8966, -121.0769)!!
+        assertEquals("Yellow Placard", y.headline)
+        assertEquals(InspectionStatus.CONDITIONAL, y.status)
+        val r = s.lookup("Rocklin Diner", "303 Oak St, Rocklin, CA 95677", 38.7907, -121.2358)!!
+        assertEquals("Red Placard", r.headline)
+        assertEquals(InspectionStatus.CLOSED, r.status)
+    }
 }

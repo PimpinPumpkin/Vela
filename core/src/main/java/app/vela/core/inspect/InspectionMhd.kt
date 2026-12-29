@@ -77,6 +77,7 @@ internal object MhdSites {
         MhdDef("us-ga-gwinnett", "Gwinnett, Newton and Rockdale Health District (Georgia)", "gwinnett", listOf(33.50, -84.25, 34.12, -83.60), "WORD", "scoreDisplay"),
         MhdDef("us-wa-clark", "Clark County Public Health (Washington)", "clarkcountywa", listOf(45.43, -122.90, 45.88, -121.98), "WORD", "scoreDisplay"),
         MhdDef("us-ca-orange", "Orange County Health Care Agency (California)", "orange-county", listOf(33.38, -118.12, 33.95, -117.40), "WORD", "result"),
+        MhdDef("us-ca-placer", "Placer County Environmental Health (California)", "pchd", listOf(38.71, -121.48, 39.32, -119.99), "WORD", "InspectionOutcome", openWords = true),
         MhdDef("us-co-larimer", "Larimer County Department of Health (Colorado)", "larimer-county-health", listOf(40.25, -106.00, 41.00, -104.95), "WORD", "scoreDisplay"),
         MhdDef("us-co-weld", "Weld County Department of Public Health (Colorado)", "weldcounty", listOf(39.95, -105.07, 41.00, -103.65), "WORD", "scoreDisplay"),
         MhdDef("us-co-mesa", "Mesa County Public Health (Colorado)", "mesacountyco", listOf(38.50, -109.06, 39.60, -107.30), "WORD", "scoreDisplay"),
@@ -150,10 +151,12 @@ internal class MhdSource(
             return InspectionEntry(d, "Inspection score $shown of 100", null, null)
         }
         val raw = o.at(def.field).prim() ?: return null
-        val st = WORDS[foldWords(raw)] ?: return if (def.openWords) InspectionEntry(d, raw.trim(), null, null) else null
-        val letter = foldWords(raw).length == 1
+        val folded = foldWords(raw)
+        val st = WORDS[folded] ?: return if (def.openWords) InspectionEntry(d, raw.trim(), null, null) else null
+        val letter = folded.length == 1
         val title = when {
             letter -> "Grade " + raw.trim().uppercase()
+            "placard" in folded -> raw.trim()
             st == InspectionStatus.CONDITIONAL -> "Reinspection required"
             st == InspectionStatus.PASS -> "Passed inspection"
             st == InspectionStatus.FAIL -> "Failed inspection"
@@ -166,6 +169,7 @@ internal class MhdSource(
         const val URL = "https://inspections.myhealthdepartment.com/"
         private val WORDS = mapOf(
             "pass" to InspectionStatus.PASS, "passed" to InspectionStatus.PASS, "a" to InspectionStatus.PASS, "b" to InspectionStatus.CONDITIONAL, "c" to InspectionStatus.FAIL,
+            "green placard" to InspectionStatus.PASS, "yellow placard" to InspectionStatus.CONDITIONAL, "red placard" to InspectionStatus.CLOSED,
             "reinspection" to InspectionStatus.CONDITIONAL,
             "re-inspection required" to InspectionStatus.CONDITIONAL, "reinspection required" to InspectionStatus.CONDITIONAL,
             "fail" to InspectionStatus.FAIL, "failed" to InspectionStatus.FAIL, "closed" to InspectionStatus.CLOSED, "closure" to InspectionStatus.CLOSED,
