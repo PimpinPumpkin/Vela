@@ -406,12 +406,15 @@ fun MapScreen(
     // a focused pin frames in the map strip beside the panel, not squeezed into a top sliver.
     val sidePanelWidthDp = sidePanelWidth()
     val sidePanelWidthPx = with(LocalDensity.current) { sidePanelWidthDp.toPx() }.toInt()
+    // In Add stop the destination stays selected, but the list replaces the directions panel.
+    val stopList = state.pickingStop && state.results.isNotEmpty()
     val cameraBottomInset = when {
         // Street View pane up: the sheet yields, so no bottom inset (the SV top inset takes over).
         state.streetView != null || state.streetViewLoading -> 0
         // Transit step-by-step guidance (issue #232): the bottom pane covers ~48%, so the per-leg
         // camera fit frames the guided leg in the visible top strip, not behind the pane.
         state.transitNav != null -> (screenHeightPx * 0.48f).toInt()
+        stopList -> if (landscapeChrome || state.resultsCollapsed) 0 else (screenHeightPx * 0.50f).toInt()
         placeSheetUp -> if (landscapeChrome) 0 else (screenHeightPx * 0.56f).toInt()
         // Landscape: the chooser is a LEFT side panel (see its modifier), so it costs no bottom
         // inset - the route frames beside it instead of being squeezed into a sliver above it.
@@ -430,6 +433,7 @@ fun MapScreen(
     }
     val cameraLeftInset = if (!landscapeChrome) 0 else when {
         state.streetView != null || state.streetViewLoading -> 0
+        stopList -> if (state.resultsCollapsed) 0 else sidePanelWidthPx
         placeSheetUp -> sidePanelWidthPx
         // Nav chrome is a left column in landscape, so the puck must sit clear of it.
         state.navigating -> sidePanelWidthPx
@@ -572,8 +576,7 @@ fun MapScreen(
         val me = state.myLocation ?: return@LaunchedEffect
         if (followMe && c.distanceTo(me) > 1_000.0) followMe = false
     }
-    val driveFollowing = followMe && !state.navigating && !resultsShown && state.selected == null &&
-        !state.directionsOpen && !state.showSteps && !searchOpen && state.pickOnMap == null
+    val driveFollowing = followMe && gates.canFollow
     // The posted-limit ("Speed B") overlay is armed by ACTUAL MOTION, never by the bare browse map.
     // driveFollowing alone is true whenever you're just looking at the map (followMe defaults on), and
     // keying the overlay off it mounted the maxspeed PMTiles sources on the browse map - native tile
@@ -1182,7 +1185,7 @@ fun MapScreen(
             filteredResultIds = filteredResultIds,
             cameraBottomInset = cameraBottomInset,
             cameraLeftInset = cameraLeftInset,
-            topCardBottomPx = topCardBottomPx,
+            topCardBottomPx = if (stopList) 0 else topCardBottomPx,
             navBannerBottomPx = navBannerBottomPx,
             navBarTopPx = navBarTopPx,
             navOverviewTick = navOverviewTick,
@@ -2608,12 +2611,12 @@ private fun ambientMarkersOf(state: MapUiState): List<MapMarker> =
 internal fun pinnedPlaces(state: MapUiState, filteredIds: Set<String>?): List<Place> =
     displayedPlaces(state).let { list -> if (filteredIds == null) list else list.filter { it.id in filteredIds } }
 
-private fun markersOf(state: MapUiState, filteredIds: Set<String>?): List<MapMarker> =
-    pinnedPlaces(state, filteredIds)
+private fun markersOf(places: List<Place>, selectedId: String?): List<MapMarker> =
+    places
         // A custom map's markers draw as pins in their own icon and color (savedPinData); here they
         // only frame the view and keep the tap index, except the one that is selected. A bike-share
         // station's pin is drawn from PIN_CATEGORY: its own category is the translated label.
-        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == state.selected?.id, areaZoom = it.areaZoom(), placeType = it.placeType) }
+        .map { MapMarker(it.name, it.location, if (it.id.startsWith(BikeShareStations.ID_PREFIX)) BikeShareStations.PIN_CATEGORY else it.category, rating = it.rating, fuelPrice = it.fuelPrice, drawn = !it.ownPin() || it.id == selectedId, areaZoom = it.areaZoom(), placeType = it.placeType, placeId = it.id) }
 
 /** The nav bar and the step sheet it opens into: flush with the screen's bottom edge in portrait
  *  (the card pads its own content off the system bar), a floating card in the landscape column. */
@@ -3696,6 +3699,18 @@ private fun MapSurface(
     val transitTrip = transitTripUp(state)
     val navFree = state.navigating && (state.navPaused || state.nav.offRoute)
     val navFollowing = !state.navCameraDetached && state.previewStepIndex == null
+    val places = if (resultPins && state.stopFinder == null) pinnedPlaces(state, filteredResultIds) else emptyList()
+    val pins = when {
+        state.stopFinder != null -> remember(state.stopFinder, LocalConfiguration.current, context) {
+            foundStopMarkers(state.stopFinder, context)
+        }
+        !resultPins -> listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category, placeId = it.id) })
+        else -> remember(places, state.selected?.id) { markersOf(places, state.selected?.id) }
+    }
+    // A search along a planned route frames the road and its pins together, even with the list down.
+    val plannedStops = if ((state.alongRouteDest != null || state.pickingStop) && pins.isNotEmpty() && state.results.isNotEmpty()) {
+        remember(pins) { TripFit.boxOf(pins.map { it.location }) }
+    } else null
     VelaMapView(
         styleUri = mapStyleUri,
         myLocation = state.myLocation,
@@ -3786,9 +3801,12 @@ private fun MapSurface(
         // noise once you are choosing a route, and they crowd the very pins that matter
         // (user 2026-09-17). The destination keeps its own place pin (2026-09-30: a flag over
         // it read as a second thing); no rating bubble, the pin says what it is.
-        markers = if (state.stopFinder != null) foundStopMarkers(state.stopFinder) else if (!resultPins) listOfNotNull(chooserDest?.let { MapMarker(it.name, it.location, it.category) }) else markersOf(state, filteredResultIds),
-        holdViewMinHits = if (state.resultsBranchesLoaded) Int.MAX_VALUE else if (app.vela.core.search.SearchKind.isName(state.query, state.results.map { it.name })) HOLD_VIEW_HITS_NAME else HOLD_VIEW_HITS_KIND,
-        frameMarkers = state.results.isNotEmpty() && state.selected == null && !state.resultsCollapsed,
+        markers = pins,
+        plannedStops = plannedStops,
+        holdViewMinHits = if (state.resultsBranchesLoaded) Int.MAX_VALUE else remember(state.query, state.results) {
+            if (app.vela.core.search.SearchKind.isName(state.query, state.results.map { it.name })) HOLD_VIEW_HITS_NAME else HOLD_VIEW_HITS_KIND
+        },
+        frameMarkers = plannedStops == null && state.results.isNotEmpty() && state.selected == null && !state.resultsCollapsed,
         holdMarkerFit = state.selected != null || state.streetView != null || state.streetViewLoading,
         // The endpoints card's measured bottom edge: the route fit frames start/end in the
         // strip between the card and the chooser instead of hiding either behind chrome.
@@ -3874,7 +3892,8 @@ private fun MapSurface(
         onMarkerTap = { i ->
             val finder = state.stopFinder
             if (finder != null) finder.places.getOrNull(i)?.let { vm.stopFinder.pick(it.id, tapped = true) }
-            else if (resultPins) pinnedPlaces(state, filteredResultIds).getOrNull(i)?.let(vm::selectPlace) },
+            else places.getOrNull(i)?.let(vm::selectPlace)
+        },
         parkingSpot = state.parkingSpot,
         onParkingTap = { vm.showParkedCar(context.getString(R.string.map_parked_car)) },
         // Saved places stick out while browsing (issue #171): every list place + quick-save
@@ -3972,8 +3991,7 @@ private fun MapSurface(
         },
         onBikeStationTap = vm::onBikeStationTap,
         navBannerBottomPx = if (state.navigating) navBannerBottomPx else 0,
-        // The follow camera keeps the arrow above whatever stands in the bar's place.
-        navBarTopPx = if (state.stopFinder != null && StopFinderEdge.topPx.intValue > 0) StopFinderEdge.topPx.intValue.toFloat() else navBarTopPx,
+        navBarTopPx = navBarTopPx,
         // Index into the SHOWN list (the same one ambientMarkersOf uploads), not the raw
         // pool - while a place is open the shown list drops the selected place's copy, so
         // raw-pool indices would be off by one past it.

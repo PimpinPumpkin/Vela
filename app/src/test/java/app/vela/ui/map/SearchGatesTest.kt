@@ -61,6 +61,14 @@ class SearchGatesTest {
         assertFalse(g.resultsShown); assertTrue(g.resultsMinimized); assertFalse(g.mapTargetHidden)
     }
 
+    @Test fun `minimizing stop results leaves GPS follow off while the pins are visible`() {
+        val s = MapUiState(results = results, alongRouteDest = place)
+        assertFalse(SearchGates.of(s, false, false).canFollow)
+        assertFalse(SearchGates.of(s.copy(resultsCollapsed = true), false, false).canFollow)
+        assertTrue(SearchGates.of(s.copy(resultsCollapsed = true, alongRouteDest = null), false, false).canFollow)
+        assertTrue(SearchGates.of(MapUiState(), false, false).canFollow)
+    }
+
     @Test fun `picking on the map keeps the crosshair even under a panel`() {
         val g = SearchGates.of(MapUiState(directionsOpen = true, pickOnMap = MapPick.DEST), false, false)
         assertFalse(g.mapTargetHidden)

@@ -90,6 +90,9 @@ class StopFinderTest {
         val pts = StopFinder.frame(at(0), road, places)
         val east = pts.maxOf { it.lng }
         assertEquals(at(50).lng, east, 0.006)
+        val overview = StopFinder.frame(at(0), road, places, all = true)
+        assertTrue(places.all { it.location in overview })
+        assertTrue(at(76) in overview)
         assertEquals(at(0).lng, pts.minOf { it.lng }, 1e-9)
     }
 

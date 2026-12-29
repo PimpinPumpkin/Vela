@@ -1,5 +1,6 @@
 package app.vela.ui.nav
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -82,6 +84,8 @@ import app.vela.ui.map.StopFinder
 import app.vela.ui.map.StopFinderControl
 import app.vela.ui.map.StopFinderEdge
 import app.vela.ui.map.coversMap
+import app.vela.ui.place.PanelDrag
+import app.vela.ui.place.rememberPanelDrag
 import app.vela.ui.theme.isAppInAmoled
 import app.vela.ui.theme.isAppInDarkTheme
 
@@ -104,6 +108,10 @@ internal fun StopFinderSheet(state: MapUiState, finder: StopFinderControl, modif
     else (cfg.screenHeightDp * if (f.query.isBlank()) QUERY_MAX_FRACTION else SHEET_MAX_FRACTION).dp.coerceAtLeast(240.dp)
     // Held here, so the list comes back where it was after a look at one place.
     val list = key(f.query) { rememberLazyListState() }
+    // Lower only the rows. The query bar, pins and detached camera survive a look at a pin.
+    val rows = maxHeight.value - 74f
+    val height = remember(list, rows) { Animatable(if (f.folded) 0f else rows) }
+    val panel = rememberPanelDrag(height, rows, rows, list)
     val lastPicked = remember(f.query) { mutableStateOf<String?>(null) }
     f.pickedId?.let { SideEffect { lastPicked.value = it } }
     DisposableEffect(Unit) { onDispose { StopFinderEdge.topPx.intValue = 0 } }
@@ -122,12 +130,13 @@ internal fun StopFinderSheet(state: MapUiState, finder: StopFinderControl, modif
                 StopFinderEdge.rightPx.intValue = at.right.toInt()
             },
     ) {
-        Column(Modifier.navigationBarsPadding().heightIn(max = maxHeight).padding(top = 10.dp)) {
-            val picked = f.picked
+        val picked = f.picked
+        val drag = if (picked == null && f.query.isNotBlank() && f.places.isNotEmpty()) panel.gestures else Modifier
+        Column(Modifier.navigationBarsPadding().heightIn(max = maxHeight).then(drag).padding(top = 10.dp)) {
             when {
                 picked != null -> PickedStop(state.nav.remainingDuration, f, picked, finder, dark)
                 f.query.isBlank() -> StopQuery(state.recents, f.text, finder, dark, columns = if (landscape) 3 else 4)
-                else -> FoundStops(f, finder, list, lastPicked.value, dark)
+                else -> FoundStops(f, finder, list, panel, lastPicked.value, dark)
             }
         }
     }
@@ -233,7 +242,7 @@ private fun KeyboardUnderSheet() {
 
 /** Return focus and scroll position to the last stop the driver opened. */
 @Composable
-private fun FoundStops(f: StopFinder, finder: StopFinderControl, list: LazyListState, looked: String?, dark: Boolean) {
+private fun FoundStops(f: StopFinder, finder: StopFinderControl, list: LazyListState, panel: PanelDrag, looked: String?, dark: Boolean) {
     val label = QuickCategories.catalog().firstOrNull { it.query.equals(f.query, ignoreCase = true) }?.let { stringResource(it.label) } ?: f.query
     StopSearchBar(dark, finder::close, focusClose = f.places.isEmpty() && !f.failed) {
         Row(
@@ -243,7 +252,13 @@ private fun FoundStops(f: StopFinder, finder: StopFinderControl, list: LazyListS
             Icon(Sym.Search, contentDescription = stringResource(R.string.place_search_along_route), tint = SheetPalette.dim(dark), modifier = Modifier.size(20.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
         }
+        if (f.places.isNotEmpty()) IconButton(onClick = panel::toggle, modifier = Modifier.dpadHighlight(CircleShape)) {
+            if (panel.bodyVisible) Icon(Sym.KeyboardArrowDown, stringResource(R.string.settings_collapse))
+            else Icon(Sym.KeyboardArrowUp, stringResource(R.string.mapscreen_expand_list))
+        }
     }
+    // Reframe once when the list folds or opens, never on each pixel of a drag.
+    LaunchedEffect(panel.bodyVisible) { finder.fold(!panel.bodyVisible) }
     // Reserve the progress bar's height through pricing to keep the rows still.
     Box(Modifier.padding(horizontal = 24.dp, vertical = 6.dp).fillMaxWidth().heightIn(min = 3.dp)) {
         if (f.searching || f.pricing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -257,7 +272,7 @@ private fun FoundStops(f: StopFinder, finder: StopFinderControl, list: LazyListS
             }
         }
         f.places.isEmpty() -> Note(stringResource(R.string.mapvm_none_found_along_route, label), dark)
-        else -> {
+        panel.bodyVisible -> {
             // After pricing reorders rows, keep a list at the top from following the old first item.
             val first = f.places.first().id
             val previous = remember(list) { mutableStateOf(first) }
@@ -272,7 +287,7 @@ private fun FoundStops(f: StopFinder, finder: StopFinderControl, list: LazyListS
                 val seen = list.layoutInfo.visibleItemsInfo
                 if (at >= 0 && seen.none { it.index == at }) list.scrollToItem(at)
             }
-            LazyColumn(state = list) {
+            LazyColumn(state = list, modifier = panel.body(80f).nestedScroll(panel)) {
                 items(f.places, key = { it.id }) { p ->
                     FoundStopRow(f, p, dark, if (p.id == keysOn) Modifier.dpadModeAutoFocus() else Modifier) { finder.pick(p.id) }
                 }
@@ -324,7 +339,7 @@ private fun StopFacts(p: Place, dark: Boolean) {
 private fun AddedTime(minutes: Int?, waiting: Boolean, dark: Boolean, big: Boolean) {
     if (minutes == null && !waiting) return
     Text(
-        minutes?.let { stopMinutesText(it) } ?: "…",
+        minutes?.let { stopMinutesText(androidx.compose.ui.platform.LocalContext.current, it) } ?: "…",
         style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         color = if (minutes == 0) SheetPalette.statusGreen(dark) else if (minutes == null) SheetPalette.dim(dark) else SheetPalette.ink(dark),
@@ -332,9 +347,8 @@ private fun AddedTime(minutes: Int?, waiting: Boolean, dark: Boolean, big: Boole
     )
 }
 
-@Composable
-internal fun stopMinutesText(minutes: Int): String =
-    if (minutes == 0) stringResource(R.string.place_on_the_way) else stringResource(R.string.nav_stop_offer_detour, formatDuration(minutes * 60.0))
+internal fun stopMinutesText(context: android.content.Context, minutes: Int): String =
+    if (minutes == 0) context.getString(R.string.place_on_the_way) else context.getString(R.string.nav_stop_offer_detour, formatDuration(minutes * 60.0))
 
 @Composable
 private fun PickedStop(remainingSeconds: Double, f: StopFinder, p: Place, finder: StopFinderControl, dark: Boolean) {

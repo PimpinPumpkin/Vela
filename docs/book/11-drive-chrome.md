@@ -814,7 +814,9 @@ A search then turns the map to the places: flat, north-up, the car and the ten n
 view, each a bubble with the minutes it adds. The places show as soon as the search answers. The
 minutes come from the open router ([chapter 6](06-search.md)) a moment later and put the list
 least detour first, the places closed now last. A slow router costs the minutes and never the
-places.
+places. Pull down at the top of the list to leave just the search bar. The map shows all the
+places and the road to them, even while guidance is paused or the car is off route. Pull up on
+the bar or tap its arrow to bring the list back.
 
 Tapping a row or a pin looks at that place and changes nothing about the drive. A row glides the map
 to it, with 1.5 km of the route on either side; a pin you can see leaves the map as it is. Its card

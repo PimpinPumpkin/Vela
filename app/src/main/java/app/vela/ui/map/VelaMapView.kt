@@ -316,7 +316,7 @@ private fun savedPinSize(sc: Float): Expression = Expression.interpolate(
 private const val SV_SRC = "vela-sv-src"
 private const val SV_LAYER = "vela-sv"
 private const val SV_IMG = "vela-sv-img"
-private const val MARKER_INDEX_PROP = "vela-marker-index"
+private const val MARKER_ID_PROP = "vela-marker-id"
 // Ambient Google POIs — small category dots (reusing PoiIcons' `vela-poi-<group>` images), the
 // "Google for the businesses" layer that replaces the OSM business POIs on the bare browse map.
 private const val AMBIENT_SRC = "vela-ambient-src"
@@ -579,6 +579,7 @@ data class MapMarker(
     val placeType: String? = null,
     /** A place found for a stop during a drive: the time it adds, in its bubble. */
     val stopLabel: String? = null,
+    val placeId: String? = null,
     /** The found place being looked at: drawn blue and placed before the others. */
     val picked: Boolean = false,
 )
@@ -948,6 +949,7 @@ fun VelaMapView(
     // row expanded: the camera frames the trip like the route fit does for drive. Without it the
     // tab switch dropped the drive fit and the next frame flew to the destination alone.
     tripEndpoints: List<LatLng> = emptyList(),
+    plannedStops: MLLatLngBounds? = null,
 
     // Per-segment live traffic as (startFraction, endFraction, level) along the route
     // — colors the route line like Google (free-flow elsewhere). Empty = no live data.
@@ -1169,6 +1171,7 @@ fun VelaMapView(
     val svActive = rememberUpdatedState(svPose != null)
     val markerTap = rememberUpdatedState(onMarkerTap)
     val markersNow = rememberUpdatedState(markers)
+    val findingStop = rememberUpdatedState(stopFrame != null)
     // The view to return to when a place opened from the results closes, and the tapped result
     // pin that shows without a zoom (issue #1003).
     // The results are the same when they would frame the same (a fuel price may land later).
@@ -2002,6 +2005,9 @@ fun VelaMapView(
     // The passed-callout cut and the fade-out run on their own short tick (2026-09-25): on the 2 s
     // label loop a bubble could hang up to two seconds past its cut, then vanish in one frame.
     val navBarTopHolder = rememberUpdatedState(navBarTopPx)
+    // Read the moving sheet in the camera and label loops. Reading it in composition
+    // would update the entire map on every frame of a swipe.
+    fun visibleBarTop() = StopFinderEdge.topPx.intValue.let { if (it > 0) it.toFloat() else navBarTopHolder.value }
     LaunchedEffect(navMode, routePolyline, styleRef) {
         val style = styleRef ?: return@LaunchedEffect
         if (!navMode || routePolyline.size < 2) return@LaunchedEffect
@@ -2012,7 +2018,7 @@ fun VelaMapView(
                 val map = mapRef
                 val w = mapView.width.toFloat()
                 val h = mapView.height.toFloat()
-                val barTop = navBarTopHolder.value.takeIf { it > 0f } ?: h
+                val barTop = visibleBarTop().takeIf { it > 0f } ?: h
                 applyNavLabelProgress(
                     style, navPuck.progressM, android.os.SystemClock.uptimeMillis(),
                     zoom = { map?.cameraPosition?.zoom ?: 17.0 },
@@ -3718,7 +3724,7 @@ fun VelaMapView(
     LaunchedEffect(stopFrame, mapRef != null, stopFrameTurn) {
         val f = stopFrame ?: return@LaunchedEffect
         val map = mapRef ?: return@LaunchedEffect
-        if (!navMode || f.points.isEmpty()) return@LaunchedEffect
+        if ((!navMode && !navFreeDrawn) || f.points.isEmpty()) return@LaunchedEffect
         overviewLive[0] = false
         // The sheet slides in and grows with its rows: frame against where it comes to rest.
         var top = -1
@@ -4287,7 +4293,7 @@ fun VelaMapView(
                     // the chrome leaves visible. Change-gated inside: a new frame only when the
                     // measured chrome moved a dp or more and held still.
                     val wideDrive = navDriveHolder.value && DriveCamera.wide()
-                    navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value, wideDrive)
+                    navPuck.framer.track(android.os.SystemClock.uptimeMillis(), context, cam.width.toInt(), cam.height.toInt(), visibleBarTop(), navNorthUpHolder.value, wideDrive)
                     val navPad = navPuck.framer.pad
                     // The zoom (DriveCamera, SPEC 4.7): the city's or the fast road's, and near the
                     // next turn a closer one seen nearly from above. A pinch's zoom stands instead.
@@ -4856,7 +4862,7 @@ fun VelaMapView(
                 // The arrow's height follows the chrome here too (FRAMING above, SPEC 4.7): a stop
                 // search opened in the lot would cover the arrow. Eased, and written only until it is there.
                 if (cam != null && holds && navStartCutMs[0] != 0L) {
-                    navPuck.framer.track(nowMs, context, cam.width.toInt(), cam.height.toInt(), navBarTopHolder.value, navNorthUpHolder.value, navDriveHolder.value && DriveCamera.wide())
+                    navPuck.framer.track(nowMs, context, cam.width.toInt(), cam.height.toInt(), visibleBarTop(), navNorthUpHolder.value, navDriveHolder.value && DriveCamera.wide())
                     val live = cam.cameraPosition
                     val left = leftInsetHolder.value.toDouble()
                     // The padding the camera has, without the north-up slide in it.
@@ -5023,7 +5029,7 @@ fun VelaMapView(
                     }
                     // The arrow while navigating: a tap on it picks its icon (PuckPicker). It is the
                     // follow overlay or, off follow, the symbol at the last applied fix.
-                    if (navModeHolder.value && !app.vela.ui.PipMode.active.value) {
+                    if (navModeHolder.value && !findingStop.value && !app.vela.ui.PipMode.active.value) {
                         val tp = map.projection.toScreenLocation(tapped)
                         val at = if (arrowShown[0] != null) map.projection.toScreenLocation(MLLatLng(arrowLast[0], arrowLast[1]))
                             else if (puckOverlayOn.value) android.graphics.PointF(puckOverlayX.floatValue, puckOverlayY.floatValue)
@@ -5057,10 +5063,14 @@ fun VelaMapView(
                         return@handleTap true
                     }
                     // Our own search-result pins take priority over basemap POI labels.
-                    val pin = feats.filter { it.hasProperty(MARKER_INDEX_PROP) }.minByOrNull(::screenDist2)
+                    val pin = feats.filter { it.hasProperty(MARKER_ID_PROP) }.minByOrNull(::screenDist2)
                     if (pin != null) {
-                        val i = pin.getNumberProperty(MARKER_INDEX_PROP).toInt()
-                        markersNow.value.getOrNull(i)?.let { resultCam.tapped(map, it.location) }
+                        // Detours can reorder the list before the updated pins reach the renderer.
+                        val current = markersNow.value
+                        val id = pin.getStringProperty(MARKER_ID_PROP)
+                        val i = current.indexOfFirst { it.placeId == id }
+                        if (i < 0) return@handleTap true
+                        if (!findingStop.value) resultCam.tapped(map, current[i].location)
                         markerTap.value(i)
                         return@handleTap true
                     }
@@ -5129,7 +5139,7 @@ fun VelaMapView(
                     val hit = bizPool
                         .filter {
                             it.geometry() is Point && nameOf(it) != null &&
-                                !it.hasProperty(AMBIENT_INDEX_PROP) && !it.hasProperty(MARKER_INDEX_PROP) &&
+                                !it.hasProperty(AMBIENT_INDEX_PROP) && !it.hasProperty(MARKER_ID_PROP) &&
                                 !it.hasProperty(TRANSIT_STOP_INDEX_PROP)
                         }
                         .minByOrNull(::screenDist2)
@@ -6508,14 +6518,15 @@ fun VelaMapView(
         // up frames the cluster again even after a manual pan away - EXCEPT while a place sheet
         // is open (holdMarkerFit): closing a result back to the list must not re-frame the whole
         // cluster under the user (the "zooms me out when I exit the POI" report, 2026-07-18).
-        if (!frameMarkers && !holdMarkerFit) lastFittedMarkersKey = null
+        val tripLine = if (routePolyline.size >= 2) routePolyline else transitFitCoords
+        val fitResults = frameMarkers || (plannedStops != null && tripLine.size < 2)
+        if (!fitResults && !holdMarkerFit) lastFittedMarkersKey = null
         // A place opened from the results that closes back to them returns the camera to the view
         // they had, unless the map was moved by hand meanwhile (issue #1003).
         val resultsView = resultCam.pass(holdMarkerFit, markers) {
             val cp = map.cameraPosition
             cp.target?.let { t -> ResultCamera.View(t.latitude, t.longitude, cp.zoom, cp.bearing, cp.tilt) }
         }
-        val tripLine = if (routePolyline.size >= 2) routePolyline else transitFitCoords
         if (tripLine.size < 2 && !navMode) tripFit.reset()
         when {
             // A recenter TAP always wins — even if we're already on the target (the
@@ -6664,7 +6675,7 @@ fun VelaMapView(
             // A free drive that is still following falls through to its own camera below.
             routePolyline.size >= 2 && (navMode || (navFreeDrawn && !driveFollowing)) -> Unit
 
-            !navFreeDrawn && tripFit.moves(tripLine, cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx) -> {
+            !navFreeDrawn && tripFit.moves(tripLine, cameraLeftInsetPx, cameraTopInsetPx, cameraBottomInsetPx, plannedStops) -> {
                 val tripBox = tripFit.framed ?: return@AndroidView
                 // The place's own fly-to is spent, or the next pass would fly in on it.
                 lastCameraTarget = cameraTarget ?: lastCameraTarget
@@ -6676,7 +6687,7 @@ fun VelaMapView(
                     // A continental trip has no context at the zoom that fits it: past about 12
                     // degrees its end is framed, with the line leading off the screen.
                     val end = tripLine.last()
-                    val update = if (tripBox.latitudeSpan > 12.0 || tripBox.longitudeSpan > 14.0) CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0)
+                    val update = if (plannedStops == null && (tripBox.latitudeSpan > 12.0 || tripBox.longitudeSpan > 14.0)) CameraUpdateFactory.newLatLngZoom(MLLatLng(end.lat, end.lng), 9.0)
                     else CameraUpdateFactory.newLatLngBounds(tripBox, fp[0], fp[1], fp[2], fp[3])
                     map.animateCamera(update, TripFit.FLIGHT_MS, flightCb())
                 }
@@ -6684,7 +6695,7 @@ fun VelaMapView(
 
             resultsView != null && !navMode && svPose == null -> {
                 // The results are framed already: the view they had is the one coming back.
-                if (frameMarkers) lastFittedMarkersKey = markerFitKey(markers, fitLeadCount)
+                if (fitResults) lastFittedMarkersKey = markerFitKey(markers, fitLeadCount)
                 flightDepth[0]++
                 map.animateCamera(
                     CameraUpdateFactory.newCameraPosition(
@@ -6697,7 +6708,7 @@ fun VelaMapView(
                 )
             }
 
-            frameMarkers && markers.isNotEmpty() && markerFitKey(markers, fitLeadCount) != lastFittedMarkersKey -> {
+            fitResults && markers.isNotEmpty() && markerFitKey(markers, fitLeadCount) != lastFittedMarkersKey -> {
                 lastFittedMarkersKey = markerFitKey(markers, fitLeadCount)
                 // Consume the pending camera target: the results-sheet inset growing nulls
                 // lastCameraTarget (to re-frame a place against the sheet), and with it null the
@@ -12016,7 +12027,7 @@ private fun applyData(
                     addStringProperty("icon", iconKey)
                     addStringProperty("dotColor", if (m.picked) "#1A73E8" else PoiIcons.RESULT_RED)
                     addNumberProperty("rank", if (m.picked) -1 else i)
-                    addNumberProperty(MARKER_INDEX_PROP, i)
+                    m.placeId?.let { addStringProperty(MARKER_ID_PROP, it) }
                 }
             },
         )

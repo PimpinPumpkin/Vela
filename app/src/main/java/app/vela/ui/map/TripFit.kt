@@ -9,6 +9,7 @@ import org.maplibre.android.geometry.LatLngBounds
 // Ignore small line changes when the final directions replace the early route (SPEC 4.7).
 internal class TripFit {
     private var line: List<LatLng>? = null
+    private var stops: LatLngBounds? = null
 
     var framed: LatLngBounds? = null
         private set
@@ -16,11 +17,15 @@ internal class TripFit {
     private var top = 0
     private var bottom = 0
 
-    fun moves(points: List<LatLng>, leftPx: Int, topPx: Int, bottomPx: Int): Boolean {
+    fun moves(points: List<LatLng>, leftPx: Int, topPx: Int, bottomPx: Int, stops: LatLngBounds? = null): Boolean {
         if (points.size < 2) return false
-        val had = framed?.takeIf { leftPx == left && topPx == top && bottomPx == bottom }
-        if (had != null && points === line) return false
-        val box = boxOf(points)
+        val had = framed?.takeIf {
+            leftPx == left && topPx == top && bottomPx == bottom && (stops == null || this.stops != null)
+        }
+        if (had != null && points === line && stops == this.stops) return false
+        val route = boxOf(points)
+        val box = stops?.union(route) ?: route
+        this.stops = stops
         line = points
         if (had != null && holds(had, box)) return false
         framed = box

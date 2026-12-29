@@ -6393,6 +6393,9 @@ to reveal the detour. Only Add or Remove changes the drive.
 
 Results detach the camera (`navCameraDetached`). Cut to a flat north-up view of the car, nearest
 `FRAME_PLACES` (10) and road to them, capped at z15.5 with `StopFinderEdge.padding` for card and sheet.
+Dragging down from the top of the list or pressing its arrow folds the rows into the query bar.
+The map shows all the results and the road to them, even when guidance is paused or the car is
+off route. A pin opens its card over that view if it fits. Swipe up or press the arrow to return to the rows.
 Rows, arrows and swipes glide to `StopFinder.closeUp` (1.5 km either side). Tapping an unobscured
 pin leaves the camera still. Back or a map tap (including unrelated places) glides back to the list
 view. Rotation reframes the current view. Panning, pinching and app resume keep search open without
@@ -7203,6 +7206,8 @@ when the feature ids match. Two requests at most.
   blocking read that a timeout cannot interrupt, with one retry. No answer keeps the travel-order
   list. During a drive the places do not wait for it (4.11). The row shows "On the way" under
   30 s and `+N min` above. Free-flow times, no traffic.
+- While planning a stop, `TripFit` includes the pins in the route bounds. Lowering the list leaves
+  the results on the map. Free-drive follow stays off until the stop search closes.
 - One quick-category list (`ui/QuickCategories`) serves the map chips, search along route,
   in-nav search and the car's lists. Every query must be one the offline store expands.
   `catalog()` is every chip in the default order, `arranged()` the catalog in the user's order

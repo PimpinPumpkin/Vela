@@ -70,7 +70,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1638,30 +1638,35 @@ internal class SheetRelease(
 }
 
 @Composable
-private fun rememberPanelDrag(
-    height: Animatable<Float, AnimationVector1D>, rest: Float, max: Float,
+internal fun rememberPanelDrag(
+    height: Animatable<Float, AnimationVector1D>, rest: Float, max: Float, scroll: ScrollableState,
     onSettled: ((Float) -> Unit)? = null,
 ): PanelDrag {
-    val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
-    return remember(height, rest, max, density, onSettled) {
+    return remember(height, rest, max, density, scroll, onSettled) {
         PanelDrag(height, rest, max, density, scroll, scope, onSettled)
     }
 }
 
 /** The handle and scrolling list share a drag. At full height the list scrolls normally. */
-private class PanelDrag(
+internal class PanelDrag(
     val height: Animatable<Float, AnimationVector1D>,
     val rest: Float,
     val max: Float,
     val density: Float,
-    val scroll: ScrollState,
+    private val scroll: ScrollableState,
     val scope: CoroutineScope,
     val onSettled: ((Float) -> Unit)?,
 ) : NestedScrollConnection {
     val gestures = Modifier.pointerInput(this) { sheetDragGestures(::drag, ::settle) }
+    val bodyVisible by derivedStateOf { height.value > 1f }
     private var dragging = false
+
+    fun toggle() {
+        val next = if (height.value < rest * 0.5f) rest else 0f
+        scope.launch { height.animateTo(next, panelSpring) }
+    }
 
     private fun drag(dy: Float) {
         scope.launch { height.snapTo((height.value - dy / density).coerceIn(0f, max)) }
@@ -1677,7 +1682,7 @@ private class PanelDrag(
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (available.y > 0f && scroll.value == 0 && height.value > 0f || available.y < 0f && height.value < max) {
+        if (available.y > 0f && !scroll.canScrollBackward && height.value > 0f || available.y < 0f && height.value < max) {
             dragging = true
             drag(available.y)
             return available
@@ -1791,14 +1796,15 @@ fun DirectionsPanel(
     val raised = remember(destinationName, transitTab, transitDetailOpen) { mutableStateOf(false) }
     val dirH = remember(destinationName) { Animatable(if (collapsed.value) 0f else restH) }
     RoutePanelBack(collapsed.value) { collapsed.value = false }
-    val panel = rememberPanelDrag(dirH, restH, bodyMax) { target ->
+    val scroll = rememberScrollState()
+    val panel = rememberPanelDrag(dirH, restH, bodyMax, scroll) { target ->
         // Publish the new detent after the glide so the effect below cannot interrupt it.
         raised.value = target > restH
         collapsed.value = target == 0f
     }
     LaunchedEffect(transitDetail) {
         if (transitDetail != null) collapsed.value = false
-        panel.scroll.scrollTo(0)
+        scroll.scrollTo(0)
     }
     LaunchedEffect(collapsed.value, transitTab, transitDetailOpen) {
         onCollapsedChange(collapsed.value)
@@ -1876,7 +1882,7 @@ fun DirectionsPanel(
               // four alternates it used to scroll off the bottom of the open chooser. The cap
               // and fade wrap BOTH, so the footer folds away with the body when it collapses.
               Column(panel.body(160f)) {
-              Column(Modifier.weight(1f, fill = false).nestedScroll(panel).verticalScroll(panel.scroll)) {
+              Column(Modifier.weight(1f, fill = false).nestedScroll(panel).verticalScroll(scroll)) {
             if (transitDetailOpen) {
                 TransitTimeline(
                     transitDetail, originName, originIsMe, destinationName, dark, onWalkDirections,
@@ -2683,7 +2689,8 @@ fun TransitNavSheet(
     val bodyMax = screenH * if (portrait) 0.72f else 0.58f
     val restH = if (portrait) screenH * 0.44f else bodyMax
     val navH = remember(itin) { Animatable(restH) }
-    val panel = rememberPanelDrag(navH, restH, bodyMax)
+    val scroll = rememberScrollState()
+    val panel = rememberPanelDrag(navH, restH, bodyMax, scroll)
     val navScope = rememberCoroutineScope()
     // Delay the map controls until the sheet slides out.
     val exitSlide = remember { Animatable(0f) }
@@ -2712,17 +2719,13 @@ fun TransitNavSheet(
                 .then(panel.gestures)
                 .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
         ) {
-            PanelHandle(SheetPalette.dim(dark)) {
-                val next = if (navH.value < restH * 0.5f) restH else 0f
-                navScope.launch { navH.animateTo(next, panelSpring) }
-            }
+            PanelHandle(SheetPalette.dim(dark), panel::toggle)
             TransitHeader(itin, dark, ::dismissSmoothly, nav, liveRide?.stopsLeft)
-            val bodyVisible by remember(navH) { derivedStateOf { navH.value > 1f } }
-            if (bodyVisible) {
+            if (panel.bodyVisible) {
                 Spacer(Modifier.height(6.dp))
                 TransitDivider(dark)
                 Column(panel.body(120f)) {
-                    Column(Modifier.weight(1f, fill = false).nestedScroll(panel).verticalScroll(panel.scroll)) {
+                    Column(Modifier.weight(1f, fill = false).nestedScroll(panel).verticalScroll(scroll)) {
                         TransitTimeline(
                             itin, nav.originName, nav.originIsMe, nav.destinationName, dark, onWalkDirections,
                             modifier = Modifier.padding(top = 6.dp, bottom = 10.dp, end = 12.dp),

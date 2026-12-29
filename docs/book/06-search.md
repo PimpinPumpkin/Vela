@@ -804,15 +804,13 @@ way for the road still ahead:
   order, without the detour. During a drive the places show at once and their times land after.
 - During a drive it searches only the route ahead of the car (`RouteCorridor.ahead`, cut at
   `NavState.traveledM`), so places already passed drop out and distances count from the car.
-- A pick becomes a stop. While planning, the destination is kept, the pick is added as a stop
-  and you return to the chooser. Closing the search returns there too. While navigating, a pick
-  from the list becomes the next stop. A tap on the map during a drive does not add one.
+- While planning, the map frames the route and the pins together. Swipe the list down to see
+  more of the map. The camera stays on the results. Picking a pin or a row adds a stop and
+  returns to the chooser with the destination intact. Closing the search returns there too.
+- During a drive, picking a pin or row previews the detour. Only confirming changes the drive.
 
-It shares one job with the map search, so the two cancel each other and cannot land out of
-order. In portrait the in-nav search page fills the screen, so nothing is written to the map
-under it until the page closes
-([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)). In landscape the page is a
-column beside the map.
+The planned route search shares one job with the map search, so the two cancel each other
+and cannot land out of order.
 
 ### Category chips
 

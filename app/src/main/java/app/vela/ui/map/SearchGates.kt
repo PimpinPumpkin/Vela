@@ -21,6 +21,8 @@ internal data class SearchGates(
     val resultsShown: Boolean,
     /** The results sheet is collapsed to its bottom bar (the chrome lifts above it). */
     val resultsMinimized: Boolean,
+    /** A stop search owns the map even after the list is lowered. */
+    val canFollow: Boolean,
     /** A panel owns the map, so the D-pad crosshair target unmounts (never while picking on the map). */
     val mapTargetHidden: Boolean,
     /** Nothing is covering the bottom corner: the parking and locate buttons may show. */
@@ -71,9 +73,12 @@ internal data class SearchGates(
                 pickingResults = pickingResults,
                 resultsShown = resultsOwn && !s.resultsCollapsed && !streetViewUp,
                 resultsMinimized = resultsOwn && s.resultsCollapsed,
+                canFollow = !s.navigating && !searchOpen && s.selected == null &&
+                    (s.results.isEmpty() || (s.resultsCollapsed && s.alongRouteDest == null)) &&
+                    !s.directionsOpen && !s.showSteps && s.pickOnMap == null,
                 mapTargetHidden = s.pickOnMap == null && (
                     searchOpen || s.selected != null || s.directionsOpen || s.showSteps || s.arrived ||
-                        (s.results.isNotEmpty() && !s.resultsCollapsed && s.selected == null)
+                        (s.results.isNotEmpty() && !s.resultsCollapsed)
                     ),
                 fabChromeOk = bottomFree && !drivingChrome,
                 bareMap = s.selected == null && !searchOpen,

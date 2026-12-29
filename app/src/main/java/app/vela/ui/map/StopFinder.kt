@@ -30,6 +30,7 @@ data class StopFinder(
     val places: List<Place> = emptyList(),
     val pickedId: String? = null,
     val checks: Map<String, StopCheck> = emptyMap(),
+    val folded: Boolean = false,
     val frameTick: Int = 0,
     val look: Look = Look.ALL,
     val tookCamera: Boolean = false, // recenter on close
@@ -49,9 +50,9 @@ data class StopFinder(
         const val STRETCH_M = 1_500.0
 
         /** Frame the nearest stops and the route up to them. A full trip can span 200 km. */
-        fun frame(car: LatLng?, ahead: List<LatLng>, places: List<Place>): List<LatLng> {
-            val near = places.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }.take(FRAME_PLACES)
-            val reach = near.maxOfOrNull { it.distanceMeters ?: 0.0 } ?: 0.0
+        fun frame(car: LatLng?, ahead: List<LatLng>, places: List<Place>, all: Boolean = false): List<LatLng> {
+            val shown = if (all) places else places.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }.take(FRAME_PLACES)
+            val reach = shown.maxOfOrNull { it.distanceMeters ?: 0.0 } ?: 0.0
             val points = ArrayList<LatLng>()
             if (car != null) points += car
             var gone = 0.0
@@ -60,7 +61,7 @@ data class StopFinder(
                 if (gone > reach) break
                 points += ahead[i]
             }
-            return near.mapTo(points) { it.location }
+            return shown.mapTo(points) { it.location }
         }
 
         fun closeUp(ahead: List<LatLng>, at: LatLng): List<LatLng> {
@@ -192,6 +193,10 @@ internal class StopFinderControl(
         }
     }
 
+    fun fold(down: Boolean) = edit {
+        if (it.folded == down) it else it.copy(folded = down, frameTick = it.frameTick + 1, look = StopFinder.Look.ALL)
+    }
+
     fun pick(id: String, tapped: Boolean = false) {
         val p = state.value.stopFinder?.places?.firstOrNull { it.id == id } ?: return
         edit { it.copy(pickedId = id, framed = true, frameTick = it.frameTick + 1, look = if (tapped) StopFinder.Look.TAPPED else StopFinder.Look.PLACE) }
@@ -282,13 +287,12 @@ internal object StopFinderEdge {
 }
 
 /** The found places as pins, in the list's order, so a pin's index is its place's. */
-@androidx.compose.runtime.Composable
-internal fun foundStopMarkers(f: StopFinder): List<MapMarker> = f.places.map { p ->
+internal fun foundStopMarkers(f: StopFinder, context: android.content.Context): List<MapMarker> = f.places.map { p ->
     val picked = p.id == f.pickedId
     MapMarker(
-        p.name, p.location, p.category, rating = p.rating, fuelPrice = p.fuelPrice, placeType = p.placeType, picked = picked,
+        p.name, p.location, p.category, rating = p.rating, fuelPrice = p.fuelPrice, placeType = p.placeType, picked = picked, placeId = p.id,
         // A picked place whose time is not known still stands out: its bubble waits with dots.
-        stopLabel = f.minutes(p)?.let { app.vela.ui.nav.stopMinutesText(it) } ?: if (picked) "…" else null,
+        stopLabel = f.minutes(p)?.let { app.vela.ui.nav.stopMinutesText(context, it) } ?: if (picked) "…" else null,
     )
 }
 
@@ -306,6 +310,6 @@ internal fun stopFrameOf(state: MapUiState): StopFrame? {
     if (f.places.isEmpty()) return null
     val ahead = RouteCorridor.ahead(state.activeRoute?.polyline.orEmpty(), state.nav.traveledM)
     val picked = f.picked
-    if (f.look == StopFinder.Look.ALL || picked == null) return StopFrame(StopFinder.frame(state.myLocation, ahead, f.places), cut = !f.framed)
+    if (f.look == StopFinder.Look.ALL || picked == null) return StopFrame(StopFinder.frame(state.myLocation, ahead, f.places, all = f.folded), cut = !f.framed || f.folded)
     return StopFrame(StopFinder.closeUp(ahead, picked.location), only = picked.location.takeIf { f.look == StopFinder.Look.TAPPED })
 }

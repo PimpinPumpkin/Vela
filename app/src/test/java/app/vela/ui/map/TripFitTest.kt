@@ -30,6 +30,19 @@ class TripFitTest {
         assertFalse(fit.moves(finished, 0, 300, 900))
     }
 
+    @Test fun `stops beside the road stay in the overview when the results list folds`() {
+        val fit = TripFit()
+        val stops = TripFit.boxOf(listOf(LatLng(38.52, -121.63), LatLng(38.60, -121.56)))
+        assertTrue(fit.moves(ends, 0, 0, 900))
+        val midway = TripFit.boxOf(listOf(LatLng(38.56, -121.63)))
+        assertTrue(fit.moves(ends, 0, 0, 900, midway)) // refit a panned trip on opening
+        assertFalse(fit.moves(ends, 0, 0, 900, midway))
+        assertTrue(fit.moves(ends, 0, 0, 900, stops))
+        assertTrue(fit.moves(ends, 0, 0, 0, stops))
+        assertEquals(stops.union(TripFit.boxOf(ends)), fit.framed)
+        assertFalse(fit.moves(ends, 0, 0, 0, stops))
+    }
+
     @Test fun `a line that leaves the framed box or needs far less of it is framed again`() {
         val fit = TripFit()
         assertTrue(fit.moves(ends, 0, 300, 900))
