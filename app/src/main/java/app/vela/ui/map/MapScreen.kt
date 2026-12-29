@@ -572,7 +572,12 @@ fun MapScreen(
         val me = state.myLocation ?: return@LaunchedEffect
         if (followMe && c.distanceTo(me) > 1_000.0) followMe = false
     }
-    val driveFollowing = followMe && !state.navigating && !resultsShown && state.selected == null &&
+    // Opening a place focuses that place instead of pulling back to the user; once open, tapping
+    // the locate button re-arms follow over the open place (matching Google Maps).
+    LaunchedEffect(state.selected?.id) {
+        if (state.selected != null) followMe = false
+    }
+    val driveFollowing = followMe && !state.navigating && !resultsShown &&
         !state.directionsOpen && !state.showSteps && !searchOpen && state.pickOnMap == null
     // The posted-limit ("Speed B") overlay is armed by ACTUAL MOTION, never by the bare browse map.
     // driveFollowing alone is true whenever you're just looking at the map (followMe defaults on), and
@@ -982,6 +987,7 @@ fun MapScreen(
     val onRecenter: () -> Unit = {
         if (hasLocation()) {
             followMe = true // re-arm free-drive follow: the locate tap means "track me again"
+            if (state.selected != null && !searchOpen) sheetPanTick++
             vm.recenter()
         } else {
             permLauncher.launch(
@@ -1185,7 +1191,7 @@ fun MapScreen(
             driveFollowing = driveFollowing,
             speedOverlayArmed = speedOverlayArmed,
             filteredResultIds = filteredResultIds,
-            cameraBottomInset = cameraBottomInset,
+            cameraBottomInset = if (placeSheetUp && !landscapeChrome && driveFollowing) (screenHeightPx * 0.14f).toInt() else cameraBottomInset,
             cameraLeftInset = cameraLeftInset,
             topCardBottomPx = topCardBottomPx,
             navBannerBottomPx = navBannerBottomPx,
