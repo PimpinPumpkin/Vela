@@ -149,7 +149,13 @@ internal fun withLiveTimes(t: TransitItinerary): TransitItinerary {
     val end = to + last * 60L
     val min = ((end - start + 30) / 60).toInt()
     if (min <= 0) return t
-    return t.copy(departureEpochSec = start, arrivalEpochSec = end, durationText = if (min < 60) "$min min" else "${min / 60} hr" + if (min % 60 > 0) " ${min % 60} min" else "")
+    return t.copy(
+        departureEpochSec = start,
+        arrivalEpochSec = end,
+        departureText = if (start != from) null else t.departureText,
+        arrivalText = if (end != to) null else t.arrivalText,
+        durationText = if (min < 60) "$min min" else "${min / 60} hr" + if (min % 60 > 0) " ${min % 60} min" else "",
+    )
 }
 
 /** When the first vehicle leaves; the trip's own departure is when the walk to it begins. Null without a time. */
