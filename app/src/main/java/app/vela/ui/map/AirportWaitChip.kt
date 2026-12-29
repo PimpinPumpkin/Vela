@@ -137,15 +137,35 @@ internal object AirportWaitChip {
     }
 
     private fun visibleAirports(map: MapLibreMap): List<Shown> {
-        val rendered = map.queryRenderedFeatures(RectF(0f, 0f, map.width, map.height), BASEMAP_LAYER)
+        val screen = RectF(0f, 0f, map.width, map.height)
         val seen = HashSet<String>()
-        return rendered.mapNotNull { f ->
-            val iata = AirportIdentity.registered(runCatching { f.getStringProperty("iata") }.getOrNull()) ?: return@mapNotNull null
-            if (!AirportWaits.repository.isSupported(iata) || !seen.add(iata)) return@mapNotNull null
-            val pt = f.geometry() as? Point ?: return@mapNotNull null
-            val name = runCatching { f.getStringProperty("name_en") ?: f.getStringProperty("name") }.getOrNull().orEmpty()
-            Shown(iata, pt.longitude(), pt.latitude(), name)
+        val out = ArrayList<Shown>()
+        val style = map.style
+        // Prefer Google's painted airport pin or selected airport pin when visible so the wait chip
+        // sits directly under the airport label rather than an offset basemap aerodrome_label.
+        val googleLayers = listOf("vela-selected-pin", "vela-ambient-pins", "vela-google-area")
+            .filter { style?.getLayer(it) != null }
+            .toTypedArray()
+        if (googleLayers.isNotEmpty()) {
+            val gRendered = runCatching { map.queryRenderedFeatures(screen, *googleLayers) }.getOrDefault(emptyList())
+            for (f in gRendered) {
+                val pt = f.geometry() as? Point ?: continue
+                val name = runCatching { f.getStringProperty("name") ?: f.getStringProperty("title") }.getOrNull()?.trim().orEmpty()
+                if (name.isEmpty()) continue
+                val iata = AirportIdentity.iataFor(name, category = null, lat = pt.latitude(), lng = pt.longitude()) ?: continue
+                if (!AirportWaits.repository.isSupported(iata) || !seen.add(iata)) continue
+                out += Shown(iata, pt.longitude(), pt.latitude(), name)
+            }
         }
+        val rendered = map.queryRenderedFeatures(screen, BASEMAP_LAYER)
+        for (f in rendered) {
+            val iata = AirportIdentity.registered(runCatching { f.getStringProperty("iata") }.getOrNull()) ?: continue
+            if (!AirportWaits.repository.isSupported(iata) || !seen.add(iata)) continue
+            val pt = f.geometry() as? Point ?: continue
+            val name = runCatching { f.getStringProperty("name_en") ?: f.getStringProperty("name") }.getOrNull().orEmpty()
+            out += Shown(iata, pt.longitude(), pt.latitude(), name)
+        }
+        return out
     }
 
     /** Draws the chips for [shown] that have a fresh figure; returns the content key so an unchanged frame is skipped. */

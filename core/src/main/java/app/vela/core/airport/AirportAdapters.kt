@@ -256,6 +256,46 @@ internal object PortlandParser {
     }
 }
 
+/** Tries [primary] first; if it returns null or all checkpoints have no data (e.g. CATSA "Not available"), falls back to [secondary]. */
+internal class FallbackAdapter(
+    private val primary: AirportAdapter,
+    private val secondary: AirportAdapter,
+) : AirportAdapter {
+    override val source: String get() = primary.source
+    override fun needsPage(iata: String): Boolean = primary.needsPage(iata) && secondary.needsPage(iata)
+    override suspend fun fetch(iata: String): AirportWait? {
+        val first = primary.fetch(iata)
+        if (first != null && !first.noData) return first
+        return secondary.fetch(iata) ?: first
+    }
+}
+
+/** Calgary International Airport (`yyc.com/en-us/flights/security-screening`) HTML table fallback when CATSA reports "Not available". */
+internal object YycParser {
+    private val ROW = Regex("""<tr\b[^>]*>(.*?)</tr>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val CELL = Regex("""<td\b[^>]*>(.*?)</td>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val TAG = Regex("""<[^>]*>""")
+    private val SPACES = Regex("""\s+""")
+
+    fun parse(html: String): List<Checkpoint> = ROW.findAll(html).mapNotNull { row ->
+        val cells = CELL.findAll(row.groupValues[1]).map {
+            SPACES.replace(TAG.replace(it.groupValues[1], " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace('\u00A0', ' '), " ").trim()
+        }.toList()
+        if (cells.size < 3 || cells[1].isEmpty()) return@mapNotNull null
+        val serves = cells[0].takeIf { it.isNotEmpty() }
+        val name = cells[1]
+        val w = WaitText.parse(cells[2])
+        val statusWord = cells.getOrNull(3)?.uppercase().orEmpty()
+        val hours = cells.getOrNull(4)?.takeIf { it.isNotEmpty() }
+        val status = when {
+            w?.closed == true || "CLOSED" in statusWord -> CheckpointStatus.CLOSED
+            w != null || "NORMAL" in statusWord || "BUSY" in statusWord -> CheckpointStatus.OPEN
+            else -> CheckpointStatus.UNKNOWN
+        }
+        Checkpoint(name = name, serves = serves, kind = CheckpointKind.SECURITY, minMinutes = w?.min, maxMinutes = w?.max, status = status, hours = hours)
+    }.toList()
+}
+
 /** The registry: IATA code to adapter. Add a source by adding a row; nothing is keyed to one city. */
 object AirportAdapters {
     fun default(
@@ -269,6 +309,12 @@ object AirportAdapters {
             CatsaParser::parse,
         )
         CATSA_SLUGS.keys.forEach { map[it] = catsa }
+        val yycDirect = KeyedUrlAdapter(
+            "yyc.com", fetcher, clock,
+            { if (it == "YYC") KeyedRequest.Get("https://www.yyc.com/en-us/flights/security-screening", mapOf("User-Agent" to "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", "Accept-Language" to "en-US,en;q=0.9")) else null },
+            YycParser::parse,
+        )
+        map["YYC"] = FallbackAdapter(catsa, yycDirect)
         fun single(iata: String, source: String, url: String, parse: (String) -> List<Checkpoint>) {
             map[iata] = UrlAdapter(source, fetcher, clock, { if (it == iata) url else null }, parse)
         }
