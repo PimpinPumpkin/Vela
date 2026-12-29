@@ -231,17 +231,18 @@ internal fun ScanIntro(
 private class HoloPaint(style: Style, private val dark: Boolean) {
     private val b3d = runCatching { style.getLayer("building-3d") as? FillExtrusionLayer }.getOrNull()
     private val opacity: PropertyValue<Float>? = b3d?.let { runCatching { it.fillExtrusionOpacity }.getOrNull() }
-    private val color: PropertyValue<String>? = b3d?.let { runCatching { it.fillExtrusionColor }.getOrNull() }
+    private val rawColor: PropertyValue<String>? = b3d?.let { runCatching { it.fillExtrusionColor }.getOrNull() }
+    private val color: PropertyValue<String>? = rawColor?.takeUnless { isScanCyan(it.value) }
+        ?: PropertyFactory.fillExtrusionColor(if (dark) "#26344A" else "#E6E2DC")
     private val opacityT: TransitionOptions? = b3d?.let { runCatching { it.fillExtrusionOpacityTransition }.getOrNull() }
     private val colorT: TransitionOptions? = b3d?.let { runCatching { it.fillExtrusionColorTransition }.getOrNull() }
     /** The engine's buildings are on screen (not over satellite pictures): the holograms stand in for them. */
     val shown = runCatching {
         b3d != null && b3d.visibility.value == "visible" && opacity?.isValue == true && (opacity.value ?: 0f) > 0f
     }.getOrDefault(false)
-    private val tint = shown && color?.isValue == true
+    private val tint = shown && rawColor?.isValue == true
     private val tintColor = if (dark) SCAN_CITY_NIGHT else SCAN_CITY_DAY
-    /** The tint as the layer reports it back (the getter normalizes colors, so compare like with like). */
-    private var tintRead: String? = null
+    private var tinted = false
 
     fun start() = runCatching {
         if (!shown) return@runCatching
@@ -250,7 +251,7 @@ private class HoloPaint(style: Style, private val dark: Boolean) {
         if (tint) {
             b3d?.fillExtrusionColorTransition = TransitionOptions(0, 0)
             b3d?.setProperties(PropertyFactory.fillExtrusionColor(tintColor))
-            tintRead = runCatching { b3d?.fillExtrusionColor?.value }.getOrNull()
+            tinted = true
         }
     }
 
@@ -278,15 +279,23 @@ private class HoloPaint(style: Style, private val dark: Boolean) {
             b3d?.fillExtrusionOpacityTransition = TransitionOptions(0, 0)
             b3d?.setProperties(opacity)
         }
-        if (tint && tintRead != null && b3d?.fillExtrusionColor?.value == tintRead) {
+        if (tinted && color != null) {
             b3d?.fillExtrusionColorTransition = TransitionOptions(0, 0)
-            b3d?.setProperties(color!!)
+            b3d?.setProperties(color)
+            tinted = false
         }
         // The transitions back to what they were, after the values are set (a set reads the
         // transition in force at the time of the set).
         opacityT?.let { b3d?.fillExtrusionOpacityTransition = it }
         colorT?.let { b3d?.fillExtrusionColorTransition = it }
     }
+}
+
+internal fun isScanCyan(colorValue: String?): Boolean {
+    val s = colorValue?.trim()?.lowercase() ?: return false
+    return s == SCAN_CITY_NIGHT.lowercase() || s == SCAN_CITY_DAY.lowercase() ||
+        s.startsWith("rgba(54, 216, 242") || s.startsWith("rgba(18, 178, 212") ||
+        s.startsWith("rgb(54, 216, 242") || s.startsWith("rgb(18, 178, 212")
 }
 
 /** One visible building's hologram: its footprint in local meters, base and top heights, the nearest
