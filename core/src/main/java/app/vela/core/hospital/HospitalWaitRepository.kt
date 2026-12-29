@@ -64,8 +64,8 @@ class HospitalWaitRepository(
     private suspend fun loadFeed(url: String, parse: (String) -> List<HospitalFeedEntry>): List<HospitalFeedEntry> {
         val now = nowMs()
         cache[url]?.takeIf { now - it.fetchedAtMs < CACHE_TTL_MS }?.let { return it.entries }
-        val body = withContext(Dispatchers.IO) {
-            runCatching {
+        val parsed = withContext(Dispatchers.IO) {
+            val body = runCatching {
                 val req = Request.Builder()
                     .url(url)
                     .header("User-Agent", "VelaMaps/1.0")
@@ -73,9 +73,9 @@ class HospitalWaitRepository(
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) null else resp.body?.string()
                 }
-            }.getOrNull()
+            }.getOrNull() ?: return@withContext null
+            parse(body)
         } ?: return cache[url]?.entries.orEmpty()
-        val parsed = parse(body)
         if (parsed.isNotEmpty()) cache[url] = CachedFeed(now, parsed)
         return parsed
     }
@@ -105,10 +105,10 @@ class HospitalWaitRepository(
                 p.lng < -95.15 && p.lat < 60.0 -> "MB"
                 p.lng < -79.5 && p.lat < 57.0 -> "ON"
                 p.lng < -74.3 && p.lat < 46.2 -> "ON"
-                p.lng < -64.0 && p.lat < 62.5 && p.lat > 44.9 -> "QC"
-                p.lng < -63.8 && p.lat in 44.5..48.1 -> "NB"
-                p.lng in -66.5..-59.5 && p.lat in 43.3..47.1 -> "NS"
                 p.lng in -64.5..-61.9 && p.lat in 45.9..47.1 -> "PE"
+                p.lng in -69.0..-63.8 && p.lat in 44.5..48.1 -> "NB"
+                p.lng in -66.5..-59.5 && p.lat in 43.3..47.1 -> "NS"
+                p.lng < -64.0 && p.lat < 62.5 && p.lat > 44.9 -> "QC"
                 p.lng >= -60.0 && p.lat in 46.5..55.0 -> "NL"
                 p.lat >= 60.0 && p.lng < -123.5 -> "YT"
                 p.lat >= 60.0 && p.lng < -102.0 -> "NT"
