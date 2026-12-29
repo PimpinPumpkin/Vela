@@ -3804,6 +3804,7 @@ private fun MapSurface(
         // to the route stayed at the corner while the car drove on.
         navMode = state.navigating && !navFree,
         navDriveMode = state.travelMode == app.vela.core.model.TravelMode.DRIVE,
+        navTraveledM = state.nav.traveledM,
         navLabelExclude = navLabelExclude,
         navUpcomingRoads = navUpcomingRoads,
         onNavRoadLatin = { vm.onNavRoadLatin(it) },

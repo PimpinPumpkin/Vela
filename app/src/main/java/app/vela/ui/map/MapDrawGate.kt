@@ -21,12 +21,13 @@ import org.maplibre.android.maps.renderer.MapRenderer
 
 // MapLibre requests extra frames for fades and label placement. After the frame is presented,
 // wait on the render queue for the next camera step, up to WAIT_STEPS so tiles still finish.
-// A feature query may block for that interval. Stamp the presentation time separately to
+// Let synchronous feature queries through. Stamp the presentation time separately to
 // absorb variations in draw time (SPEC 4.7, Frame rate).
 internal class MapDrawGate {
     private val lock = ReentrantLock()
     private val opened = lock.newCondition()
     private var pending = false // Only the latest camera step can be presented.
+    private var querying = false
     private var goNs = System.nanoTime()
     private var stepShowNs = 0L
 
@@ -131,11 +132,19 @@ internal class MapDrawGate {
         opened.signalAll()
     }
 
+    // Main thread only. The next step cannot arrive while this thread waits for the renderer.
+    // A query can land just before await() or during the wait. It never supplies a camera step.
+    fun <T> query(block: () -> T): T {
+        if (holdNs == 0L) return block()
+        lock.withLock { querying = true; opened.signalAll() }
+        return try { block() } finally { lock.withLock { querying = false } }
+    }
+
     // Count drawing time against the wait. A step that arrived during drawing is already pending.
     fun await() = lock.withLock {
         if (drawing) drew?.invoke(System.nanoTime() - goNs)
         try {
-            while (!pending) {
+            while (!pending && !querying) {
                 val left = goNs + holdNs - System.nanoTime()
                 if (holdNs == 0L || left <= 0L) break
                 opened.awaitNanos(left)

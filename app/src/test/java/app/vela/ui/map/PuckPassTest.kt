@@ -5,6 +5,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.distanceTo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -29,6 +30,37 @@ class PuckPassTest {
     }
 
     private val car = LatLng(38.5460, -121.7405)
+
+    @Test
+    fun returningToTheMapAcquiresTheCurrentLegOnceEvenWithoutACourse() {
+        val c = cum(outAndBack)
+        val puck = NavPuck().apply {
+            engaged = true
+            stoppedAt = start
+            kalman.update(14.0)
+            settleToM = 5.0
+        }
+        val traveled = c.last() - start.distanceTo(car)
+        // The old composition can run before collection delivers the latest location.
+        assertFalse(puck.resumeAt(start, 0.0))
+        assertFalse(puck.resumeAt(null, 0.0))
+        assertTrue(puck.resumeAt(car, traveled))
+        assertTrue(puck.jump && !puck.engaged && puck.settleToM.isNaN())
+        assertEquals(0.0, puck.kalman.speed, 0.0)
+        assertEquals(traveled, puck.progressM, 0.0)
+        val snap = snapToRouteWindowed(car, null, outAndBack, c, puck.targetM - 25, puck.targetM + 150)
+        assertEquals(traveled, snap!!.third, 0.01)
+        assertFalse(puck.resumeAt(car.copy(), traveled + 1))
+    }
+
+    @Test
+    fun aPausedDriveConsumesTheNewFixWithoutJumpingAgainWhenGuidanceResumes() {
+        val puck = NavPuck().apply { stoppedAt = start }
+        assertFalse(puck.takeResume(start))
+        assertTrue(puck.takeResume(car))
+        assertFalse(puck.jump)
+        assertFalse(puck.resumeAt(turn, 267.0))
+    }
 
     @Test
     fun theWindowIncludesBothEdgesEvenWithRepeatedVertices() {

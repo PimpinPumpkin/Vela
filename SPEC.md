@@ -4898,7 +4898,9 @@ raw fix. The per-frame loop (the nav ticker) is in `ui/map/VelaMapView.kt`.
   frames until the next label placement (300 ms, even without labels), and paint changes trigger
   300 ms of redraws. A 30 Hz camera drew 119 fps on a Pixel 8 Pro. A render-queue event waits for
   a front-of-main-queue message after MapLibre receives the move, timing out `WAIT_STEPS` (1.5)
-  steps from the last frame's start so tiles and fades still appear. Fall back to MapLibre pacing
+  steps from the last frame's start so tiles and fades still appear. A synchronous road-name,
+  route-piece or building query releases the wait while the main thread needs the renderer's
+  answer. The query requests no frame and leaves the camera step count alone. Fall back to MapLibre pacing
   outside followed or resting views, or if the private `MapView` renderer cannot be found by type.
 - `MapDrawGate.showAtNs` (`driveShowMs`) sets `eglPresentationTimeANDROID` to the first refresh at
   least one step plus `SHOW_MS` (16.6 ms) after the step's display frame, minus half a refresh.
@@ -5607,6 +5609,10 @@ is not ended by a drive that ends there. So:
 - The map's timer loops wait while the activity is stopped or the map is hidden
   (`MapHidden.awaitShown`): the cross-street callouts' pass (2 s) and progress (80 ms), the turn
   callout's side (150 ms), the building-overlay gate (4 s) and the painted-roads dial (2 s).
+- When the activity returns, the first new fix places the arrow on the leg guidance has reached.
+  The follow camera goes straight there, or to the current fix when guidance is paused or the car
+  is off the route. A pan or overview keeps its view. A visible picture-in-picture
+  window keeps following through a pause, since only a full stop interrupts the map.
 - `Stillness` (the accelerometer at rest test) and the speed-limit reader keep running with the
   screen off: guidance and the speeding alert read them.
 
@@ -5982,8 +5988,9 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
 
 Cross-street labels are points Vela places, not line-center labels on the basemap layer.
 
-- The pass runs once per 400 m of progress or when the upcoming turn targets change, never on a
-  short timer. A quantum is marked done only once something was placed.
+- Every 400 m or when the upcoming turn targets change, look for crossings. Wait for road
+  names to load. If none of those streets gets a label, retry up to four times at 2 s intervals.
+  While the camera is detached and the labels are hidden, save those retries for recentering.
 - The road being driven is never called out: the pass leaves out every road and route number the
   steps up to the current one entered, with the names each takes along its step without a turn
   (`Maneuver.renames`), and the street of the blue turn callout (`navLabelExcludeOf`). Names are

@@ -50,6 +50,33 @@ class MapDrawGateTest {
         renderer.join(2000)
     }
 
+    @Test fun `a synchronous query releases a waiting renderer without supplying a camera step`() {
+        val gate = MapDrawGate()
+        gate.hold(step * 100)
+        val steps = AtomicInteger()
+        gate.drew = { steps.incrementAndGet() }
+        val renderer = thread(isDaemon = true) { gate.await() }
+        Thread.sleep(50)
+        assertTrue(renderer.isAlive)
+        gate.query { renderer.join(1000) }
+        assertTrue(!renderer.isAlive)
+        // A wait that starts inside the query must also let the renderer answer.
+        assertTrue(ms { gate.query { gate.await() } } < 500)
+        assertEquals(0, steps.get())
+    }
+
+    @Test fun `a failed query restores pacing and preserves a pending step`() {
+        val gate = MapDrawGate()
+        gate.hold(step)
+        gate.open()
+        runCatching { gate.query { error("style changed") } }
+        val steps = AtomicInteger()
+        gate.drew = { steps.incrementAndGet() }
+        gate.await()
+        assertTrue(ms { gate.await() } >= 40)
+        assertEquals(1, steps.get())
+    }
+
     @Test fun `taking the gate away lets a waiting frame go`() {
         val gate = MapDrawGate()
         gate.hold(step * 100)

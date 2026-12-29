@@ -532,6 +532,8 @@ The camera steps 60 times a second, and 30 while the picture hardly moves, the p
 is a picture-in-picture window (`DriveFramePacer`). Every step draws the whole map, and a 120 Hz screen would have it draw twice as
 often for a road that moves a third of a pixel a frame. MapLibre asks itself for the frames in between
 all the same, so its render thread is held after each one until the camera steps again (`MapDrawGate`).
+The renderer can still answer questions about road names, route pieces and buildings while the
+camera waits for its next step.
 Each picture carries the time it is to be shown, a step's time and 17 ms after its step, so the gaps
 between pictures are even although some take longer to draw than others. The map also asks a faster
 screen to run at 60 Hz meanwhile, which makes every step a whole refresh and saves power.
