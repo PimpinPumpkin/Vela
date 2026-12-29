@@ -1787,6 +1787,7 @@ fun DirectionsPanel(
             // opens, so it's the active surface (else focus stays on the search bar behind it).
             // No-op under touch.
             val dirAutoFocus = rememberDpadAutoFocus()
+            val walkOnlyList = currentMode == TravelMode.TRANSIT && detail == null && transit.isNotEmpty() && transit.all(::isWalkOnlyTrip)
             if (detail != null) {
                 TransitDetailHeader(detail, dark, ink, dim, onBack = closeDetail)
             } else if (googleHeader) {
@@ -1798,8 +1799,10 @@ fun DirectionsPanel(
                         color = ink,
                         modifier = Modifier.weight(1f),
                     )
-                    RoundAction(Sym.Share, stringResource(R.string.place_share), dark, onClick = onShare)
-                    Spacer(Modifier.width(8.dp))
+                    if (!walkOnlyList) {
+                        RoundAction(Sym.Share, stringResource(R.string.place_share), dark, onClick = onShare)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     RoundAction(Sym.Close, stringResource(R.string.place_close_directions), dark, onClick = onClose)
                 }
                 Spacer(Modifier.height(10.dp))
@@ -2071,7 +2074,7 @@ fun DirectionsPanel(
             }
               }
                 if (detail != null) TransitTripBar(detail, destinationName, dark, ink, dim) { onStartTransit(detail) }
-                if (routes.isNotEmpty()) {
+                if (currentMode != TravelMode.TRANSIT && routes.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = startClick, modifier = Modifier.weight(1f)) {

@@ -158,18 +158,31 @@ private val CROWD_PATHS = listOf(
     "L27.98,16.12L27.98,12.76C27.98,10.93 25.28,9.63 21.69,9.31C23.1,10.23 24.03,11.4 24.03,12.76L24.03,16.12Z",
 )
 
-/** The pinned top of the detail page: the chain of walks and lines, and the button that returns to the list. */
+/** True when a transit list entry is a walk-only suggestion with no bus/rail/tram legs. */
+internal fun isWalkOnlyTrip(t: TransitItinerary): Boolean =
+    t.lines.isEmpty() && t.steps.none { it.line != null }
+
+/** The pinned top of the detail page: the chain of walks and lines (or "[walk] Walk" for a walk-only trip), and the button that returns to the list. */
 @Composable
 internal fun TransitDetailHeader(t: TransitItinerary, dark: Boolean, ink: Color, dim: Color, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { TransitChain(t, ink, dim, dark) }
+        if (isWalkOnlyTrip(t)) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Sym.DirectionsWalk, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.place_walk), style = TripType.line.copy(fontSize = 16.sp), color = dim)
+            }
+        } else {
+            Box(Modifier.weight(1f)) { TransitChain(t, ink, dim, dark) }
+        }
         Box(
             Modifier.padding(start = 8.dp, end = 12.dp).size(32.dp).clip(CircleShape).background(TripLook.chip(dark))
                 .dpadHighlight(CircleShape).clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) { Icon(Sym.Close, contentDescription = stringResource(R.string.settings_back), tint = ink, modifier = Modifier.size(21.7.dp)) }
     }
-    Box(Modifier.bleed(20.dp, 8.dp).fillMaxWidth().height(0.6.dp).background(if (dark) Color(0xFF3C4043) else Color(0xFFDEDEDE)))
+    if (!isWalkOnlyTrip(t)) {
+        Box(Modifier.bleed(20.dp, 8.dp).fillMaxWidth().height(0.6.dp).background(if (dark) Color(0xFF3C4043) else Color(0xFFDEDEDE)))
+    }
 }
 
 /** The timeline, the service alerts and the fare with the agency's phone, in the sheet's scrolling body. */
