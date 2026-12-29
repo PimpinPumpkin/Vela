@@ -4976,7 +4976,7 @@ class MapViewModel @Inject constructor(
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
         // An airport or a mall with no directory yet: only the reply for one place has it.
-        val wantsDirectory = p.directory == null && app.vela.core.model.PlaceDirectory.likelyHost(p.category)
+        val wantsDirectory = p.directory == null && (app.vela.core.model.PlaceDirectory.likelyHost(p.category) || app.vela.core.model.PlaceDirectory.likelyHost(p.name))
         val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2 && !wantsDirectory
         if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
@@ -4997,7 +4997,7 @@ class MapViewModel @Inject constructor(
             // A reply can carry the count and still lack popular times the place has (seen on the 4a).
             // With `searchPopularTimes` off that retries whenever popular times are missing; on, the
             // Search page fills them in, so only a stripped reply (no count) is retried.
-            fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null)
+            fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null) && (!wantsDirectory || f.directory != null)
             val fidKey = p.featureId
             val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, PlaceCacheDials.detailsMs()) }
             // Each reply is shown as it lands; only popular times wait on the retries.
