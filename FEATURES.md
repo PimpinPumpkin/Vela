@@ -7,6 +7,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - An open vector map from OpenStreetMap with buildings, house numbers, borders, highway shields and
   exit numbers.
+- The map's colors follow the zoom: streets are quiet in a wide view and stand out up close, fields
+  and campuses have their own tint, and railways have cross ties. A drive wears the same colors.
 - Roads draw at Google's widths: lines when zoomed out, near their real width from street zoom,
   with main roads wider than residential streets.
 - "Place icons on the map" draws businesses and landmarks from Vela data (open data, the default),
@@ -309,6 +311,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Pause holds the drive with no rerouting, voice or offers, and the map follows you as it does
   with no route. "Pause button on the navigation bar" moves it.
 - An overview button fits the rest of the route, and Re-center returns to the drive.
+- Move or zoom the map in a drive and it names a few streets beside the route, and farther out
+  neighborhoods and road shields, as Google Maps does. Re-center puts the drive's quiet map back.
 - The compass switches heading-up and north-up. "Start drives north-up" sets the default, and
   "Keep north up" holds every drive north-up.
 - "Navigation icon" is an arrow, a car, a UFO, a pirate ship or a rubber duck, with "Arrow size" and

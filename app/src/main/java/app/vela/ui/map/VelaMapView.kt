@@ -688,6 +688,10 @@ private fun hideOpenTwins(map: MapLibreMap, style: Style, pois: List<MapMarker>,
  *  poi tiers follow (user drive 2026-09-16: every business along the route drew, labels sat on
  *  the road, and the frame rate fell apart on an off-ramp). Set by the nav declutter effect. */
 private var placesNavFuelOnly = false
+
+/** A drive whose map is moved or zoomed by hand: its parks are named too ([HandNamesEffect] does the rest). */
+private var driveByHand = false
+
 /** Drive nav with "tap places while driving" on: the layer widens from fuel-only to the groups you
  *  would actually divert for, so there is something to tap. Still no dots and still the icon budget. */
 private var placesNavDriveSet = false
@@ -749,7 +753,7 @@ private fun applyOpenPlacesHidden(style: Style) {
     else Expression.not(Expression.`in`(Expression.coalesce(Expression.get("group"), Expression.literal("")), Expression.literal(MapViewModel.CIVIC_GROUPS.toTypedArray<Any>())))
     val idFilter: Expression? = listOfNotNull(byId, civic).let { if (it.isEmpty()) null else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     val fuel = Expression.eq(Expression.get("group"), Expression.literal("fuel"))
-    val modeFilter = when {
+    val driveSet = when {
         // In nav the same block budget is too generous: at speed every icon is placement work on a
         // moving camera, so the drive set takes only the best few per block (user 2026-09-17: the 4a
         // dropped frames with the tap-places set on).
@@ -760,6 +764,8 @@ private fun applyOpenPlacesHidden(style: Style) {
         placesNavFuelOnly -> fuel
         else -> null
     }
+    // A drive's map moved by hand names its parks as well.
+    val modeFilter = driveSet?.let { if (driveByHand) Expression.any(it, Expression.eq(Expression.get("group"), Expression.literal("park"))) else it }
     val iconFilter = listOfNotNull(idFilter, modeFilter)
         .let { if (it.isEmpty()) Expression.literal(true) else if (it.size == 1) it[0] else Expression.all(*it.toTypedArray()) }
     runCatching {
@@ -1137,7 +1143,9 @@ fun VelaMapView(
     val drawRemove = rememberUpdatedState(onDrawRemove)
     val addrLabelTap = rememberUpdatedState(onAddressLabelTap)
     val navPanned = rememberUpdatedState(onNavPanned)
-    val zoomOverride = rememberUpdatedState(onNavZoomOverride)
+    // A pinch holds the drive's camera at its own zoom: with a pan, the map is moved by hand.
+    val navPinched = remember { mutableStateOf(false) }
+    val zoomOverride = rememberUpdatedState<(Boolean) -> Unit> { navPinched.value = it; onNavZoomOverride(it) }
     val puckScreenCb = rememberUpdatedState(onPuckScreen)
     // Last reported puck screen position, so the label is not re-laid-out 60x a second: the
     // follow camera holds the puck at essentially ONE screen spot, so this fires a handful of
@@ -2053,6 +2061,18 @@ fun VelaMapView(
         // Water names along a line read level while driving, so they cannot flip (DriveWaterLabels).
         runCatching { DriveWaterLabels.apply(style, driveLive && navDriveMode) }
     }
+    // Dial driveHandNames 0 keeps the drive's quiet map when it is moved.
+    // Suppressed while search-along-route pins or a stop offer are on screen so road labels do not sit across result price pills.
+    val movedByHand = driveLive && navDriveMode && (!navFollowing || navPinched.value) &&
+        markers.isEmpty() && candidatePin == null && app.vela.ui.AppTune.on("driveHandNames", true)
+    LaunchedEffect(movedByHand, styleRef) {
+        driveByHand = movedByHand
+        styleRef?.let { runCatching { applyOpenPlacesHidden(it) } }
+    }
+    HandNamesEffect(
+        mapRef, styleRef, movedByHand, driveLive && navDriveMode, routePolyline, darkTheme, styleRef?.let(::basemapSrc),
+        listOf(NAV_ROADLABEL_LAYER, NAV_ROADLABEL_MINOR_LAYER, NAV_ROADLABEL_FADE_LAYER),
+    )
 
     // Open building-footprint overlays (Microsoft, ODbL — PMTiles): render each region's footprints in a fill
     // layer BENEATH the OSM `building` layer, so it only fills GAPS where OSM is thin (a suburb the Microsoft→OSM
@@ -2119,14 +2139,13 @@ fun VelaMapView(
             classic && darkTheme -> "#383d45" // == applyClassicDark building
             classic -> "#dde1e7"              // == applyClassicLight building
             contrast && darkTheme -> CONTRAST_DARK.building
-            darkTheme -> MODERN_DARK.building
-            else -> "#e2e3e9"                 // == applyLight building
+            else -> MapGround.buildingFill(darkTheme)
         }
         val line = when {
             classic && darkTheme -> "#464c56"
             contrast && darkTheme -> CONTRAST_DARK.buildingLine
-            darkTheme -> MODERN_DARK.buildingLine
-            else -> "#c4c9d1" // classic-light + modern-light share this outline
+            classic -> "#c4c9d1"
+            else -> MapGround.buildingEdge(darkTheme)
         }
         val below = runCatching { MapLayerOrder.buildingOverlay(StyleStack(style)) }.getOrNull() ?: MapLayerOrder.Slot.Top // beneath OSM buildings so they win wherever OSM has them
         prefetchStreamed(buildingOverlays)
@@ -2550,7 +2569,7 @@ fun VelaMapView(
                             ),
                         ),
                         PropertyFactory.circleStrokeWidth(1.2f),
-                        PropertyFactory.circleStrokeColor(if (darkTheme) "#162640" else "#f8f7f7"),
+                        PropertyFactory.circleStrokeColor(if (darkTheme) DarkGround.LAND else LightGround.LAND),
                         PropertyFactory.circleOpacity(
                             Expression.step(
                                 Expression.zoom(),
@@ -3521,6 +3540,9 @@ fun VelaMapView(
             val st = styleRef
             if (st != null && st === hiddenOn && st.isFullyLoaded) hiddenForOverview.forEach { id ->
                 runCatching { st.getLayer(id)?.setProperties(PropertyFactory.visibility(Property.VISIBLE)) }
+            }
+            if (st != null && st.isFullyLoaded && navModeHolder.value && !driveByHand) runCatching {
+                handLayers(st, false, 0.0, listOf(NAV_ROADLABEL_LAYER, NAV_ROADLABEL_MINOR_LAYER, NAV_ROADLABEL_FADE_LAYER))
             }
         }
     }
@@ -6504,7 +6526,7 @@ fun VelaMapView(
             val classic = app.vela.ui.MapColors.classic()
             val land = when {
                 amoled || satelliteOn -> 0xFF000000
-                darkTheme -> if (classic) 0xFF2B2F36 else if (app.vela.ui.MapColors.contrast()) 0xFF293A4C else 0xFF162640
+                darkTheme -> if (classic) 0xFF2B2F36 else if (app.vela.ui.MapColors.contrast()) 0xFF293A4C else 0xFF1C2A40
                 else -> if (classic) 0xFFF2F1EE else 0xFFF8F7F7
             }
             if (a > 0f) drawRect(androidx.compose.ui.graphics.Color(land), alpha = a)
@@ -6598,6 +6620,7 @@ private fun ensureLayers(style: Style, painted: Boolean) {
         // on every style load (review 2026-07-11).
         if (style.getLayer("road_area_pattern") != null) style.addLayerAbove(plaza, "road_area_pattern")
     }
+    if (twins) runCatching { MapGround.addLayers(style, basemapSrc(style) ?: "openmaptiles") }
     // Sports fields (pitch/playground/track/stadium) get their own accent fill - the Google
     // app tints them a touch lighter than the surrounding park (dark #0d4956 vs #0d3847,
     // sampled on the P9 side-by-side 2026-07-11). Drawn above the vegetation fills.
@@ -10017,31 +10040,19 @@ private fun widenStreets(style: StyleLayers) {
     }
 }
 
-/** Road edges (2026-10-03), as Google's NAVIGATION map draws them (sampled on the 4a in a Davis
- *  interchange by day and a Dubai one by night; Google's browse map has none). By day each road
- *  gets a darker shade of its OWN fill, stronger on freeways and their ramps (local fill #abb5c5 /
- *  edge #969fb0, freeway #7c8ba7 / #54638b in Google's); by night every road gets a near-black
- *  edge. The modern palettes used to draw casings in the land color, so roads had no edge and the
- *  two halves of a divided road ran together. Dial `roadEdge` 0 turns it off. */
-private val EDGE_MOTORWAY = listOf("road_motorway_casing", "road_motorway_link_casing", "bridge_motorway_casing", "bridge_motorway_link_casing")
-private val EDGE_STREET = listOf("road_trunk_primary_casing", "bridge_trunk_primary_casing",
-    "road_secondary_tertiary_casing", "bridge_secondary_tertiary_casing",
-    "road_minor_casing", "road_link_casing", "bridge_street_casing", "bridge_link_casing")
-private val EDGE_SERVICE = listOf("road_service_track_casing", "bridge_service_track_casing")
-
+/** Road edges: each road's outline in a darker shade of its own fill by day and near black by night, so the two halves of a
+ *  divided road do not run together. Colors and zooms are [MapGround]'s. Dial `roadEdge` 0 turns them off. */
 private fun roadEdgesOn() = app.vela.ui.AppTune.value("roadEdge", 1.0) > 0.0
 
-private fun applyRoadEdges(style: StyleLayers, dark: Boolean) {
-    if (!roadEdgesOn()) return
-    fun paint(ids: List<String>, color: String) = ids.forEach { style.getLayer(it)?.setProperties(PropertyFactory.lineColor(color)) }
-    if (dark) {
-        paint(EDGE_MOTORWAY + EDGE_STREET + EDGE_SERVICE, "#07090e")
-    } else {
-        paint(EDGE_MOTORWAY, "#5e75a0")   // fill #8aa4c0
-        paint(EDGE_STREET, "#94a1af")     // fill #aab9c9
-        paint(EDGE_SERVICE, "#8593a2")    // fill #9bacbc
-    }
+/** The Modern look's ground by zoom ([MapGround]), for browsing and a drive alike; the other looks keep their palette's flat colors. */
+private fun paintGround(style: StyleLayers, dark: Boolean, amoled: Boolean) {
+    if (modernGround(dark, amoled)) MapGround.paint(style, dark, edges = roadEdgesOn() && !app.vela.ui.MapColors.contrast())
+    else MapGround.plain(style, dark || amoled)
 }
+
+/** Whether [MapGround]'s colors are the ones in use: Modern, and Contrast by day. */
+private fun modernGround(dark: Boolean, amoled: Boolean): Boolean =
+    !amoled && !app.vela.ui.MapColors.classic() && !(dark && app.vela.ui.MapColors.contrast())
 
 /** The per-theme colors of Vela's own symbol and dot layers, on every look. */
 private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Boolean) {
@@ -10057,7 +10068,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
             PropertyFactory.textHaloColor(if (amoled) "#000000" else if (dark) "#11161C" else "#FFFFFF"),
         )
         (l as? CircleLayer)?.setProperties(
-            PropertyFactory.circleStrokeColor(if (amoled) "#000000" else if (dark) "#162640" else "#f8f7f7"),
+            PropertyFactory.circleStrokeColor(if (amoled) "#000000" else if (dark) DarkGround.LAND else LightGround.LAND),
         )
     }
     // Canonical GTFS stop names take the TRANSIT category color per theme - blue in light,
@@ -10078,7 +10089,7 @@ private fun applyVelaLayerColors(style: StyleLayers, dark: Boolean, amoled: Bool
     )
     // The mini-dot tier wears a land-colored ring so dots read as crisp beads per theme.
     (style.getLayer(AMBIENT_DOT_LAYER) as? CircleLayer)?.setProperties(
-        PropertyFactory.circleStrokeColor(if (dark) "#162640" else "#f8f7f7"),
+        PropertyFactory.circleStrokeColor(if (dark) DarkGround.LAND else LightGround.LAND),
     )
 }
 
@@ -10112,7 +10123,7 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     }
     applyWaterLabels(style, dark || amoled)
     widenStreets(style)
-    if (!classic && !contrast && !amoled) applyRoadEdges(style, dark)
+    paintGround(style, dark, amoled)
     // Country and city names in the reader's language (issue #598). Here rather than in the four
     // palette functions: the text does not change with the colors, and a language change recreates
     // the activity, which reloads the style and runs this again.
@@ -10120,14 +10131,12 @@ internal fun applyMapTheme(style: StyleLayers, dark: Boolean, amoled: Boolean = 
     PoiIcons.applyToLiberty(style, dark || amoled)
     applyVelaLayerColors(style, dark, amoled)
     // Hide Liberty's dashed clutter that Google doesn't draw: footpaths/sidewalks,
-    // park outlines, and the railroad cross-tie hatching (the solid rail line stays). All
-    // read as weird stray dashes.
+    // park outlines, and the cross ties of a transit tunnel. All read as weird stray dashes.
+    // [MapGround] has the other rails' ties.
     listOf(
         "road_path_pedestrian", "bridge_path_pedestrian", "bridge_path_pedestrian_casing", "tunnel_path_pedestrian",
         "park_outline",
-        "road_major_rail_hatching", "road_transit_rail_hatching",
-        "bridge_major_rail_hatching", "bridge_transit_rail_hatching",
-        "tunnel_major_rail_hatching", "tunnel_transit_rail_hatching",
+        "tunnel_transit_rail_hatching",
     ).forEach { style.getLayer(it)?.setProperties(PropertyFactory.visibility(Property.NONE)) }
     // Path NAMES only for the paths that are drawn (issue #655, 2026-10-04). Liberty names every
     // class=path way, footways and indoor corridors included, while the lines above are hidden and
@@ -10328,27 +10337,7 @@ internal fun applyLight(style: StyleLayers) {
     style.getLayer("landuse_school")?.setProperties(PropertyFactory.fillColor("#f0eded"), PropertyFactory.fillOpacity(1f))
     style.getLayer("vela-trails")?.setProperties(PropertyFactory.lineColor("#7fcdb0")) // sampled
     style.getLayer("vela-bikeroutes")?.setProperties(PropertyFactory.lineColor("#007b8b")) // Google's bike teal (light)
-    // Roads: the app uses ONE blue-gray fill for streets and arterials alike, a deeper
-    // blue for motorways, a darker tier for driveways, and NO visible casings (they
-    // fade into the land, same rule as dark). All sampled.
-    listOf("road_motorway", "road_motorway_link", "bridge_motorway", "bridge_motorway_link").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor("#8aa4c0"))
-    }
-    listOf("road_trunk_primary", "bridge_trunk_primary",
-        "road_secondary_tertiary", "bridge_secondary_tertiary",
-        "road_minor", "road_link", "bridge_street", "bridge_link").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor("#aab9c9"))
-    }
-    listOf("road_service_track", "bridge_service_track").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor("#9bacbc"))
-    }
-    listOf("road_motorway_casing", "road_motorway_link_casing", "bridge_motorway_casing", "bridge_motorway_link_casing",
-        "road_trunk_primary_casing", "bridge_trunk_primary_casing",
-        "road_secondary_tertiary_casing", "bridge_secondary_tertiary_casing",
-        "road_minor_casing", "road_link_casing", "road_service_track_casing",
-        "bridge_street_casing", "bridge_link_casing", "bridge_service_track_casing").forEach {
-        style.getLayer(it)?.setProperties(PropertyFactory.lineColor(land))
-    }
+    // Roads, their edges, land, water, greens, blocks and rails: [MapGround], by zoom.
     // Terrain relief: a soft warm-gray shadow, subtle so hills read as depth, not dirt.
     style.getLayer(HILLSHADE_LAYER)?.setProperties(
         PropertyFactory.hillshadeExaggeration(0.32f),
@@ -10369,15 +10358,14 @@ internal class DarkPalette(
     val hillShadow: String, val hillHighlight: String, val hillExaggeration: Float,
 )
 
-/** Modern dark: every value pixel-sampled from the Google app on a Pixel 9, 2026-07-11 (land
- *  #162640, water #000d2a, vegetation #0d3847, buildings #1c3b69 with a #2e3d6d edge, minor roads
- *  #3d5a77, service roads a darker #2a4056, arterials and motorways #476789). */
+/** Modern dark. [MapGround] paints the ground, roads and buildings over these by zoom; the rest (labels, trails, airports,
+ *  relief) and AMOLED, which starts from here, use them as they are. */
 internal val MODERN_DARK = DarkPalette(
-    land = "#162640", water = "#000d2a", green = "#0d3847", pitch = "#0d4956",
-    minor = "#3d5a77", service = "#2a4056", major = "#476789", motorway = "#476789",
-    building = "#1c3b69", buildingLine = "#2e3d6d",
-    other = "#2a3546", commercial = "#1c2638", plaza = "#2a3546",
-    label = "#c3cad6", halo = "#1a2230", trails = "#167055", bike = "#1f8f9c",
+    land = DarkGround.LAND, water = DarkGround.WATER, green = DarkGround.PARK, pitch = DarkGround.PITCH,
+    minor = DarkGround.STREET, service = DarkGround.STREET, major = DarkGround.HIGHWAY, motorway = DarkGround.HIGHWAY,
+    building = DarkGround.BUILDING, buildingLine = DarkGround.BUILDING_EDGE,
+    other = DarkGround.CAMPUS, commercial = "#1c2638", plaza = DarkGround.PLAZA,
+    label = "#c3cad6", halo = DarkGround.LAND, trails = "#167055", bike = "#1f8f9c",
     hillShadow = "#0a1018", hillHighlight = "#3a4a68", hillExaggeration = 0.45f,
 )
 

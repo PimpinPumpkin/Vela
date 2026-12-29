@@ -99,10 +99,10 @@ object MapLayerOrder {
 
     /** Bottom to top. */
     val GROUPS: List<Group> = listOf(
-        Group("background", 0, setOf("background", "natural_earth")),
+        Group("background", 0, setOf("background", MapGround.FAR_LAYER, "natural_earth")),
         Group(
             "land", 10,
-            setOf("park", "park_outline", "vela-wetland", "vela-pitch", "vela-commercial"),
+            setOf("park", "park_outline", "vela-wetland", "vela-pitch", "vela-commercial") + MapGround.LAYERS,
             listOf("landuse", "landcover"),
         ),
         Group("water", 10, setOf("water", "water-intermittent"), listOf("waterway")),
@@ -160,7 +160,7 @@ object MapLayerOrder {
         Group("basemap places", 100, setOf("vela-osm-parking"), listOf("poi")),
         Group(
             "road names", 110,
-            setOf("highway-name-path", "highway-name-minor", "highway-name-major", "highway_name_other", "highway_name_motorway"),
+            setOf("highway-name-path", "highway-name-minor", "highway-name-major", "highway_name_other", "highway_name_motorway", "vela-hand-names", "vela-hand-parks"),
         ),
         Group("shields", 115, BASEMAP_SHIELDS.toSet()),
         Group("exit numbers", 115, setOf(EXIT_SHIELD)),
