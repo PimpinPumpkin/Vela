@@ -5195,6 +5195,9 @@ unit without Android Auto. `DrivingMode.on` (`ui/DrivingMode.kt`) is memory only
   parameter from `MapScreen`.
 - The browse follow flag is `FollowMe.on` (a holder, not a `MapScreen` local), so the mode's
   locate button re-arms it as the browse locate button does; with no permission the tap asks.
+  Follow and heading-follow also run when the user taps the locate button with a place sheet open
+  (minimizing the sheet's camera inset while following, and clearing follow when a new place is
+  selected).
 - A place or a route picked from search runs as usual: the chrome hides behind the sheet, the
   route picker and the drive, and the mode is still on when they close, so a drive that ends
   returns to it. The X is the only way out; Back behaves as on the bare map.
