@@ -107,6 +107,8 @@ object DriveAlerts {
             speeding = SpeedingAlert.on.value,
             speedCameras = SpeedCams.on.value && SpeedCamWarn.on.value,
             plateCameras = FlockNavAlert.any,
+            speedCameraLeadM = CameraAlertDistance.speedCamLeadM(),
+            plateCameraLeadM = CameraAlertDistance.flockLeadM(),
         )
         val limit = if (!fromCar) phoneLimitKmh else if (mode != AheadAlerts.Mode.OFF && wants.speeding) carLimit(here) else null
         val route = ns.route?.polyline?.takeIf { mode == AheadAlerts.Mode.ROUTED && it.size >= 2 }?.let { poly ->
@@ -140,7 +142,7 @@ object DriveAlerts {
             }.onSuccess { (cams, plates) ->
                 core.scanned(scan, cams, plates, android.os.SystemClock.elapsedRealtime())
                 if (cams.isNotEmpty() || plates.isNotEmpty()) {
-                    android.util.Log.i(TAG, "${cams.size} speed camera(s), ${plates.size} plate camera(s) within ${AheadAlerts.AHEAD_M.toInt()} m ahead")
+                    android.util.Log.i(TAG, "${cams.size} speed camera(s), ${plates.size} plate camera(s) within ${scan.aheadM.toInt()} m ahead")
                 }
             }.onFailure { core.scanFailed(scan) }
         }

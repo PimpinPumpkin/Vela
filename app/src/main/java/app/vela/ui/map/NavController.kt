@@ -1598,6 +1598,7 @@ internal class NavController(
         if (routeFlockMeters.isEmpty() || !app.vela.ui.FlockNavAlert.any) return
         val i = app.vela.core.nav.CameraAlerts.due(
             routeFlockMeters, ns.nav.traveledM, (_state.value.mySpeed ?: 0f).toDouble(), alertedFlock,
+            customLeadM = app.vela.ui.CameraAlertDistance.flockLeadM(),
         ) ?: return
         alertedFlock = alertedFlock + i
         val msg = appContext.getString(
@@ -1791,6 +1792,7 @@ internal class NavController(
         if (!app.vela.ui.SpeedCams.on.value || !app.vela.ui.SpeedCamWarn.on.value) return
         val i = app.vela.core.nav.CameraAlerts.due(
             routeCamMeters, ns.nav.traveledM, (_state.value.mySpeed ?: 0f).toDouble(), spokenCams,
+            customLeadM = app.vela.ui.CameraAlertDistance.speedCamLeadM(),
         ) ?: return
         spokenCams = spokenCams + i
         android.util.Log.i("VelaSpeedCam", "warning ${i + 1} of ${routeCamMeters.size}")

@@ -85,4 +85,20 @@ class CameraAlertsTest {
         assertEquals(null, CameraAlerts.dueKeyed(scan1, 0.0, 1.0, emptySet()))
         assertEquals(null, CameraAlerts.dueKeyed(emptyList(), 0.0, 20.0, emptySet()))
     }
+
+    @Test fun `custom lead overrides dynamic distance when positive`() {
+        // At 10 m/s dynamic lead is 150 m; a 500 m override triggers from 500 m out.
+        assertNull(CameraAlerts.due(cams, traveledM = 450.0, speedMps = 10.0, spoken = emptySet(), customLeadM = 500.0))
+        assertEquals(0, CameraAlerts.due(cams, traveledM = 550.0, speedMps = 10.0, spoken = emptySet(), customLeadM = 500.0))
+        // Still silent while stationary and still ignores cameras already behind.
+        assertNull(CameraAlerts.due(cams, traveledM = 900.0, speedMps = 0.5, spoken = emptySet(), customLeadM = 500.0))
+        assertNull(CameraAlerts.due(cams, traveledM = 1_100.0, speedMps = 10.0, spoken = emptySet(), customLeadM = 500.0))
+        // Zero or negative falls back to dynamic lead (150 m at 10 m/s).
+        assertNull(CameraAlerts.due(cams, traveledM = 700.0, speedMps = 10.0, spoken = emptySet(), customLeadM = 0.0))
+        assertEquals(0, CameraAlerts.due(cams, traveledM = 860.0, speedMps = 10.0, spoken = emptySet(), customLeadM = 0.0))
+        // Keyed variant honors customLeadM too.
+        val scan = listOf("a" to 450.0)
+        assertNull(CameraAlerts.dueKeyed(scan, 0.0, 10.0, emptySet()))
+        assertEquals("a", CameraAlerts.dueKeyed(scan, 0.0, 10.0, emptySet(), customLeadM = 500.0))
+    }
 }

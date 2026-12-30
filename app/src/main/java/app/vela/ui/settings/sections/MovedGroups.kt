@@ -4,6 +4,7 @@ import app.vela.ui.icons.Sym
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +13,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,9 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.vela.R
+import app.vela.ui.dpadClickable
+import app.vela.ui.dpadFieldEscape
 import app.vela.ui.dpadHighlight
 import app.vela.ui.dpadRowSibling
 import app.vela.ui.settings.GroupDivider
@@ -47,6 +56,7 @@ import app.vela.ui.settings.ToggleRow
 @Composable
 internal fun CameraSettingsGroup() {
     val context = LocalContext.current
+    var editing by remember { mutableStateOf<CameraDistanceTarget?>(null) }
     SettingsGroup(title = stringResource(R.string.settings_cameras_group)) {
         ToggleRow(
             label = stringResource(R.string.settings_flock),
@@ -73,6 +83,13 @@ internal fun CameraSettingsGroup() {
                 onCheckedChange = { app.vela.ui.SpeedCamWarn.set(context, it) },
                 hint = stringResource(R.string.settings_speed_cam_warn_hint),
             )
+            if (app.vela.ui.SpeedCamWarn.on.value) {
+                CameraDistanceRow(
+                    label = stringResource(R.string.settings_speed_cam_distance),
+                    meters = app.vela.ui.CameraAlertDistance.speedCamMeters.intValue,
+                    onClick = { editing = CameraDistanceTarget.SPEED },
+                )
+            }
         }
         GroupDivider()
         ToggleRow(
@@ -106,6 +123,170 @@ internal fun CameraSettingsGroup() {
             onCheckedChange = { app.vela.ui.FlockNavAlert.setVoice(context, it) },
             hint = stringResource(R.string.settings_flock_nav_voice_hint),
         )
+        if (app.vela.ui.FlockNavAlert.any) {
+            CameraDistanceRow(
+                label = stringResource(R.string.settings_flock_distance),
+                meters = app.vela.ui.CameraAlertDistance.flockMeters.intValue,
+                onClick = { editing = CameraDistanceTarget.FLOCK },
+            )
+        }
+    }
+
+    editing?.let { target ->
+        val title = stringResource(
+            when (target) {
+                CameraDistanceTarget.SPEED -> R.string.settings_speed_cam_distance
+                CameraDistanceTarget.FLOCK -> R.string.settings_flock_distance
+            },
+        )
+        val current = when (target) {
+            CameraDistanceTarget.SPEED -> app.vela.ui.CameraAlertDistance.speedCamMeters.intValue
+            CameraDistanceTarget.FLOCK -> app.vela.ui.CameraAlertDistance.flockMeters.intValue
+        }
+        CameraDistancePickerDialog(
+            title = title,
+            currentMeters = current,
+            onDismiss = { editing = null },
+            onSelect = { meters ->
+                when (target) {
+                    CameraDistanceTarget.SPEED -> app.vela.ui.CameraAlertDistance.setSpeedCam(context, meters)
+                    CameraDistanceTarget.FLOCK -> app.vela.ui.CameraAlertDistance.setFlock(context, meters)
+                }
+                editing = null
+            },
+        )
+    }
+}
+
+private enum class CameraDistanceTarget { SPEED, FLOCK }
+
+@Composable
+private fun CameraDistanceRow(label: String, meters: Int, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .settingsAnchor(label)
+            .dpadHighlight(RoundedCornerShape(10.dp))
+            .dpadClickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.settings_camera_distance_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        val summary = if (meters <= 0) {
+            stringResource(R.string.settings_camera_distance_dynamic_short)
+        } else {
+            app.vela.ui.formatDistance(meters.toDouble())
+        }
+        Text(
+            summary,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun CameraDistancePickerDialog(
+    title: String,
+    currentMeters: Int,
+    onDismiss: () -> Unit,
+    onSelect: (Int) -> Unit,
+) {
+    val isPreset = currentMeters == app.vela.ui.CameraAlertDistance.DYNAMIC ||
+        currentMeters in app.vela.ui.CameraAlertDistance.PRESET_METERS
+    var selectedMeters by remember { mutableIntStateOf(currentMeters) }
+    var showCustomInput by remember { mutableStateOf(!isPreset) }
+    var customText by remember { mutableStateOf(if (!isPreset) currentMeters.toString() else "") }
+
+    app.vela.ui.VelaDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        confirmText = stringResource(android.R.string.ok),
+        onConfirm = {
+            if (showCustomInput) {
+                val parsed = customText.trim().toIntOrNull()?.coerceIn(
+                    app.vela.ui.CameraAlertDistance.MIN_CUSTOM_M,
+                    app.vela.ui.CameraAlertDistance.MAX_CUSTOM_M,
+                )
+                onSelect(parsed ?: selectedMeters)
+            } else {
+                onSelect(selectedMeters)
+            }
+        },
+        dismissText = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            val dynamicLabel = stringResource(
+                R.string.settings_camera_distance_dynamic,
+                app.vela.ui.formatDistance(app.vela.core.nav.CameraAlerts.MIN_LEAD_M),
+                app.vela.ui.formatDistance(app.vela.core.nav.CameraAlerts.MAX_LEAD_M),
+            )
+            val options = buildList {
+                add(app.vela.ui.CameraAlertDistance.DYNAMIC to dynamicLabel)
+                app.vela.ui.CameraAlertDistance.PRESET_METERS.forEach { m ->
+                    add(m to app.vela.ui.formatDistance(m.toDouble()))
+                }
+            }
+            options.forEach { (m, label) ->
+                DistanceOptionRow(
+                    label = label,
+                    selected = !showCustomInput && selectedMeters == m,
+                    onClick = {
+                        selectedMeters = m
+                        showCustomInput = false
+                    },
+                )
+            }
+            DistanceOptionRow(
+                label = stringResource(R.string.settings_camera_distance_custom),
+                selected = showCustomInput,
+                onClick = { showCustomInput = true },
+            )
+            if (showCustomInput) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = customText,
+                    onValueChange = { customText = it.filter { ch -> ch.isDigit() }.take(4) },
+                    label = {
+                        Text(
+                            stringResource(
+                                R.string.settings_camera_distance_custom_prompt,
+                                app.vela.ui.CameraAlertDistance.MIN_CUSTOM_M,
+                                app.vela.ui.CameraAlertDistance.MAX_CUSTOM_M,
+                            ),
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).dpadHighlight().dpadFieldEscape(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DistanceOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .dpadHighlight(RoundedCornerShape(10.dp))
+            .dpadClickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

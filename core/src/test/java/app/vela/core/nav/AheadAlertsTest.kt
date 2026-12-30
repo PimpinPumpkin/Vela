@@ -267,6 +267,18 @@ class AheadAlertsTest {
         assertEquals(AheadAlerts.Mode.OFF, mode(nav = true))
     }
 
+    @Test fun `custom camera lead extends look ahead beyond default and fires early`() {
+        val cam = north(2_000.0)
+        val rig = Rig(plates = listOf(cam))
+        val customWants = cameras.copy(plateCameraLeadM = 1_500.0)
+        for (i in 0..45) rig.feed(i, fix(i, speed = 15.0), AheadAlerts.Mode.FREE, customWants)
+        assertEquals(1, rig.fired.size)
+        val (i, alert) = rig.fired.single()
+        assertEquals(AheadAlerts.Alert.PlateCameras(1), alert)
+        val ahead = fix(i).at.distanceTo(cam)
+        assertTrue("announced $ahead m ahead with 1500 m lead", ahead in 1_450.0..1_505.0)
+    }
+
     private fun <T> assertNotNullAndGet(v: T?): T {
         assertNotNull(v)
         return v!!

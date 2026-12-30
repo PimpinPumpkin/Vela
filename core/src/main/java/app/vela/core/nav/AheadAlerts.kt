@@ -41,8 +41,14 @@ class AheadAlerts {
      *  the car is ([NavState.traveledM]). */
     class OnRoute(val polyline: List<LatLng>, val cum: DoubleArray, val atM: Double)
 
-    /** The alerts switched on in Settings. */
-    data class Wants(val speeding: Boolean, val speedCameras: Boolean, val plateCameras: Boolean)
+    /** The alerts switched on in Settings, with optional fixed lead distances in meters (null uses dynamic speed scaling). */
+    data class Wants(
+        val speeding: Boolean,
+        val speedCameras: Boolean,
+        val plateCameras: Boolean,
+        val speedCameraLeadM: Double? = null,
+        val plateCameraLeadM: Double? = null,
+    )
 
     sealed interface Alert {
         data class Speeding(val speedKmh: Double?, val limitKmh: Double?) : Alert
@@ -62,6 +68,7 @@ class AheadAlerts {
         internal val fromM: Double,
         internal val route: List<LatLng>?,
         internal val gen: Int,
+        val aheadM: Double = AHEAD_M,
     )
 
     class Step(val alerts: List<Alert>, val scan: Scan?)
@@ -122,18 +129,25 @@ class AheadAlerts {
         var scan: Scan? = null
         if (!scanning && (from == null || fix.nowMs - scanAtMs >= SCAN_MS || driven >= SCAN_M)) {
             scanning = true
+            val customMax = maxOf(
+                if (wants.speedCameras) wants.speedCameraLeadM ?: 0.0 else 0.0,
+                if (wants.plateCameras) wants.plateCameraLeadM ?: 0.0 else 0.0,
+            )
+            // Keep scan reach past the custom lead + rescan/corridor margin so cameras project onto
+            // the line before entering the trigger window instead of clamping at the ray tip.
+            val aheadM = if (customMax > 0.0) maxOf(AHEAD_M, customMax + SCAN_M + CORRIDOR_M) else AHEAD_M
             scan = if (onRoute != null) {
-                Scan(routeAhead(onRoute.polyline, onRoute.cum, onRoute.atM, AHEAD_M), ROUTE_CORRIDOR_M, wants.speedCameras, wants.plateCameras, fix.at, onRoute.atM, onRoute.polyline, gen)
+                Scan(routeAhead(onRoute.polyline, onRoute.cum, onRoute.atM, aheadM), ROUTE_CORRIDOR_M, wants.speedCameras, wants.plateCameras, fix.at, onRoute.atM, onRoute.polyline, gen, aheadM)
             } else {
-                Scan(listOf(fix.at, aheadOf(fix.at, bearing!!, AHEAD_M)), CORRIDOR_M, wants.speedCameras, wants.plateCameras, fix.at, 0.0, null, gen)
+                Scan(listOf(fix.at, aheadOf(fix.at, bearing!!, aheadM)), CORRIDOR_M, wants.speedCameras, wants.plateCameras, fix.at, 0.0, null, gen, aheadM)
             }
         }
         if (from == null) return Step(alerts, scan)
-        if (wants.speedCameras) CameraAlerts.dueKeyed(cams, driven, speed, announcedCams)?.let { key ->
+        if (wants.speedCameras) CameraAlerts.dueKeyed(cams, driven, speed, announcedCams, wants.speedCameraLeadM)?.let { key ->
             announcedCams = announcedCams + key
             alerts += Alert.SpeedCamera
         }
-        if (wants.plateCameras) CameraAlerts.dueKeyed(plates, driven, speed, announcedPlates)?.let { key ->
+        if (wants.plateCameras) CameraAlerts.dueKeyed(plates, driven, speed, announcedPlates, wants.plateCameraLeadM)?.let { key ->
             announcedPlates = announcedPlates + key
             alerts += Alert.PlateCameras(plateCount[key] ?: 1)
         }

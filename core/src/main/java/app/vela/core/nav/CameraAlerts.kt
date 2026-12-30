@@ -58,36 +58,44 @@ object CameraAlerts {
     }
 
     /**
+     * [due] for a list that is rebuilt every scan rather than once per route (driving mode's look
+     * ahead with no route, issue 727): [ahead] pairs each camera's key with its meters ahead at
+     * the scan, [sinceM] is what was driven since, and [announced] holds keys, so a camera stays
+     * announced however the list is rebuilt. Returns the key to announce, or null.
+     * When [customLeadM] is positive it overrides the speed-scaled [leadDistanceM].
+     */
+    fun dueKeyed(
+        ahead: List<Pair<String, Double>>,
+        sinceM: Double,
+        speedMps: Double,
+        announced: Set<String>,
+        customLeadM: Double? = null,
+    ): String? {
+        if (ahead.isEmpty()) return null
+        val spoken = ahead.indices.filter { ahead[it].first in announced }.toSet()
+        return due(ahead.map { it.second }, sinceM, speedMps, spoken, customLeadM)?.let { ahead[it].first }
+    }
+
+    /**
      * The index of the camera to announce now, or null.
      *
      * [cameraMeters] are distances along the route, ascending. [spoken] are indices already
      * announced on this route - a camera is warned about ONCE; passing it, or creeping toward it
-     * in traffic, must not re-trigger.
+     * in traffic, must not re-trigger. When [customLeadM] is positive it overrides [leadDistanceM].
      *
      * Returns the NEAREST unannounced camera inside the lead window and still ahead. A camera
      * already behind you is never announced, even if it was missed: a warning about something you
      * have passed is worse than silence.
      */
-    /**
-     * [due] for a list that is rebuilt every scan rather than once per route (driving mode's look
-     * ahead with no route, issue 727): [ahead] pairs each camera's key with its meters ahead at
-     * the scan, [sinceM] is what was driven since, and [announced] holds keys, so a camera stays
-     * announced however the list is rebuilt. Returns the key to announce, or null.
-     */
-    fun dueKeyed(ahead: List<Pair<String, Double>>, sinceM: Double, speedMps: Double, announced: Set<String>): String? {
-        if (ahead.isEmpty()) return null
-        val spoken = ahead.indices.filter { ahead[it].first in announced }.toSet()
-        return due(ahead.map { it.second }, sinceM, speedMps, spoken)?.let { ahead[it].first }
-    }
-
     fun due(
         cameraMeters: List<Double>,
         traveledM: Double,
         speedMps: Double,
         spoken: Set<Int>,
+        customLeadM: Double? = null,
     ): Int? {
         if (speedMps < MOVING_FLOOR_MPS) return null
-        val lead = leadDistanceM(speedMps)
+        val lead = customLeadM?.takeIf { it > 0.0 } ?: leadDistanceM(speedMps)
         var best: Int? = null
         var bestAhead = Double.MAX_VALUE
         for (i in cameraMeters.indices) {

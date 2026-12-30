@@ -5275,13 +5275,15 @@ clock, as real fixes do.
 - Speeding: one `SpeedingAlerts` for the process; a drive under the controller ticks the same one
   (`maybeWarnSpeeding`). The limit is the phone badge's for a phone fix. For a car fix it is the
   car sign's (`CarRoadLimit`, 10.6). Only with "Speeding alert" on.
-- Cameras: a look ahead `AHEAD_M` (1,200 m). With no route it is a straight line along the fix's
-  course, `CORRIDOR_M` (60 m) wide; on a drive it is the next 1,200 m of the route (`routeAhead`),
+- Cameras: a look ahead `AHEAD_M` (1,200 m, expanded to match when a custom camera warning distance
+  exceeds it). With no route it is a straight line along the fix's
+  course, `CORRIDOR_M` (60 m) wide; on a drive it is the next 1,200 m (or custom distance) of the route (`routeAhead`),
   `ROUTE_CORRIDOR_M` (45 m) wide, the route's own plate camera test. It is rescanned every
   `SCAN_MS` (4 s) or `SCAN_M` (150 m) driven, one scan at a time, off the main thread, with the
   cameras within the corridor as (key, meters ahead). Speed cameras come from the baked road
   features only (no corridor fetch per scan); plate cameras from the bundled set, grouped within
-  `GROUP_M` (40 m) of a group's first. `CameraAlerts.dueKeyed` applies the drive's timing with
+  `GROUP_M` (40 m) of a group's first. `CameraAlerts.dueKeyed` applies the drive's timing (and the
+  camera kind's custom lead distance from `CameraAlertDistance` when set) with
   the meters driven since the scan (the straight-line distance from the scan's fix, or the
   progress along the route) and a set of announced keys, so a camera is announced once however
   the list is rebuilt. A reroute's line is scanned at once and keeps the set. A camera past a bend
@@ -5824,7 +5826,9 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
 
 - Camera alerts (`CameraAlerts.due`): `LEAD_SECONDS` 12, floored at `MIN_LEAD_M` 150 and capped
   at `MAX_LEAD_M` 600, silent below `MOVING_FLOOR_MPS` 2.0, once per camera per route, never
-  for a camera behind. Cameras within 40 m along the route are one alert. A speed camera alert
+  for a camera behind. `CameraAlertDistance` lets the user override the lead per camera kind
+  (speed cameras `speed_cam_alert_dist_m`, plate cameras `flock_alert_dist_m`, dynamic `0` by
+  default, or a fixed `50` to `3,000` m via presets or custom entry). Cameras within 40 m along the route are one alert. A speed camera alert
   is spoken and shown as a heads-up card for 6 s. A plate camera alert is the card, the voice,
   or both, by its two settings.
 - Speeding alert (off by default): after 4 s continuously over the limit, re-armed after 8 s
