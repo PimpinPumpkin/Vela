@@ -11196,8 +11196,7 @@ class MapViewModel @Inject constructor(
                 ?.takeIf { it.id !in overlayStore.installedIds() }?.sizeMb ?: 0
         }.getOrDefault(0)
         val installedCells = cellStore.installedIds()
-        val cells = runCatching { cellStore.manifest(app.vela.core.config.VelaLinks.cellsManifest()) }.getOrDefault(emptyList())
-            .filter { it.regionId == region.id && it.id !in installedCells }
+        val cells = cellStore.cellsOf(region.id).filter { it.id !in installedCells }
             .let { cellStore.cellsFor(it, s, w, n, e) }
         return base.withRegion(region, pack, extras, overlayMb).copy(
             cells = cells, cellsMb = Math.round(cells.sumOf { it.installedMb }).toInt(),
@@ -12692,7 +12691,7 @@ class MapViewModel @Inject constructor(
     private suspend fun newerCells(): Map<String, List<app.vela.offline.CellStore.Cell>> {
         val installed = cellStore.installed()
         if (installed.isEmpty()) return emptyMap()
-        val byId = cellStore.manifest(app.vela.core.config.VelaLinks.cellsManifest()).associateBy { it.id }
+        val byId = installed.map { it.regionId }.distinct().flatMap { cellStore.cellsOf(it) }.associateBy { it.id }
         return installed.mapNotNull { c -> byId[c.id]?.takeIf { it.rev > c.rev } }.groupBy { it.regionId }
     }
 

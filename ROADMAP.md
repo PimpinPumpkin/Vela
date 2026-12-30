@@ -426,9 +426,8 @@ Each says what a check would look at. Take one off the list when it has been see
   is on (SPEC 4.2 and 4.6, dials `sideMain`, `sideFollow`): unit tests on captured San Diego,
   Dallas, Miami, Houston and New Jersey answers, and a mock drive on an emulator in the main lanes
   beside Dallas's I-635 TEXpress, whose route moved over within 8 s with no line said. Not yet seen
-  on a drive: stay in the main lanes
-  where the route says to keep left into express lanes, and listen for no "Rerouting" and no step
-  out of the lanes.
+  on a drive: stay in the main lanes where the route says to keep left into express lanes, and
+  listen for no "Rerouting" and no step out of the lanes.
 
 #### Leaving a lot, and re-checks
 
@@ -1225,6 +1224,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Data, releases and settings
 
+- Less mobile data (SPEC 6.3 and 7.3, dials `streamedTileDays`, `mapCacheMb`, `manifestFreshMin`):
+  on an emulator a second visit to the same streets asked for none of 17 streamed tiles, and a
+  repeat launch read 10 KB of file lists where it had read 740 KB. Not yet seen on a phone over a
+  month: Android's own data screen for Vela before and after.
 - Dismissed routes are no longer kept by the sheet and top-bar animations (#1156, SPEC 10.4,
   Page transitions), and picked alternates keep the open routes of the last 4 answers, not 24.
   Checked on an emulator over eight long plans from Davis. To check on a phone: sheets slide in

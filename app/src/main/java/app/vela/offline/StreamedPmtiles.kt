@@ -105,6 +105,11 @@ object StreamedPmtiles : Interceptor {
 
     private val TILE = Regex("""^/([0-9a-f]+)/(\d+)/(\d+)/(\d+)\.pbf$""")
 
+    /** Days a tile of a streamed archive is drawn from the map's cache before it is read again:
+     *  the archives are baked weekly at the most. Dial `streamedTileDays`, 0 asks every time. */
+    const val KEEP_DAYS = 7
+    private fun keepDays(): Int = app.vela.ui.AppTune.value("streamedTileDays", KEEP_DAYS.toDouble()).coerceIn(0.0, 30.0).toInt()
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
         if (req.url.host != HOST) return chain.proceed(req)
@@ -119,6 +124,8 @@ object StreamedPmtiles : Interceptor {
             .code(if (bytes == null) 204 else 200)
             .message(if (bytes == null) "No Content" else "OK")
             .header("Content-Type", type)
+            // Without an age MapLibre asks for a cached tile again each time it is drawn.
+            .apply { if (bytes != null) keepDays().let { if (it > 0) header("Cache-Control", "public, max-age=${it * 86_400}") } }
             .body((bytes ?: ByteArray(0)).toResponseBody(type.toMediaType()))
             .build()
     }

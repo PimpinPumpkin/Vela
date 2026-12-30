@@ -58,6 +58,7 @@ object LocalBasemapTiles : Interceptor {
                     .build(),
             )
         }.onFailure { installed = false; android.util.Log.w("VelaLocalTiles", "could not install the tile hook: ${it.message}") }
+        runCatching { MapCache.apply(org.maplibre.android.MapLibre.getApplicationContext()) }
     }
 
     @Volatile private var archives: List<Archive> = emptyList()

@@ -8458,7 +8458,14 @@ disagree and nothing on the map shows it (flat building footprints never overlap
   `replaced`. `StreamedPmtiles` then opens the address again, header and directories, once for all
   the tile reads that found it, and reads the tile from the new file; `StreamedSpeedLimit` opens
   it again on its next lookup, so a running app never reads the new file at the old offsets.
-  Tiles MapLibre cached from the old file stay until its cache drops them.
+- A streamed archive's tile carries `Cache-Control: max-age` of `KEEP_DAYS` (7 days, dial
+  `streamedTileDays`). MapLibre asks again, at every draw of a tile, for one with no age, so
+  the places, buildings and house numbers of the same streets were downloaded on every visit.
+  Tiles cached from a file since replaced stay that long. A tile the archive lacks (204) has none.
+- The browsing cache (`MapCache`, set after `MapLibre.getInstance` in each process): `MAX_MB`
+  (300 MB, dial `mapCacheMb`), at most half a percent of the phone's storage and at least
+  MapLibre's own 50 MB. The oldest tiles go first. Saved areas are not counted. Satellite
+  pictures share it.
 - The pmtiles path never cold-fetches a tile clamped two or more levels below the camera.
 - Past a GeoJSON source's maxzoom every overscaled tile lays out all of its parent tile's
   features, so point sources set one. The route line sources set none. A point is placed on its
@@ -9510,11 +9517,18 @@ the rows' update check (`refreshRegionUpdates`) and the download sizes (`regionE
 `PmtilesRegionStore.manifestOrNull` and `PoiPackStore.manifestOrNull` instead: the fresh cache,
 else a fetch past the miss memo with `MANIFEST_TIMEOUT_S` (30 s) per try and a second try
 `MANIFEST_RETRY_MS` (2 s) later, and null when it still cannot be read. A good read refills the
-cache and clears the miss. `CellStore` caches both for 10 min. Its manifest is about 25 MB with
-no compression on the wire, so it is read with the download client (no call timeout, 60 s per
-read): through the shared client's 12 s it never arrived below 2 MB/s, and no installed cell saw
-its update. `RegionCatalog.manifest` keeps the
-last obf catalog on disk, so the Offline maps page lists regions with no signal.
+cache and clears the miss. `CellStore` keeps a region's list, or its failure, for 10 min.
+`RegionCatalog.manifest` keeps the last obf catalog on disk, so the Offline maps page lists
+regions with no signal.
+
+Between launches `ManifestCache` (`:core`, the first interceptor of the shared client) keeps every
+list of a release (a `.json` file named `*manifest*` or `cells-*`, up to 2 MB) with its ETag in
+`cacheDir/manifests`. GitHub sends them uncompressed, 100 to 300 KB each, behind a redirect to an
+address that changes, which an HTTP cache cannot use: a launch over streamed areas downloaded
+about 700 KB of them. A copy confirmed less than `FRESH_MIN` (60 min, dial `manifestFreshMin`) ago
+answers with no request, and an older one is asked about with `If-None-Match`, where a 304 has no
+body. A copy past its time does not answer for a host that cannot be reached, so the stores still
+tell unreachable from empty.
 
 #### Bake schedule
 
@@ -9810,13 +9824,16 @@ across cell edges: the distance is within 2% of the whole-region file's.
 
 #### 7.6.5 App side
 
-`offline/CellStore` reads the manifest (`BuildConfig.CELLS_MANIFEST_URL`, override
-`-PcellsManifestUrl`) and installs cells. A cell's parts go into the stores a region download
-fills, under the cell's id: `ObfStore.installFile`, `PoiPackStore.installFile` (SQLite magic
-check) and `PmtilesRegionStore.installFile` (PMTiles magic check). Routing, offline search and
-the places layer (`sourcesFor`, 7.2) therefore read a cell with no cell-specific code.
-`cells/index.json` lists the installed cells (id, region, name, box, rev, installed MB) so the
-Downloaded group can show and delete them per region.
+`offline/CellStore` reads one region's fragment at a time (`cellsOf`, `cells-<region>.json` on its
+own release, 3 to 320 KB), for the area picker and for the update check of the regions with an
+installed cell, and installs cells. The manifest of every region is 25 MB and the app never reads
+it; a test server's (`-PcellsManifestUrl`) stands in for every fragment. A fragment also leaves out
+the zips an earlier bake left on the release. A cell's parts go into the stores a region download
+fills, under the cell's id: `ObfStore.installFile`, `PoiPackStore.installFile` (SQLite magic check)
+and `PmtilesRegionStore.installFile` (PMTiles magic check). Routing, offline search and the places
+layer (`sourcesFor`, 7.2) therefore read a cell with no cell-specific code. `cells/index.json` lists
+the installed cells (id, region, name, box, rev, installed MB) so the Downloaded group can show and
+delete them per region.
 
 `areaDownloadPlan` fills `AreaPlan.cells` with the region's cells whose box intersects the
 frame and are not installed, and `cellsMb` with their `installedMb` sum. Both are empty where
@@ -13279,6 +13296,8 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `lodShift` | 0 | -1 to 0 | remote+adb | `VelaMapView.kt` | zoom levels the tilted view's tiles are shifted down |
 | `lookPastQuiet` | 1 | switch | remote+adb | `VoiceDials.kt` | a silent step (a straight-on rename) does not hold back the next step's lines, which come at that step's own distances (4.6, Guidance); 0 waits until the car reaches the silent step |
 | `lowerAfterDistance` | 1 | switch | remote+adb | `NavStrings.kt` | English lowers an instruction's opening word after "In 500 feet," ("In 500 feet, turn right") (9.1); 0 keeps it as written ("In 500 feet, Turn right") |
+| `manifestFreshMin` | 60 (`ManifestCache.FRESH_MIN`) | 0 to 1440 | remote+adb | `ManifestCache.kt` | minutes a kept list of data files answers without asking GitHub whether it changed (7.1) |
+| `mapCacheMb` | 300 (`MapCache.MAX_MB`) | 50 to 2000 | remote+adb | `MapCache.kt` | megabytes of streamed map kept on the phone between visits, at most half a percent of its storage; read at launch |
 | `matchKeepsSteps` | 1 | switch | remote+adb | `NamingDials.kt` | a stretch's match whose road pieces did not come keeps its own steps, and the tiles only name its plain turns (4.2, Steps for a stretch); 0 lets the tiles' steps replace it when they have names |
 | `matchTileNameM` | 40 (`StretchNamer.TILE_NAME_M`) | 10 to 100 | remote+adb | `NamingDials.kt` | meters from such a match's bare turn a tile step of the same type may be to name it |
 | `modeEtaBike` | 1 | switch | remote+adb | `MapAskDials.kt` | prefetch the bike time |
@@ -13441,6 +13460,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `stopsTurnRound` | 1 | switch | remote+adb | `DirectionsDials.kt` | a reroute through stops sets Google's route through them aside for the open router's when Google's turns the car round and the open router's turns it round less for little more (4.4); 0 takes Google's whichever way it starts |
 | `straightBend` | 1 | switch | remote+adb | `RouteGeometry.kt` | a turn the open router calls straight takes the side the line turns to there (4.2); 0 says "Continue onto" |
 | `straightBendDeg` | 25 (`RouteGeometry.STRAIGHT_BEND_DEG`) | 15 to 55 | remote+adb | `RouteGeometry.kt` | degrees the line must turn at such a step to be said as a turn (4.2) |
+| `streamedTileDays` | 7 (`StreamedPmtiles.KEEP_DAYS`) | 0 to 30 | remote+adb | `StreamedPmtiles.kt` | days a streamed places, buildings or address tile is drawn from the map's cache before it is read again; 0 reads it at every draw |
 | `streamLimits` | 0 | exactly 1 | adb-only | `MapViewModel.kt` | reads the streamed speed limits even over a downloaded region |
 | `suggestAroundKm` | 6 (`SuggestFrom.AROUND_YOU_M`) | 2 to 100 | remote+adb | `MapAskDials.kt` | km, the height of the window the autocomplete is asked over around the user, on the phone and in the car (5.6, Suggestions and addresses) |
 | `suggestDebounceMs` | 320 | 150 to 1500 | remote+adb | `MapAskDials.kt` | autocomplete is asked once typing pauses this long |

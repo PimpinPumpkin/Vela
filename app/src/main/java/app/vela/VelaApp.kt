@@ -101,6 +101,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
             app.vela.core.config.VelaLinks.ROAD_FEATURES_MANIFEST to BuildConfig.ROAD_FEATURES_MANIFEST_URL,
             app.vela.core.config.VelaLinks.MAP_FONTS to BuildConfig.MAP_FONTS_URL,
         ).filterValues { it.isNotBlank() }
+        app.vela.core.net.ManifestCache.dir = java.io.File(cacheDir, "manifests")
         // Device memory class first: the Coil cap and the eager-warm decisions read it.
         app.vela.ui.MemoryPressure.init(this)
         app.vela.ui.SpeechPreload.init(this) // after MemoryPressure: its default reads the RAM tier

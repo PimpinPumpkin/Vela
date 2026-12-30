@@ -41,6 +41,15 @@ class CellStoreTest {
     }
 
     @Test
+    fun `a region's own list is its row`() {
+        val row = """{"id":"delaware","name":"Delaware","rev":20260927,"cells":[
+          {"id":"delaware.n38.0w075.5","bbox":[38.0,-75.5,38.5,-75.0],"url":"https://x/a.zip","sizeMb":3.2,"installedMb":6.1,"rev":20260927}]}"""
+        val cells = CellStore.parseManifest(row)
+        assertEquals(listOf("delaware.n38.0w075.5"), cells.map { it.id })
+        assertEquals("delaware", cells[0].regionId)
+    }
+
+    @Test
     fun `a bad manifest is an empty list`() {
         assertTrue(CellStore.parseManifest("{}").isEmpty())
     }

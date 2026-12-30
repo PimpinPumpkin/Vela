@@ -30,9 +30,11 @@ object CoreModule {
     fun okHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
             .cookieJar(InMemoryCookieJar())
+            // Outside NetHealth: a list answered from the phone is no proof of a network.
+            .addInterceptor(app.vela.core.net.ManifestCache)
             // Google-host requests over Chrome's network stack when the app installs it (Cronet);
             // everything else, and any transport failure, stays on OkHttp. See GoogleTransport.
-            // First, so it sees every response including the Cronet ones: proof the internet answered.
+            // Before that, so it sees every response including the Cronet ones: proof the internet answered.
             .addInterceptor(app.vela.core.net.NetHealth.interceptor)
             .addInterceptor(app.vela.core.net.GoogleTransport.hook)
             .connectTimeout(15, TimeUnit.SECONDS)

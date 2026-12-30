@@ -403,6 +403,10 @@ The places and basemap catalogs are cached for an hour (`MANIFEST_TTL_MS`), so a
 lives for days still sees a new revision. The routing catalog is also written to disk on
 every fetch (`RegionCatalog`), so installed regions still list with no signal.
 
+The lists of data files are also kept between launches (`ManifestCache`). Within an hour a launch
+asks for none of them, and later it asks GitHub only whether each has changed. An area saved in
+pieces reads the list of its own region, not the 25 MB one of every region.
+
 ## Limits
 
 - Transit directions need Google's page or the Transitous planner, so there are none

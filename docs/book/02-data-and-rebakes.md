@@ -320,9 +320,10 @@ to -129.9.
 
 Streamed data (places, buildings, house numbers, speed limits) is read by HTTP range requests
 against a fixed URL. A rebake replaces the file there. The reader notices on its next read,
-because the file's length changed, and opens the new file before reading on. Tiles the map
-already cached from the old file stay until the map's tile cache drops them; Settings > Offline
-maps > Clear map cache forces it. The places and basemap stores cache a
+because the file's length changed, and opens the new file before reading on. The map keeps a
+tile it streamed for 7 days before it asks again, so a new bake shows within a week; Settings >
+Offline maps > Clear map cache forces it. That cache holds up to 300 MB, less on a phone with
+under 60 GB of storage, and the oldest tiles leave first. The places and basemap stores cache a
 manifest for 60 minutes (`MANIFEST_TTL_MS`), so a long-running app still sees a new bake.
 
 Downloaded data stays as downloaded until it is updated. That includes the map you see online: a

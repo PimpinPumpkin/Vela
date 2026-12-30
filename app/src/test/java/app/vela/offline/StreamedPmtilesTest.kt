@@ -54,6 +54,28 @@ class StreamedPmtilesTest {
         assertNull(StreamedPmtiles.tileBytes(key, 12, 101, 200))
     }
 
+    @Test fun `a tile says how long the map may keep it, a missing one does not`() {
+        StreamedPmtiles.clientOverride = host
+        val key = StreamedPmtiles.register("https://example.invalid/kept.pmtiles")!!
+        val map = OkHttpClient.Builder().addInterceptor(StreamedPmtiles).build()
+        fun ask(x: Int) = map.newCall(okhttp3.Request.Builder().url("https://pmtiles.vela.invalid/$key/12/$x/200.pbf").build()).execute()
+        ask(100).use {
+            assertEquals(200, it.code)
+            assertEquals("public, max-age=${StreamedPmtiles.KEEP_DAYS * 86_400}", it.header("Cache-Control"))
+        }
+        ask(101).use {
+            assertEquals(204, it.code)
+            assertNull(it.header("Cache-Control"))
+        }
+    }
+
+    @Test fun `the map cache is half a percent of the storage, 50 to 300 MB`() {
+        assertEquals(50.0, MapCache.sizeMb(0.0), 0.0)
+        assertEquals(160.0, MapCache.sizeMb(32_000.0), 0.0)
+        assertEquals(300.0, MapCache.sizeMb(128_000.0), 0.0)
+        assertEquals(1_000.0, MapCache.sizeMb(256_000.0, maxMb = 1_000.0), 0.0)
+    }
+
     @Test fun `the same length is the same file, and the ETag decides only without one`() {
         assertFalse(PmtilesReader.HttpRangeReader.differs(100L to "a", 100L, "b"))
         assertTrue(PmtilesReader.HttpRangeReader.differs(100L to "a", 101L, "a"))

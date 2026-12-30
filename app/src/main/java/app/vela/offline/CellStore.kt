@@ -50,26 +50,26 @@ class CellStore @Inject constructor(
         .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .build()
 
-    @Volatile private var cached: List<Cell>? = null
-    @Volatile private var cachedAtMs = 0L
-    @Volatile private var lastMissMs = 0L
+    private class Kept(val cells: List<Cell>, val atMs: Long)
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, Kept>()
 
-    /** Every cell the manifest lists, memoized like the archive catalogs (the picker asks on each idle). */
-    suspend fun manifest(manifestUrl: String): List<Cell> {
-        cached?.let { if (SystemClock.elapsedRealtime() - cachedAtMs < MANIFEST_TTL_MS) return it }
-        if (SystemClock.elapsedRealtime() - lastMissMs < MISS_MEMO_MS) return emptyList()
-        val fetched = withContext(Dispatchers.IO) {
+    /** The cells of one region, from the list on its own release (`cells-<region>.json`, 3 to 320
+     *  KB), memoized: the picker asks on each idle. The list of every region is 25 MB, and a phone
+     *  with an area saved downloaded it once a day. Empty when it cannot be read. */
+    suspend fun cellsOf(regionId: String): List<Cell> {
+        kept[regionId]?.let { if (SystemClock.elapsedRealtime() - it.atMs < LIST_TTL_MS) return it.cells }
+        val links = app.vela.core.config.VelaLinks
+        // A test server's own list of cells (-PcellsManifestUrl) holds every region.
+        val url = links.compiled[links.CELLS_MANIFEST]?.takeIf { it.isNotBlank() } ?: links.release("cells-$regionId", "cells-$regionId.json")
+        val cells = withContext(Dispatchers.IO) {
             runCatching {
-                // About 25 MB with no compression on the wire: the shared client's 12 s cut it off
-                // below 2 MB/s, so on a slow link no cell ever saw its update.
-                val json = downloadHttp.newCall(Request.Builder().url(manifestUrl).build()).execute()
+                val json = http.newCall(Request.Builder().url(url).build()).execute()
                     .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
-                parseManifest(json)
+                parseManifest(json).filter { it.regionId == regionId }
             }.getOrDefault(emptyList())
         }
-        if (fetched.isEmpty()) { lastMissMs = SystemClock.elapsedRealtime(); return emptyList() }
-        cached = fetched; cachedAtMs = SystemClock.elapsedRealtime()
-        return fetched
+        kept[regionId] = Kept(cells, SystemClock.elapsedRealtime())
+        return cells
     }
 
     /** The cells whose box touches [s],[w],[n],[e], the framed area of the picker. */
@@ -164,12 +164,13 @@ class CellStore @Inject constructor(
 
     companion object {
         const val FOLDER = "cells"
-        private const val MANIFEST_TTL_MS = 10 * 60_000L
-        private const val MISS_MEMO_MS = 10 * 60_000L
+        private const val LIST_TTL_MS = 10 * 60_000L
 
-        /** `{regions:[{id,name,rev,cells:[{id,bbox,url,sizeMb,installedMb,rev,parts?}]}]}` flattened to cells. */
+        /** One region's row, `{id,name,rev,cells:[{id,bbox,url,sizeMb,installedMb,rev,parts?}]}`, or
+         *  `{regions:[row, ...]}`, flattened to cells. */
         internal fun parseManifest(json: String): List<Cell> {
-            val regions = JSONObject(json).optJSONArray("regions") ?: return emptyList()
+            val root = JSONObject(json)
+            val regions = root.optJSONArray("regions") ?: if (root.has("cells")) JSONArray().put(root) else return emptyList()
             val out = ArrayList<Cell>()
             for (i in 0 until regions.length()) {
                 val r = regions.getJSONObject(i)
