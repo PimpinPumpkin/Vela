@@ -141,6 +141,13 @@
     <string name="nav_flock_camera_ahead">License plate camera ahead</string>
     <string name="nav_flock_cameras_ahead">License plate cameras ahead</string>
     <string name="settings_speed_cams_hint">Shows fixed radar and speed cameras mapped in OpenStreetMap. Fixed installations only; coverage follows the map, strongest in Europe. Off by default.</string>
+    <string name="settings_speed_cam_distance">Speed camera warning distance</string>
+    <string name="settings_flock_distance">Plate camera warning distance</string>
+    <string name="settings_camera_distance_hint">How far ahead the warning triggers</string>
+    <string name="settings_camera_distance_dynamic">Dynamic (about 12 s, %1$s to %2$s)</string>
+    <string name="settings_camera_distance_dynamic_short">Dynamic</string>
+    <string name="settings_camera_distance_custom">Custom distance</string>
+    <string name="settings_camera_distance_custom_prompt">Distance in meters (%1$d to %2$d)</string>
     <string name="exp_chooser_fastest">Fastest route now</string>
     <string name="exp_chooser_slower">%1$s slower than the fastest route</string>
     <string name="exp_chooser_via">via %1$s</string>

@@ -132,9 +132,11 @@ them.
 
 ### The warnings
 
-The card and both voices share `CameraAlerts.due`. The lead distance is speed times
+The card and both voices share `CameraAlerts.due`. By default the lead distance is speed times
 `LEAD_SECONDS` (12), clamped to `MIN_LEAD_M` (150) and `MAX_LEAD_M` (600), because 200 m is
-ample in town and two seconds on a freeway. Nothing fires below `MOVING_FLOOR_MPS` (2.0). An
+ample in town and two seconds on a freeway. Under Settings > Navigation > Cameras, each camera
+alert kind (speed cameras and plate cameras) can instead take a fixed warning distance from 50 m
+to 3,000 m (`CameraAlertDistance`), while keeping dynamic timing as the default. Nothing fires below `MOVING_FLOOR_MPS` (2.0). An
 alert fires once per route, never for a camera behind you, and the nearest wins when two are
 due.
 

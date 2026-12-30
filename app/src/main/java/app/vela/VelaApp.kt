@@ -191,6 +191,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.Flock.init(this) // load the persisted surveillance-camera toggle (else it read false every launch)
         app.vela.ui.SpeedCams.init(this) // same init-or-it-reads-false trap as Flock
         app.vela.ui.SpeedCamWarn.init(this) // spoken camera warning (issue #229), off by default
+        app.vela.ui.CameraAlertDistance.init(this) // warning lead distance for speed and plate cameras
         app.vela.ui.SpeedingAlert.init(this) // spoken over-the-limit alert (issue #404), off by default
         app.vela.ui.LimitDropAlert.init(this) // warning before the limit ahead drops (issue #857), off by default
         app.vela.ui.BridgeAlert.init(this) // bridge openings on the route in the Netherlands, on by default

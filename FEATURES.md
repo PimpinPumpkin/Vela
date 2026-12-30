@@ -383,8 +383,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   picker's "Cameras" chip is tapped on for that trip.
 - "Try side streets around cameras" also tries the streets beside each camera.
 - "Plate camera heads-up" shows a card near a camera. "Say when a plate camera is ahead" speaks it.
+  "Plate camera warning distance" sets a fixed distance (50 to 3,000 m) or leaves it dynamic.
 - "Speed cameras" draws fixed speed cameras. "Warn me out loud" announces one ahead and shows a
-  card.
+  card. "Speed camera warning distance" sets a fixed distance or leaves it dynamic.
 - "Speeding alert" says when you have been over the posted limit for a few seconds.
 - "Warn before the speed limit drops" shows a card, and can say it, before the limit on your route
   drops sharply, by a size of drop you pick, and puts the new limit on the road ahead bar.
