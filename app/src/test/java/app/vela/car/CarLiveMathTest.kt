@@ -334,6 +334,24 @@ class CarLiveMathTest {
         assertArrayEquals(intArrayOf(0, 0, 1180, 700), c)
     }
 
+    @Test fun `the badge takes the corner while the map buttons are hidden`() {
+        val shown = intArrayOf(0, 0, 500, 737)
+        val hidden = intArrayOf(0, 0, 617, 737)
+        assertTrue(CarLiveMath.narrowsForButtons(shown, shown, 627))
+        assertFalse("hidden from the start says nothing yet", CarLiveMath.narrowsForButtons(hidden, shown, 627))
+        assertArrayEquals(intArrayOf(0, 0, 617, 737), CarLiveMath.cornerArea(hidden, shown, 627, 752, buttonsHide = true))
+        assertArrayEquals(shown, CarLiveMath.cornerArea(shown, shown, 627, 752, buttonsHide = true))
+        // A host that lays its buttons over the visible area, or has none.
+        assertFalse(CarLiveMath.narrowsForButtons(intArrayOf(0, 0, 1280, 720), intArrayOf(0, 0, 1180, 700), 1280))
+        assertFalse(CarLiveMath.narrowsForButtons(intArrayOf(0, 0, 1280, 720), intArrayOf(0, 0, 1280, 720), 1280))
+    }
+
+    @Test fun `the badge stands level with the host's lowest button`() {
+        assertEquals(6f, CarLiveMath.badgeMargin(24f, 1f), 0f)
+        assertEquals(27f, CarLiveMath.badgeMargin(0f, 1f), 0f)
+        assertEquals("over a card along the bottom", 27f, CarLiveMath.badgeMargin(300f, 1f), 0f)
+    }
+
     @Test fun `with no usable overlap the stable area, then the visible area, then the surface`() {
         assertArrayEquals(intArrayOf(0, 0, 300, 700), CarLiveMath.cornerArea(intArrayOf(310, 0, 600, 700), intArrayOf(0, 0, 300, 700), 600, 700))
         assertArrayEquals(intArrayOf(10, 10, 600, 700), CarLiveMath.cornerArea(intArrayOf(10, 10, 600, 700), intArrayOf(0, 0, 30, 30), 600, 700))

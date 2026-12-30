@@ -1458,18 +1458,25 @@ class CarMapRenderer(
         rendering = false; dirty = false; cacheWatch.reset() // the canceled snapshot's callback will not fire: unstick the flag
     }
 
-    override fun onVisibleAreaChanged(visibleArea: Rect) { visible = Rect(visibleArea); reframeIfFitChanged(); requestRender() }
-    override fun onStableAreaChanged(stableArea: Rect) { stable = Rect(stableArea); requestRender() }
+    override fun onVisibleAreaChanged(visibleArea: Rect) { visible = Rect(visibleArea); noteButtons(); reframeIfFitChanged(); requestRender() }
+    override fun onStableAreaChanged(stableArea: Rect) { stable = Rect(stableArea); noteButtons(); requestRender() }
     // The host's STABLE area: the part of the surface it says no template UI covers. The speed
     // badge and the credit live in it, because the visible area alone still had the map action
     // strip stacked over the badge on a tall unit; and in the part of it that is visible, because
     // Gearslip keeps its card column in the stable area and the credit sat under its trip card.
     @Volatile private var stable: Rect? = null
 
-    /** Where the corner pieces go: [CarLiveMath.cornerArea] of the host's areas. */
-    private fun safeArea(): Rect {
-        fun Rect?.arr() = this?.let { intArrayOf(it.left, it.top, it.right, it.bottom) }
-        val a = CarLiveMath.cornerArea(visible.arr(), stable.arr(), width, height)
+    /** The width of the surface on which this host has narrowed the visible area for its map
+     *  buttons, so a wider one there means they are hidden ([CarLiveMath.narrowsForButtons]). */
+    private var buttonsHideAt = 0
+    private fun noteButtons() { if (CarLiveMath.narrowsForButtons(visible.arr(), stable.arr(), width)) buttonsHideAt = width }
+
+    private fun Rect?.arr() = this?.let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+
+    /** Where the corner pieces go: [CarLiveMath.cornerArea] of the host's areas. [upToEdge]: over
+     *  the map buttons' place too while they are hidden. */
+    private fun safeArea(upToEdge: Boolean = false): Rect {
+        val a = CarLiveMath.cornerArea(visible.arr(), stable.arr(), width, height, upToEdge && buttonsHideAt == width)
         return Rect(a[0], a[1], a[2], a[3])
     }
 
@@ -2434,8 +2441,9 @@ class CarMapRenderer(
         val unit = if (imperial) "mph" else "km/h"
         // Inside the corner area (CarLiveMath.cornerArea: the stable area where it is visible),
         // not the surface's corner: the template's map action strip (overview, zoom) sits over the
-        // surface's bottom right, and the badge drew under it (user 2026-09-22, stock Pixel 9). Scaled like the puck so a small unit keeps room.
-        val vis = safeArea()
+        // surface's bottom right, and the badge drew under it. While a host that says so has the strip
+        // hidden, the badge takes the corner.
+        val vis = safeArea(upToEdge = true)
         // Sized by the glance scale (CarScale.glance), text and the limit sign included: the
         // overlay scale, as the host sizes its own cards (issue #817), with a floor for a
         // low-density surface.
@@ -2458,7 +2466,7 @@ class CarMapRenderer(
         val up = upcomingShown(limit, imperial)
         val half = maxOf(if (badge) rad else 0f, if (limit != null) hh else 0f, if (up != null) 44f * k else 0f)
         val left = if (limit != null) lx - hw - (if (up != null) UPCOMING_W * k else 0f) else cx - rad
-        var cy = vis.bottom - rad - 33f * k
+        var cy = vis.bottom - rad - CarLiveMath.badgeMargin((height - vis.bottom).toFloat(), k)
         val gap = 8f * k
         if (puckDrawn && left < puckBox.right + gap && vis.right > puckBox.left - gap &&
             cy + half > puckBox.top - gap && cy - half < puckBox.bottom + gap

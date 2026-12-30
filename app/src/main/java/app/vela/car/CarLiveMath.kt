@@ -57,17 +57,35 @@ internal object CarLiveMath {
      * app sizes its overlays from the whole map), and a piece in the stable area alone sat under
      * its cards. With no usable overlap, the stable area, else the visible area, else the surface.
      * An area is usable when it is more than [MIN_AREA_PX] each way.
+     *
+     * [buttonsHide]: this host narrows the visible area while its map buttons show
+     * ([narrowsForButtons]). The stable area leaves room for them always, so while the visible one
+     * reaches past it the buttons are hidden and the pieces may go right up to its right edge.
      */
-    fun cornerArea(visible: IntArray?, stable: IntArray?, w: Int, h: Int): IntArray {
+    fun cornerArea(visible: IntArray?, stable: IntArray?, w: Int, h: Int, buttonsHide: Boolean = false): IntArray {
         fun usable(r: IntArray?) = r != null && r[2] - r[0] > MIN_AREA_PX && r[3] - r[1] > MIN_AREA_PX
         val s = stable?.takeIf { usable(it) }
         val v = visible?.takeIf { r -> r[2] > r[0] && r[3] > r[1] }
         if (s != null && v != null) {
             val both = intArrayOf(maxOf(s[0], v[0]), maxOf(s[1], v[1]), minOf(s[2], v[2]), minOf(s[3], v[3]))
+            if (buttonsHide && v[2] > both[2]) both[2] = v[2]
             if (usable(both)) return both
         }
         return s ?: v ?: intArrayOf(0, 0, w, h)
     }
+
+    /** Whether these two areas are a host's with its map buttons showing on the right and left out
+     *  of the visible area: both end at the same place, short of the surface's right edge. A host
+     *  that lays its buttons over the visible area never has this, and its visible area says
+     *  nothing about them. */
+    fun narrowsForButtons(visible: IntArray?, stable: IntArray?, w: Int): Boolean =
+        visible != null && stable != null && kotlin.math.abs(visible[2] - stable[2]) <= 4 && w - stable[2] > MIN_AREA_PX
+
+    /** The space under the speed badge and sign, at the scale [k], over an area that ends [inset]
+     *  px above the surface's bottom. The host's own margin there counts, so the badge stands
+     *  level with the host's lowest map button; a card's height does not. */
+    fun badgeMargin(inset: Float, k: Float): Float =
+        if (inset > 40f * k) 27f * k else maxOf(6f * k, 27f * k - inset)
 
     /** An area narrower or shorter than this is no place for the corner pieces. */
     const val MIN_AREA_PX = 40

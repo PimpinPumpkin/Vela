@@ -990,6 +990,10 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Car screens
 
+- The car's speed badge takes the corner while a host has its map buttons hidden, and stands level
+  with the lowest one while they show (SPEC 10.6, `CarLiveMath.narrowsForButtons`): unit tests. Not
+  yet seen on a car screen: watch the badge as the buttons come and go, on Android Auto and on a
+  host that lays its buttons over the map.
 - The car's route preview asks again from the first live fix when it opened on an old position (SPEC
   4.2, Where a preview starts): the phone's was seen on an emulator, the car's was not.
 - The live car map's stall watch (#1191, SPEC 10.6, dial `carStallS`): a faked stall on a Pixel 4a

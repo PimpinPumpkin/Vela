@@ -12739,7 +12739,13 @@ The map:
   map. They are sized by the glance scale (issue #817):
   the badge's radius is 46 px times it, and the text, the sign and its strokes follow. They sit in the bottom right of the corner
   area (`cornerArea`, below), clear of the map buttons, and move up above the arrow where they
-  would touch it. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
+  would touch it.
+  A host that narrows the visible area while its map buttons show (`CarLiveMath.narrowsForButtons`:
+  the visible and the stable area end at the same x, more than 40 px short of the surface) has them
+  hidden when the visible area is wider, and the badge then takes the corner. Any other host's
+  buttons may lie over the visible area, and the badge keeps clear of their place always. The
+  space under the badge is 27 px times the glance scale, the host's own bottom margin counted in
+  (`badgeMargin`), so it stands level with the lowest button. During a drive with `SpeedDisplay.upcomingOn`, the next limit change on the
   route (4.9, Upcoming speed limit preview) sits left of the sign: a smaller sign of the same shape,
   with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the glance scale wide.
   The road pill's reserve for the speed corner grows by the same width while it shows.
