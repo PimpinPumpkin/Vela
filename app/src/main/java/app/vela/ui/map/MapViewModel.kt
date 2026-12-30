@@ -34,6 +34,7 @@ import app.vela.core.model.ShortcutKind
 import app.vela.core.model.TravelMode
 import app.vela.ui.formatDuration
 import app.vela.ui.spokenDuration
+import app.vela.ui.isHollowVpn
 import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import app.vela.core.nav.NavSession
@@ -3111,7 +3112,7 @@ class MapViewModel @Inject constructor(
             val line = "$event: $summary"
             if (line != lastNet) { lastNet = line; diag.record("net", line); app.vela.diag.TripNote.add("net: $line") }
             // A working connection again: a drive on a route planned without one asks now.
-            val validated = caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val validated = caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) && !caps.isHollowVpn()
             val blocked = when (event) { "blocked" -> true; "unblocked" -> false; else -> null }
             if (backEdge.back(validated, blocked)) viewModelScope.launch { navSession.onNetworkBack() }
         }
@@ -3176,7 +3177,7 @@ class MapViewModel @Inject constructor(
     private fun isValidated(): Boolean = runCatching {
         val cm = appContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
-        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) && !caps.isHollowVpn()
     }.getOrDefault(true)
 
     /** Test dial `debug.vela.tune.offline 1` (adb only) answers no, so the offline search and
@@ -3191,7 +3192,7 @@ class MapViewModel @Inject constructor(
         // phone's real default, and its capabilities still answer.
         val net = cm.activeNetwork ?: lastDefaultNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
-        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) && !caps.isHollowVpn()
     }.getOrDefault(true)
 
     /** The offline globe was tapped (user 2026-10-03): ask Android to re-check the network, try one

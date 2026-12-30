@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import androidx.compose.runtime.mutableStateMapOf
 import app.vela.BuildConfig
 import app.vela.core.data.tiles.MapStyle
+import app.vela.ui.isHollowVpn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -107,7 +108,8 @@ object MapFonts {
         val edge = app.vela.core.net.ValidatedEdge()
         fun usable(caps: NetworkCapabilities?) = caps != null &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            !caps.isHollowVpn()
         fun onNet(validated: Boolean, blocked: Boolean? = null) {
             if (!edge.back(validated, blocked)) return
             val look = app.vela.ui.MapLook.style.value
@@ -138,7 +140,8 @@ object MapFonts {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
         val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            !caps.isHollowVpn()
     }.getOrDefault(true)
 
     private fun refresh(context: Context, look: MapStyle) {

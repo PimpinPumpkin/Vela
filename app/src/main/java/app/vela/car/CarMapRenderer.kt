@@ -21,6 +21,7 @@ import app.vela.core.model.bearingTo
 import app.vela.core.model.destinationPoint
 import app.vela.core.nav.NavSession
 import app.vela.core.nav.RouteProjection
+import app.vela.ui.isHollowVpn
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng as MLLatLng
@@ -1115,7 +1116,7 @@ class CarMapRenderer(
     private fun networkValidated(): Boolean = runCatching {
         val cm = carContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
         val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
-        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) && !caps.isHollowVpn()
     }.getOrDefault(true)
 
     /**
