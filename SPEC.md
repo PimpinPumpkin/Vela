@@ -1986,12 +1986,48 @@ no steps.
   (`offGoogle`), otherwise all but its top route. With an avoid on: none.
 - The list sorts by `durationInTrafficSeconds ?: durationSeconds`, the figure the picker
   displays, with named routes ahead of provisional ones on a tie. Sort key and displayed value
-  must stay the same expression, or the "fastest" tag lands on a row that is not first.
+  must stay the same expression, or the "fastest" tag lands on a row that is not first. The one
+  exception is a route put first for its main lanes (Two roadways of one road): a sooner route on
+  other roads below it keeps the tag.
 - A route whose four sampled points all lie within 150 m of an earlier route is dropped. At
   most `MAX_ROUTES` (4) are returned.
 - A route's time beside the fastest one (`GoogleChooser.routeTimeWord`), in the list and under the
   picked route's time alike: under `SAME_TIME_S` (60 s) slower is "About the same time", more is
   "N min slower than the fastest route".
+
+#### Two roadways of one road
+
+Express, toll and carpool lanes, and local lanes, run beside the main lanes as a roadway of their
+own. Google's logged-out directions take no carpool or pass setting, so which of the two the car
+may use is the driver's to know (`SideRoads`).
+
+- Two lines run beside each other (`SideRoads.beside`) over a stretch of at least `MIN_M` (500 m,
+  dial `sideMinM`) where they lie more than `SAME_M` (5 m; `SAME_OPEN_M`, 11 m, between Google's
+  line and the open router's) and at most `MAX_APART_M` (70 m, dial `sideApartM`) apart, go the
+  same way within 35 degrees from the first meter, and are about as long. A block's parallel
+  street is reached at a corner, so it does not count. Both lines must meet right before the
+  stretch (or the route begins in it) and right after it. The line is read every 20 m, at most
+  6,000 times.
+- Of two such Google routes, the one with more of Google's steps from 250 m before the stretch to
+  100 m past it is on the optional roadway: it has to be entered and left. As many steps on both
+  (the car and truck roadways of the New Jersey Turnpike) makes neither optional.
+- When Google's soonest route is on an optional roadway (more than 60 percent of the points along
+  it lie on the route) and another route of the answer has the main lanes beside it, that other
+  one leads if it costs at most `LOSS_S` (120 s, dial `sideMainLossS`) more in traffic
+  (`SideRoads.settle`, switch `sideMain`). Its line is the one built and driven, and it stays
+  first in the list. On a reroute it may not turn the car round more than the route it passes.
+  Captured trips: past San Diego's I-15 Express the main lanes lead at 58 s more; Dallas's I-635
+  TEXpress (355 s) and Miami's I-95 Express (301 s) keep the express lanes.
+- With only express routes from Google there is no time to compare, and Google's order stands
+  (Houston's I-10).
+- Once the drive has shown that the car stays in the main lanes (4.6, The other roadway), the main
+  lanes lead whatever they cost, and where Google gives no route in them, the open router's line
+  replaces Google's over the stretch (`SideRoads.inMainLanes`): its car profile leaves reversible
+  and carpool-only roadways out. Google's steps into and out of the roadway go, and the time stays
+  Google's for the express lanes. A driver who takes the optional roadway gets Google's order.
+- A trip with stops is not looked at. Nothing the app reads marks a ramp as carpool-only.
+
+`SideRoadsTest` (`side_roads/`: five captured answers).
 
 #### Step fixes on every router's output
 
@@ -4189,6 +4225,21 @@ START_REPLAN_M                 150   Start this far from the route plans again f
   Street 94 m past where the car left it, and the drive went on to its arrival with no other
   reroute; at 4.5 m/s the open router's answer turned the car back down E Street and the full
   reroute was asked. `RouteBridgeTest`, `BridgeSessionTest`.
+- The other roadway: a drive follows its car between two roadways of one road (4.2, `SideRoads`,
+  switch `sideFollow`). Each driving answer's pairs are kept (`SideRoads.remember`, the newest
+  48), and every trusted fix of 15 m accuracy or better is held against the pairs on the route's
+  line (`SideRoads.Watch`). The car is on the other roadway when that line is nearer than the
+  route's by `NEARER_M` (8 m) for `FIXES` (5, dial `sideFixes`) fixes in a row over `RUN_M`
+  (100 m). The off-route corridor does not see this: it is 24 to 70 m wide, and the roadways lie
+  10 to 40 m apart. The route is then asked again from there with no chime, no "Rerouting" and no
+  "Continue for", what was said for a turn both routes make stays said, and the answer is taken
+  although the car still counts as on the old route. A car that leaves the route's line for good
+  while nearest the other roadway is rerouted the same way; the card may show "Rerouting" while
+  the answer is out. At most 4 changes a drive start inside the corridor. Leaving the optional
+  roadway's side marks the drive as staying in the main lanes, taking it marks the opposite, and
+  both end with the drive. The trip notes `side roads: the car is in the main lanes beside the
+  route's, asking again from there without a word`. A replay does not follow. `SideRoadsTest`,
+  `SideRoadsSessionTest`.
 - When the open router gives nothing, `RerouteFallback.pick` takes Google's route if it is
   already back, otherwise races Google against the on-device router inside the remaining budget.
   The route that leads is named from the tiles in what is left of the budget (`googleAlone`, 4.1);
@@ -13329,6 +13380,12 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `session400Sim` | 0 | 0 to 5 | adb-only | `Session400Sim.kt` | answers the next n searches typed after it is set with HTTP 400 on the phone and sends nothing; 0, then n again, arms it again (3.6, Sessions) |
 | `sessionHeal400` | 1 | switch | remote+adb | `SessionHeal.kt` | a search, suggestion, nearby-places search, place details, dropped-pin lookup or directions request answered HTTP 400 starts a new Google session and is asked once more (3.6, Sessions); 0 reads the 400 as drift |
 | `sessionHealGapMin` | 10 (`SessionHeal.GAP_MIN`) | 1 to 1440 | remote+adb | `SessionHeal.kt` | minutes between two new sessions started after a 400; a 400 within it is drift |
+| `sideApartM` | 70 (`SideRoads.MAX_APART_M`) | 20 to 150 | remote+adb | `SideRoads.kt` | meters two roadways of one road may lie apart (4.2) |
+| `sideFixes` | 5 (`SideRoads.FIXES`) | 2 to 30 | remote+adb | `SideRoads.kt` | fixes in a row nearer the other roadway before the route moves over to it (4.6) |
+| `sideFollow` | 1 | switch | remote+adb | `SideRoads.kt` | a car in the other roadway than its route's (main lanes beside express lanes) gets the route from there with no "Rerouting" (4.6); 0 waits until it is off the route |
+| `sideMain` | 1 | switch | remote+adb | `SideRoads.kt` | the main lanes lead over express, toll or carpool lanes that save at most `sideMainLossS`, and always once the drive's car has stayed in them (4.2); 0 keeps Google's order |
+| `sideMainLossS` | 120 (`SideRoads.LOSS_S`) | 0 to 900 | remote+adb | `SideRoads.kt` | seconds the main lanes may cost over the express lanes and still lead |
+| `sideMinM` | 500 (`SideRoads.MIN_M`) | 200 to 5000 | remote+adb | `SideRoads.kt` | a shorter stretch side by side is not a second roadway |
 | `speedSignByRegion` | 1 | switch | remote+adb | `RegionRules.kt` | the speed limit is the American rectangle only when the phone's region is the US or a US territory, the red ring elsewhere, the UK's miles included (10.2); 0 draws the rectangle with miles and the ring with kilometers |
 | `startJoin` | 1 | switch | remote+adb | `StartJoin.kt` | a drive started off its route's line (a parking lot) is not rerouted until it has reached the line or gone another way (4.6, Rerouting); 0 counts off-route fixes from the first |
 | `startJoinAccM` | 20 (`StartJoin.FIRST_ACC_M`) | 5 to 50 | remote+adb | `StartJoin.kt` | a first fix wider than this does not say whether the drive starts on its line; the first one this good does |

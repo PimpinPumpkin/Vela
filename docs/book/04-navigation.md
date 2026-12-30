@@ -777,6 +777,17 @@ retries after it are silent. Every attempt writes a line to the diagnostics ring
 recorded trip: `reroute adopted: <source> in N ms`, or `reroute FAILED (streak s, deadline 20 s
 after N ms), will retry while off-route`.
 
+### In the other lanes of the same road
+
+Express lanes and the main lanes run 10 to 40 m apart, inside the off-route corridor, so a car that
+skips the express lanes its route takes still counts as on the route until the two part. Vela
+watches for it (`SideRoads.Watch`): each answer's side-by-side stretches are kept, and five fixes in
+a row over 100 m or more that are 8 m nearer the other roadway's line mean the car is in it. The
+route is asked again from there with no chime and no "Rerouting", and what was already said for a
+turn both routes make is not said again. From then on the drive knows which lanes this car uses
+([chapter 5](05-routing.md)). A car that turns off for good while nearest the other roadway is
+rerouted the same quiet way. Both rules have a switch (`sideFollow`, `sideMain`).
+
 ### Traffic rechecks and faster routes
 
 ```

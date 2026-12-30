@@ -428,6 +428,30 @@ slower than the fastest route", the same words in the list and under the picked 
 dropped, and the list stops at `MAX_ROUTES` (4). A "No tolls" route can still join it at the end
 (Avoid tolls, highways and ferries, below).
 
+### Express lanes and main lanes
+
+Express, toll and carpool lanes often run beside a freeway as a roadway of their own, and Google's
+logged-out directions cannot be told whether the car may use them. So Vela treats them as optional
+(`SideRoads`). Two of Google's routes that differ only by running side by side, up to 70 m apart
+for 500 m or more, are two roadways of one road, and the one Google needs more steps for, to get in
+and out, is the optional one. When it saves no more than 2 minutes (dial `sideMainLossS`), the main
+lanes lead. On captured trips the main lanes lead past San Diego's I-15 Express (58 s) and not past
+Miami's I-95 Express (5 minutes). The express lanes are then usually not in the list at all, being
+within 150 m of the first row. A sooner route on other roads can then sit below the first row
+and keep the "Fastest" tag.
+
+A driver who stays out of the express lanes has answered the question. The route moves over to the
+main lanes without a word ([chapter 4](04-navigation.md)), and for the rest of that drive the
+express lanes are not offered again. Where Google gives only the express lanes, the open router's
+line, which stays in the main lanes, stands in for that stretch, with Google's time. A driver who
+takes the express lanes gets Google's order from then on.
+
+When every route Google gives is in the express lanes, there is no time to compare, and Google's
+route stays until the driver shows otherwise. A trip with stops is not looked at, and nothing the
+app reads marks a ramp as carpool-only.
+
+### Picking an alternate
+
 Picking a provisional route names it (`nameRoute`), and so does a drive whose own answer leads
 with one. In a car it is built the way the top route is: its own line, the open router's steps
 where the two share the road, the matcher or the tiles on the stretches where they part, and the

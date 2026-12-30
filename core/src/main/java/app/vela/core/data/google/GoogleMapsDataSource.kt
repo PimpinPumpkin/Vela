@@ -1606,7 +1606,7 @@ class GoogleMapsDataSource @Inject constructor(
             // route that goes on leads while it costs little more (RouteGeometry.forwardPick),
             // then one that turns round further on (round a block), then one that turns round
             // where the car is. With no open route, Google's alternates are weighed the same way.
-            val (google, open) = if (judged) {
+            val (gOrdered, open) = if (judged) {
                 val (kept, ordered) = RouteGeometry.forwardPick(googleAll, openRaw, turnsBack, turnsNow)
                 val lead = kept.firstOrNull() ?: ordered.firstOrNull()
                 val lessCostsMore = lead != null && turnRank(lead) > 0 && (googleAll + openRaw).any { turnRank(it) < turnRank(lead) }
@@ -1624,6 +1624,27 @@ class GoogleMapsDataSource @Inject constructor(
                 )
                 kept to ordered
             } else googleAll to openRaw
+            // THE MAIN LANES LEAD over express, toll or carpool lanes that save little, and always
+            // once this drive's car has stayed in them (SideRoads): the lanes may not be this
+            // car's to use.
+            val sides = if (mode == TravelMode.DRIVE && app.vela.core.data.SideRoads.prefers()) runCatching {
+                val leadRank = gOrdered.firstOrNull()?.let(turnRank) ?: 0
+                app.vela.core.data.SideRoads.settle(
+                    gOrdered, open.firstOrNull(), lossS = app.vela.core.data.SideRoads.lossS(),
+                    apartM = app.vela.core.data.SideRoads.apartM(), minM = app.vela.core.data.SideRoads.minM(),
+                    may = { !judged || turnRank(it) <= leadRank },
+                )
+            }.getOrNull() else null
+            val google = sides?.google ?: gOrdered
+            sides?.note?.takeIf { it.isNotEmpty() }?.let { diag.record("directions", "$answerStage: side roads: $it") }
+            // Which roadways lie beside these routes, for the drive to follow the car by.
+            if (mode == TravelMode.DRIVE && google.isNotEmpty() && app.vela.core.data.SideRoads.follows()) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    runCatching {
+                        app.vela.core.data.SideRoads.remember(google, googleAll, open.firstOrNull(), app.vela.core.data.SideRoads.apartM(), app.vela.core.data.SideRoads.minM())
+                    }
+                }
+            }
             val gTop = google.firstOrNull()
             // WHAT EACH ROUTER SAID, into the recorded drive: every route the open router and
             // Google answered, which way each starts against the car, and which Google ones were
@@ -1923,7 +1944,11 @@ class GoogleMapsDataSource @Inject constructor(
                             { it.provisional }, // stable tie-break: a fully-named route leads over a provisional look-alike
                         ),
                     )
-                dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted).take(MAX_ROUTES)
+                dedupeRoutes(
+                    // The main lanes stay in front of the sooner express lanes they were put before.
+                    if (sides?.mainFirst == true) listOf(primary.first()) + sorted.filter { it !== primary.first() }
+                    else if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted,
+                ).take(MAX_ROUTES)
             }
         }
         // The open router's turn names, checked against the road pieces under its line: a turn

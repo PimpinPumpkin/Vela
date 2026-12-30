@@ -420,6 +420,16 @@ In the code behind a switch that is off for everyone, so no one sees it. Each sa
 Each of these passed its unit tests and has not been seen or heard on a phone where it matters.
 Each says what a check would look at. Take one off the list when it has been seen.
 
+#### Express lanes
+
+- The main lanes ahead of express lanes that save little, and a quiet move to the roadway the car
+  is on (SPEC 4.2 and 4.6, dials `sideMain`, `sideFollow`): unit tests on captured San Diego,
+  Dallas, Miami, Houston and New Jersey answers, and a mock drive on an emulator in the main lanes
+  beside Dallas's I-635 TEXpress, whose route moved over within 8 s with no line said. Not yet seen
+  on a drive: stay in the main lanes
+  where the route says to keep left into express lanes, and listen for no "Rerouting" and no step
+  out of the lanes.
+
 #### Leaving a lot, and re-checks
 
 - A re-check that only has better street names or lanes keeps the drive on its roads, and one that

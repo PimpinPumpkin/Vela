@@ -260,6 +260,9 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   finds its way out to the street. A route planned where GPS could not reach, such as a parking
   garage, says nothing until the first good fix, and plans again from it when the car is not where
   the route starts.
+- Express lanes are optional: the main lanes lead when they cost up to 2 minutes more, and a car
+  that stays out of the express lanes gets the main lanes with no "Rerouting", for the rest of
+  that drive.
 - A reroute that could not use Google's route in time, or whose route loops off the road and
   back, switches to Google's route at the next traffic re-check, unless Google's route goes
   another way just ahead, where it waits until you are past. A swapped-in route does not say

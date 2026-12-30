@@ -217,6 +217,8 @@ class NavSession @Inject constructor(
      *  is: no chime, no "Rerouting", no turn prompts for the old line, and the opener is said for
      *  the route that lands (or for the old one if none does). */
     @Volatile private var quietStart = false
+    /** The roadway beside the route's the car may be on ([app.vela.core.data.SideRoads]). */
+    private val sideWatch = app.vela.core.data.SideRoads.Watch()
     /** The car has not been on its route since the drive started (or since a start's replan
      *  landed): a reroute asked meanwhile plans again quietly ([StartJoin.quietReplan]). */
     @Volatile private var startNeverOnRoute = false
@@ -407,6 +409,8 @@ class NavSession @Inject constructor(
         rerouteStartedMs = 0L; lastRerouteAdoptMs = 0L; lastRerouteSpokeMs = 0L
         quietStart = false
         quietFromDrive = false
+        sideWatch.reset()
+        app.vela.core.data.SideRoads.driver = app.vela.core.data.SideRoads.Driver.UNKNOWN
         fixesSinceStart = 0
         quietReplanned = false
         startNeverOnRoute = mode == TravelMode.DRIVE
@@ -625,6 +629,7 @@ class NavSession @Inject constructor(
         RoutingPrefs.clearTrip() // "Avoid tolls this trip" and the Drive options' choices end with the drive
         quietStart = false
         quietFromDrive = false
+        app.vela.core.data.SideRoads.driveOver()
         poorStart = false
         openPending = false
         synchronized(walkAway) { walkAway.reset() }
@@ -1059,12 +1064,20 @@ class NavSession @Inject constructor(
                     // start away from the route does: no chime, no "Rerouting".
                     // One per start: a car that is still off the route the replan gave it hears the next.
                     // A route planned from a poor fix has said nothing yet: its reroute is quiet too.
-                    reroute(loc, departCourse, quiet = poorStart || startNeverOnRoute && !quietReplanned && mode == TravelMode.DRIVE &&
-                        fixesSinceStart <= StartJoin.graceFixes() + StartJoin.QUIET_SLACK_FIXES && StartJoin.quietReplan())
+                    val quiet = poorStart || startNeverOnRoute && !quietReplanned && mode == TravelMode.DRIVE &&
+                        fixesSinceStart <= StartJoin.graceFixes() + StartJoin.QUIET_SLACK_FIXES && StartJoin.quietReplan()
+                    // Off the route in the other roadway of its road: the same trip, so not a word.
+                    val side = if (quiet || !watchesSides()) null else sideWatch.on(route.polyline, next.traveledM, loc)
+                    if (side != null) followSide(side, loc, departCourse) else reroute(loc, departCourse, quiet = quiet)
                 }
             }
         }
         if (!skipped && interrupting) announceStopsPassed(route, next.traveledM, loc)
+        // Beside the route's line in the other roadway of its road, inside the off-route corridor
+        // or not: the route moves over before its next step is one the car cannot make.
+        if (trusted && !next.offRoute && !next.joinPending && !poorStart && (speedMps ?: 0.0) >= movingFloor && watchesSides() &&
+            rerouteJob?.isActive != true && _state.value.route === route
+        ) sideWatch.next(route.polyline, next.traveledM, loc, accuracyM, app.vela.core.data.SideRoads.fixes())?.let { followSide(it, loc, departCourse) }
         if (_state.value.navigating) prewarmPrompts(route, next, speedMps ?: 0.0, imperial, spokeNow)
         if (_state.value.navigating && !_state.value.arrived) updateWalkAway(loc, speedMps)
         // A recheck starts from where the phone is, never from a dead-reckoned or held point, a
@@ -2074,7 +2087,21 @@ class NavSession @Inject constructor(
         return if (unjoined) REROUTE_COOLDOWN_UNJOINED_MS else REROUTE_COOLDOWN_MS
     }
 
-    private fun reroute(loc: LatLng, headingDeg: Double? = null, quiet: Boolean = false) {
+    private fun watchesSides(): Boolean = mode == TravelMode.DRIVE && !replayMode && app.vela.core.data.SideRoads.follows()
+
+    /** The route again from the roadway the car is on, [side], beside the route's: no chime, no
+     *  "Rerouting", and what was said for the turn ahead stays said. */
+    private fun followSide(side: app.vela.core.data.SideRoads.Beside, loc: LatLng, headingDeg: Double?) {
+        sideWatch.took(side)
+        note(
+            "side roads: the car is in the ${if (side.pair.ownOptional) "main lanes" else if (side.pair.otherOptional) "optional lanes" else "other lanes"} " +
+                "beside the route's, asking again from there without a word",
+        )
+        reroute(loc, headingDeg, beside = true)
+    }
+
+    /** [beside]: the car is in the other roadway of the route's road ([followSide]). */
+    private fun reroute(loc: LatLng, headingDeg: Double? = null, quiet: Boolean = false, beside: Boolean = false) {
         // A GPX track ride follows the track: off it, no fetch, no chime, no voice. Guidance resumes
         // where the rider reaches the line (the engine re-acquires progress ahead). The off-route
         // event is ignored for a track before it gets here; this covers resume and skipped stops.
@@ -2121,7 +2148,7 @@ class NavSession @Inject constructor(
             note("start: the car has not been on the route, planning again from here quietly")
         }
         // Announce sparsely: the first attempt of a burst speaks, silent retries don't re-announce.
-        if (!quietStart && now - lastRerouteSpokeMs > REROUTE_SPEAK_MIN_MS) {
+        if (!quietStart && !beside && now - lastRerouteSpokeMs > REROUTE_SPEAK_MIN_MS) {
             lastRerouteSpokeMs = now
             // Google's earcon first (a soft two-note chime), then the spoken word - the chime
             // registers even when a prompt is mid-sentence or the ear expects music (user 2026-07-16).
@@ -2291,7 +2318,8 @@ class NavSession @Inject constructor(
             // answer asked for it again on every fix for the rest of the drive.
             val backNav = _state.value.nav
             val forSkippedStop = synchronized(stopLock) { skipHoldRoute != null && skipHoldRoute === fromRoute }
-            if (!forSkippedStop && _state.value.route === fromRoute && !backNav.offRoute && backNav.onRouteStreak >= BACK_ON_COURSE_HITS) {
+            // Nor for the other roadway of the same road: the car counts as on the route there too.
+            if (!forSkippedStop && !beside && _state.value.route === fromRoute && !backNav.offRoute && backNav.onRouteStreak >= BACK_ON_COURSE_HITS) {
                 note("reroute discarded — driver solidly back on the original route (streak ${backNav.onRouteStreak})")
                 openQuietStart(fromRoute, adopted = false, back = true)
                 return@launch
@@ -2375,23 +2403,26 @@ class NavSession @Inject constructor(
             val lateAhead = if (mode == TravelMode.DRIVE && lateCar != null) firstTurnAheadM(r, lateCar) else null
             val late = turnOutOfReach(lateAhead, lateSpeed)
             if (late) note("reroute: its first turn is ${lateAhead!!.toInt()} m ahead at ${lateSpeed.toInt()} m/s, shown unsaid, asking again past it")
+            // In the other roadway of the same road, what was said for a turn both make stays said.
+            fun carried(was: State, fresh: NavState): NavState =
+                if (!beside) fresh else swapState(was.route, was.nav, r, fresh, null, keptStops, marks)
             _state.update {
                 it.copy(
                     route = r,
-                    nav = lateQuiet(NavState(
+                    nav = lateQuiet(carried(it, NavState(
                         distanceToNextManeuver = r.maneuvers.firstOrNull()?.distanceMeters ?: 0.0,
                         remainingDistance = r.distanceMeters,
                         remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
                         // Google's "Continue for" the distance once the car is rolling along the new
                         // route, when its next step is a way off (NavEngine.startContinueLine).
-                        startContinue = !app.vela.core.data.TrackRide.isTrack(r),
+                        startContinue = !beside && !app.vela.core.data.TrackRide.isTrack(r),
                         // A start planned again from where the car is: still on its way to the
                         // route, out of the lot it started in (StartJoin). The drive's own replan
                         // carries the fixes counted since the start: no new grace.
                         joinPending = startReplan && mode == TravelMode.DRIVE,
                         joinFixes = if (driveReplan) fixesSinceStart else 0,
                         joinJudged = driveReplan,
-                    ), r, late),
+                    )), r, late),
                     maneuverText = r.maneuvers.firstOrNull()?.instruction.orEmpty(),
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
