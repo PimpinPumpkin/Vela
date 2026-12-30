@@ -1421,6 +1421,8 @@
     <string name="link_trip_pick_start">Choose a start</string>
     <string name="link_trip_start_here">Start where I am</string>
     <string name="link_trip_fix">Fix</string>
+    <string name="link_stop_new_destination">New destination</string>
+    <string name="link_stop_message">Add it to this trip, or go there instead?</string>
     <plurals name="link_trip_places_missing">
         <item quantity="one">%1$d place not found</item>
         <item quantity="other">%1$d places not found</item>

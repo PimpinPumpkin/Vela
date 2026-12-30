@@ -98,6 +98,7 @@ fun RouteTopCard(
     // them, and nothing on it can be edited until they have all answered.
     val link = LinkTrip.view.value
     val resolving = link?.resolving == true
+    LinkStopDialog()
     Card(
         // The layers button's column hangs under the card, as it does under the bar (TopButtons).
         modifier.then(app.vela.ui.map.rememberTopEdge(chips = false)).coversMap().fillMaxWidth(),

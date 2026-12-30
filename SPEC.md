@@ -7631,6 +7631,12 @@ when the feature ids match. Two requests at most.
   `openStreetViewLink`: the camera moves to the point at z18 and the viewer opens on the named
   panorama, or the nearest one when there is none or it fails, facing the link's heading. With
   Google off (`GoogleFree`) the link opens as a plain point.
+- A place link that arrives while the route chooser is up (`offerLinkStop`), with "Links from other
+  apps" on its default, is looked up (`linkPlaceWithin`, near its own point, else near you) and the
+  endpoints card asks: "Add stop" or "New destination" (`LinkStop`, `LinkStopDialog`). A transit
+  trip takes no stops and offers the destination alone. While a stop, a start or a destination is
+  being picked, the place is that pick. A directions link still opens as a trip of its own, and so
+  does any link when links are set to open directions or to start the drive.
 - The places between the start and the end are `MapLink.stops`, at most
   `SavedRoutes.MAX_STOPS`. A path-form link from a desktop browser carries each place's own
   coordinate in its `data=` blob (`MapLinkParser.dirPins`: a `1m<n>` field per place, with

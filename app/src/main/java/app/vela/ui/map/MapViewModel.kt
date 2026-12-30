@@ -3953,6 +3953,12 @@ class MapViewModel @Inject constructor(
         // the precise-location and notification gates still apply).
         val action = app.vela.ui.LinkAction.mode.value
         val hasTarget = (link.lat != null && link.lng != null) || !link.query.isNullOrBlank()
+        // A place sent while a trip is open: a stop on it, or a new destination (`LinkStop`). With
+        // links set to open directions, each one is a trip of its own.
+        if (!link.directions && action == app.vela.ui.LinkAction.PLACE && hasTarget && _state.value.let { it.directionsOpen && !it.navigating }) {
+            offerLinkStop(link)
+            return
+        }
         if (link.directions || (action != app.vela.ui.LinkAction.PLACE && hasTarget)) {
             if (action == app.vela.ui.LinkAction.START) { autoStartOnRoute = true; autoStartAsksTolls = true }
             diag.record("search", "link: ${if (link.directions) "directions" else "location"}, action $action")
@@ -3981,6 +3987,32 @@ class MapViewModel @Inject constructor(
                 // The zoom goes in AFTER the pin: dropping a pin clears it, and a second pin
                 // drop that once followed this line threw every link's z= away.
                 _state.update { it.copy(center = near, centerZoom = link.zoom) }
+            }
+        }
+    }
+
+    /** Looks [link]'s place up over an open trip. A pick already under way (a stop, a start or a
+     *  destination) takes it; otherwise the endpoints card asks what it is for (`LinkStop`). */
+    private fun offerLinkStop(link: MapLink) {
+        val near = link.lat?.let { la -> link.lng?.let { ln -> LatLng(la, ln) } }
+            ?: MapLinkParser.featureCell(link.featureId) ?: _state.value.myLocation ?: _state.value.center
+        diag.record("search", "link: a place over an open trip, ${if (link.lat != null) "point" else "name"}")
+        linkTripJob = viewModelScope.launch {
+            val place = linkPlaceWithin(link, near)
+            val s = _state.value
+            when {
+                place == null -> showStatus(appContext.getString(R.string.intent_place_not_found, link.label))
+                // The trip was closed or driven off meanwhile: the link opens as it would have.
+                s.navigating -> Unit
+                !s.directionsOpen && !s.pickingStop && !s.pickingOrigin && !s.pickingDest -> selectPlace(place)
+                s.pickingStop -> addStop(place)
+                s.pickingOrigin -> setDirectionsOrigin(place)
+                s.pickingDest -> setDirectionsDestination(place)
+                else -> app.vela.ui.place.LinkStop.ask.value = app.vela.ui.place.LinkStop.Ask(
+                    place,
+                    addStop = ::addStop.takeIf { s.travelMode != TravelMode.TRANSIT },
+                    goThere = { applyMapPick(MapPick.DEST, it) },
+                )
             }
         }
     }

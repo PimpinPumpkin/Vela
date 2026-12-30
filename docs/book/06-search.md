@@ -739,6 +739,10 @@ chooser too. "Start navigation" starts the drive for both kinds once a route exi
 same checks the Start button makes (precise location, the notification permission). It suits
 delivery apps that hand over one stop after another.
 
+A place link opened while the route chooser is up, with that setting left alone, asks whether the
+place is a stop on the trip or its new destination. If Vela is waiting for you to pick a stop or a
+start, the place is that pick.
+
 Text shared to Vela from another app's share sheet is read the same way: a Google Maps share link
 in it imports or opens as if pasted, another map link opens as a link, and anything else, an
 address or a name, is searched. A link or share that would open the map inside the sending app's
