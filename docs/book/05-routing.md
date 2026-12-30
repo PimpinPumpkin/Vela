@@ -409,6 +409,12 @@ source answers. If the car is on the open router's own route, or one snapped thr
 Google's line, the recheck also puts it back on Google's line ([chapter 4](04-navigation.md)).
 Every route carries a `RouteSource` tag naming what produced it, and the trip log records it.
 
+### A start that turns out to be old
+
+Right after launch the phone may only know where it was last. Directions opened then start from
+there, and as soon as a live fix puts you more than 150 m away the open chooser asks again from
+where you are (`PreviewStart`). The car's route preview does the same, for up to a minute.
+
 ### Alternates and the order of the list
 
 The other rows are mostly Google's own alternates, since those account for traffic. They

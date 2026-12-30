@@ -990,6 +990,8 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Car screens
 
+- The car's route preview asks again from the first live fix when it opened on an old position (SPEC
+  4.2, Where a preview starts): the phone's was seen on an emulator, the car's was not.
 - The live car map's stall watch (#1191, SPEC 10.6, dial `carStallS`): a faked stall on a Pixel 4a
   through the Desktop Head Unit went to snapshots, back to the live map at the next surface, and to
   snapshots for good on the second. The real stall is reported from a Pixel 8 Pro in always-on

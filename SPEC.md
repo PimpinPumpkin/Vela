@@ -1309,6 +1309,16 @@ leg of a trip with stops (4.4), both through `GoogleMapsDataSource.hybridOn`. No
 through sampled points, so the result cannot loop, and it is Google's line exactly, except where
 a turn on it is banned (below).
 
+#### Where a preview starts
+
+Directions opened with no live fix since launch, or with the dot gone stale, start from the phone's
+last known position, which can be a town away. `PreviewStart` keeps that start, and the open
+chooser asks again from the first live fix that lies more than `MOVED_M` (150 m) and more than the
+fix's own accuracy from it. A fix of `GOOD_M` (100 m) or better settles it; after a coarser one a
+later fix may move the start again, `ASKS` (3) times at most. A chosen start and the simulated
+position wait for nothing. The car's route preview does the same once: it waits up to 60 s for a
+fix `StartFix` takes. A drive already started from such a route is `PoorStart`'s (4.6).
+
 #### Turn bans
 
 Google's line can take a turn that OpenStreetMap bans (issue #947). `TurnBans.check` runs before

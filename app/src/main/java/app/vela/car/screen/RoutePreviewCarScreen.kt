@@ -24,6 +24,7 @@ import app.vela.car.CarMapRenderer
 import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.TravelMode
+import app.vela.core.model.distanceTo
 import app.vela.service.NavigationService
 import kotlinx.coroutines.launch
 import app.vela.car.appString
@@ -181,6 +182,25 @@ class RoutePreviewCarScreen(
             loading = false
             invalidate()
             showSelected(deps.mapRenderer(carContext)) // frame the route once fetched
+            if (noFix && from != null) askAgainFromHere(from)
+        }
+    }
+
+    /** The routes start from a last known position: the first good fix within [FIX_WAIT_MS], when it
+     *  lies elsewhere, asks once more from there (the phone's chooser does the same, PreviewStart). */
+    private fun askAgainFromHere(from: LatLng) {
+        lifecycleScope.launch {
+            val until = android.os.SystemClock.elapsedRealtime() + FIX_WAIT_MS
+            var fix = deps.locationProvider.startFix()
+            while (fix == null && android.os.SystemClock.elapsedRealtime() < until) {
+                kotlinx.coroutines.delay(1_000)
+                fix = deps.locationProvider.startFix()
+            }
+            val here = fix?.at ?: return@launch
+            // The drive has started, or another screen is up.
+            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || deps.navSession.state.value.navigating) return@launch
+            originNoFix = false
+            if (here.distanceTo(from) > app.vela.ui.map.PreviewStart.MOVED_M) { selected = 0; fetchRoutes(); invalidate() } else origin = here
         }
     }
 
@@ -219,4 +239,8 @@ class RoutePreviewCarScreen(
         }
     }
 
+    private companion object {
+        /** How long a preview with no fix waits for one before its routes stand. */
+        const val FIX_WAIT_MS = 60_000L
+    }
 }

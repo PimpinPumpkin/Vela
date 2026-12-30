@@ -572,6 +572,8 @@ class MapViewModel @Inject constructor(
      *  ([app.vela.core.nav.PoorStart]): infinite for a gray dot, null for a chosen start or a
      *  simulated position. Set by [route]. */
     @Volatile private var routeOriginAccM: Double? = null
+    /** The last known position the open chooser's routes start from, until a live fix ([PreviewStart]). */
+    private val previewStart = PreviewStart()
 
     /** The last real fix's own accuracy, in meters, before the position filter: the dot's
      *  filtered accuracy is capped at 200 m and narrows as the same coarse network fix repeats,
@@ -1406,6 +1408,9 @@ class MapViewModel @Inject constructor(
                     )
                 }
                 restartStaleTimer()
+                if (previewStart.onFix(here, if (loc.hasAccuracy()) loc.accuracy.toDouble() else null)) {
+                    _state.value.let { if (it.directionsOpen && !it.navigating && it.directionsOrigin == null) route(it.travelMode) }
+                }
                 // Advance transit step-by-step guidance when we reach the current leg's end (no-op off transit).
                 maybeAdvanceTransitNav(here)
                 if (_state.value.transitNav != null) publishTransitNotice(here)
@@ -8031,6 +8036,8 @@ class MapViewModel @Inject constructor(
             s.myLocationStale -> Double.POSITIVE_INFINITY
             else -> originFixAccuracyM(s)
         }
+        // Planned from a last known position: the first live fix elsewhere asks again.
+        previewStart.asked(s.myLocation, live = s.directionsOrigin != null || app.vela.ui.SimLocation.point.value != null || !s.myLocationStale)
         // A Google place is asked for as the place, so the route ends at its entrance point
         // (DestinationPlaces); reroutes and rechecks to the same point ask the same way.
         (if (s.directionsReversed) s.directionsOrigin else s.selected)?.let { p ->
