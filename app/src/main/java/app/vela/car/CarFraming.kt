@@ -97,36 +97,66 @@ internal object CarFraming {
     private const val MIN_FRACTION = 7.5e-7
 
     /** Screen placement for the car's road-ahead bar: [leftX] is the bar column's left edge,
-     *  [topY]..[botY] its vertical span, and [pillMinX] the left clamp for the span pill. */
+     *  [topY]..[botY] its vertical span, [pillMinX] the left clamp for the span pill, and [scale]
+     *  a gentle shrink factor when the left-wall gap between the cards is tight. */
     data class RouteBarPlacement(
         val leftX: Float,
         val topY: Float,
         val botY: Float,
         val pillMinX: Float,
+        val scale: Float = 1f,
     )
 
-    /** Top clearance along the left wall for the turn card (2-line road name, lanes, "Then"). */
-    const val TURN_CARD_CLEARANCE_DP = 248f
+    /** Top clearance along the left wall for a compact turn card (no lanes, no "Then" step). */
+    const val TURN_CARD_BASE_DP = 140f
+    /** Extra top clearance when the turn card shows lane guidance. */
+    const val TURN_CARD_LANES_DP = 36f
+    /** Extra top clearance when the turn card shows a "Then" next-step banner. */
+    const val TURN_CARD_THEN_DP = 36f
     /** Bottom clearance along the left wall for the ETA / travel estimate card. */
-    const val ETA_CARD_CLEARANCE_DP = 144f
+    const val ETA_CARD_CLEARANCE_DP = 92f
+    /** Minimum height for the left-wall slot before falling back to the corner area. */
+    const val LEFT_SLOT_MIN_H_DP = 72f
+    /** Slot height at or above which the bar draws at full scale. */
+    const val LEFT_SLOT_FULL_SCALE_H_DP = 140f
 
     /**
      * Placement for the road-ahead bar on the car surface. When the host reserves a left card
-     * column ([visLeft] > 0) and the gap between the turn card and ETA card leaves at least 100 dp
-     * scaled by [k], places the bar along the left wall between those cards so it stays clear of
-     * long road names, lanes, and the arrival card. On short screens (such as 800 by 480) or when
-     * no left card column is present, falls back to [routeBarBounds] inside the corner area.
+     * column ([visLeft] > 0) and the gap between the turn card (adapted to [hasLanes] and
+     * [hasThen]) and ETA card leaves at least [LEFT_SLOT_MIN_H_DP] dp scaled by [k] within the
+     * full surface height [surfaceH], places the bar along the left wall between those cards,
+     * shrinking gently down to 0.75× if the slot is tighter than [LEFT_SLOT_FULL_SCALE_H_DP].
+     * Otherwise falls back to [routeBarBounds] inside the corner area.
      */
-    fun routeBarPlacement(visLeft: Float, visTop: Float, visBottom: Float, k: Float): RouteBarPlacement? {
+    fun routeBarPlacement(
+        visLeft: Float,
+        visTop: Float,
+        visBottom: Float,
+        surfaceH: Float,
+        k: Float,
+        hasLanes: Boolean = false,
+        hasThen: Boolean = false,
+    ): RouteBarPlacement? {
         if (visLeft > 0f) {
-            val topClear = visTop + TURN_CARD_CLEARANCE_DP * k
-            val botClear = visBottom - ETA_CARD_CLEARANCE_DP * k
+            val h = if (surfaceH > 0f) surfaceH else visBottom
+            val turnDp = TURN_CARD_BASE_DP +
+                (if (hasLanes) TURN_CARD_LANES_DP else 0f) +
+                (if (hasThen) TURN_CARD_THEN_DP else 0f)
+            val topClear = turnDp * k
+            val botClear = h - ETA_CARD_CLEARANCE_DP * k
             val availH = botClear - topClear
-            val minH = 100f * k
+            val minH = LEFT_SLOT_MIN_H_DP * k
             if (availH >= minH) {
+                val barScale = (availH / (LEFT_SLOT_FULL_SCALE_H_DP * k)).coerceIn(0.75f, 1f)
                 val barH = (availH * 0.85f).coerceIn(minH, 320f * k)
                 val topY = topClear + (availH - barH) * 0.5f
-                return RouteBarPlacement(leftX = 12f * k, topY = topY, botY = topY + barH, pillMinX = 4f * k)
+                return RouteBarPlacement(
+                    leftX = 12f * k,
+                    topY = topY,
+                    botY = topY + barH,
+                    pillMinX = 4f * k,
+                    scale = barScale,
+                )
             }
         }
         val (topY, botY) = routeBarBounds(visTop, visBottom, k) ?: return null
