@@ -10809,7 +10809,10 @@ its directory. One is forgiven, because a process killed mid-load strands the co
 
 ### 9.4 Interface language
 
-The picker has 22 languages (`AppLocale.SUPPORTED`). Thai (`th`) has the full interface, its own spoken
+The picker has 23 languages (`AppLocale.SUPPORTED`). Catalan (`ca`) has the full interface,
+its own spoken guidance (`CaNavStrings`), three Piper voices (Ona medium, Ona Lite and Pau Lite),
+and multilingual Whisper dictation. Google place and review requests support Catalan.
+Thai (`th`) has the full interface, its own spoken
 guidance (`ThNavStrings`) and the phone's own Thai voice; Google is still asked in English for
 Thai, because `SearchParser` has no Thai open and closed words yet. Estonian (`et`) and Maltese (`mt`) have
 partial translations from Weblate and English spoken guidance. Romanian (`ro`) has a partial translation, its own
