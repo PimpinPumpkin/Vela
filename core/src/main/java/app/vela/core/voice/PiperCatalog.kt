@@ -51,7 +51,7 @@ object PiperCatalog {
     fun languageLabel(langCode: String): String = LANGUAGE_LABELS[langCode] ?: langCode.uppercase()
 
     private val LANGUAGE_LABELS: Map<String, String> = mapOf(
-        "en" to "English", "fr" to "Français", "de" to "Deutsch", "es" to "Español",
+        "en" to "English", "fr" to "Français", "de" to "Deutsch", "es" to "Español", "ca" to "Català",
         "it" to "Italiano", "pt" to "Português", "nl" to "Nederlands", "ru" to "Русский",
         "pl" to "Polski", "sv" to "Svenska", "uk" to "Українська", "hu" to "Magyar", "ro" to "Română",
         "zh" to "中文", "ja" to "日本語", "fa" to "فارسی",
@@ -100,6 +100,10 @@ object PiperCatalog {
         PiperVoice("es_ES-davefx-medium", "DaveFX", VoiceGender.MALE, VoiceQuality.MEDIUM, 67, 1, "Voz española clara (España)", recommended = true),
         PiperVoice("es_ES-sharvard-medium", "Sharvard", VoiceGender.MULTI, VoiceQuality.MEDIUM, 80, 2, "Dos voces (España)"),
         PiperVoice("es_MX-claude-high", "Claude", VoiceGender.FEMALE, VoiceQuality.HIGH, 115, 1, "Voz mexicana de alta calidad"),
+        // ── Català ──
+        PiperVoice("ca_ES-upc_ona-medium", "Ona", VoiceGender.FEMALE, VoiceQuality.MEDIUM, 67, 1, "Veu femenina catalana", recommended = true),
+        PiperVoice("ca_ES-upc_ona-x_low", "Ona (Lite)", VoiceGender.FEMALE, VoiceQuality.LOW, 27, 1, "Veu femenina lleugera"),
+        PiperVoice("ca_ES-upc_pau-x_low", "Pau (Lite)", VoiceGender.MALE, VoiceQuality.LOW, 27, 1, "Veu masculina lleugera"),
         // ── Italiano ──
         PiperVoice("it_IT-paola-medium", "Paola", VoiceGender.FEMALE, VoiceQuality.MEDIUM, 67, 1, "Voce italiana chiara", recommended = true),
         // ── Português (Brasil) ──

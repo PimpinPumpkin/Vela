@@ -14,7 +14,9 @@ advies
 advisor
 advisors
 advocaat
+advocat
 advocaten
+advocats
 advogado
 advogados
 advokat
@@ -28,6 +30,7 @@ agent
 agents
 agenzia
 agriturismo
+ajuntament
 al
 alameda
 albergo
@@ -40,6 +43,7 @@ allee
 allen
 alley
 allomas
+allotjament
 almacen
 alquiler
 altalanos
@@ -52,6 +56,7 @@ animal
 annex
 anwalt
 ao
+aparcament
 aparcamiento
 apartment
 apartments
@@ -71,6 +76,7 @@ arztpraxis
 as
 asador
 asesoria
+assegurances
 assicurazioni
 associates
 association
@@ -96,6 +102,7 @@ aux
 av
 avenida
 avenue
+avinguda
 avocat
 avocats
 avvocati
@@ -112,6 +119,7 @@ bairro
 bakery
 baking
 bakkerij
+banc
 banca
 banco
 bank
@@ -135,10 +143,12 @@ beheer
 bei
 bekleidung
 beleza
+bellesa
 belleza
 bellezza
 bensinstation
 benzinaio
+benzinera
 benzinkut
 benzynowa
 beratung
@@ -177,6 +187,7 @@ bolcsode
 bolt
 books
 bookstore
+botiga
 bottega
 boucherie
 boulangerie
@@ -191,6 +202,7 @@ bron
 brucke
 brug
 bufe
+bugaderia
 building
 bureau
 burgers
@@ -211,11 +223,13 @@ calcados
 calle
 calzature
 camara
+cami
 camino
 camping
 campus
 cantina
 capela
+capella
 capilla
 capital
 cappella
@@ -223,6 +237,8 @@ car
 cardiology
 care
 carniceria
+carnisseria
+carrer
 carretera
 carrosserie
 carrozzeria
@@ -239,6 +255,7 @@ centre
 centro
 centrum
 cerveceria
+cerveseria
 change
 chapelle
 charcuterie
@@ -260,6 +277,7 @@ cipo
 citta
 city
 ciudad
+ciutat
 cleaners
 cleaning
 clinic
@@ -275,9 +293,11 @@ coiffure
 colegio
 collective
 college
+collegi
 collision
 com
 combustivel
+comerc
 comercial
 commercial
 commerciale
@@ -300,6 +320,7 @@ construction
 consulenza
 consultants
 consulting
+consultori
 consultoria
 consultorio
 contemporary
@@ -310,6 +331,7 @@ coop
 corner
 correios
 correos
+correus
 corso
 council
 county
@@ -435,10 +457,13 @@ es
 escola
 escritorio
 escuela
+esglesia
 esportes
+esports
 essen
 est
 estacao
+estacio
 estacion
 estacionamento
 estacionamiento
@@ -477,6 +502,7 @@ firm
 firma
 fitness
 fitnesz
+fleca
 fleischerei
 fleuriste
 fleurs
@@ -491,10 +517,12 @@ fodraszat
 fogaszat
 fogorvos
 foiskola
+fonda
 food
 foods
 for
 foretag
+forn
 forno
 forsakring
 forsakringar
@@ -508,6 +536,7 @@ frisersalong
 friseur
 frisor
 fromagerie
+fruiteria
 fruteria
 fryzjer
 fuel
@@ -549,6 +578,7 @@ gestione
 giardino
 gift
 gifts
+gimnas
 gimnasio
 gimnazium
 gioielleria
@@ -632,6 +662,7 @@ il
 im
 imbiss
 immobiliare
+immobiliaria
 immobilien
 immobilier
 immobiliere
@@ -659,12 +690,14 @@ iskola
 istituto
 italian
 japanese
+jardi
 jardim
 jardin
 javitas
 jewelers
 jewelry
 joalheria
+joieria
 jouw
 joyeria
 jubiler
@@ -744,6 +777,7 @@ laan
 lab
 labor
 laboratoire
+laboratori
 laboratorio
 laboratorium
 laboratory
@@ -786,6 +820,8 @@ living
 livraria
 livs
 livsmedel
+llibreria
+lloguer
 lo
 loan
 loans
@@ -832,6 +868,7 @@ massage
 md
 meadow
 meadows
+mecanic
 mecanica
 mecanico
 mechanika
@@ -844,6 +881,7 @@ megallo
 mein
 meine
 mercado
+mercat
 mercato
 mercearia
 mes
@@ -894,6 +932,7 @@ naprawa
 national
 natural
 negozio
+neteja
 nettoyage
 network
 networks
@@ -928,6 +967,7 @@ och
 od
 odontologia
 odziez
+oest
 oeste
 of
 office
@@ -984,6 +1024,7 @@ panificio
 panzio
 papelaria
 papeleria
+papereria
 papeterie
 para
 parafarmacia
@@ -1011,22 +1052,27 @@ parrucchiere
 partners
 parts
 paseo
+passeig
 pastelaria
 pasteleria
 pasticceria
+pastisseria
 patika
 patisserie
 patyolat
 pediatric
 pediatrics
 peixaria
+peixateria
 pekseg
 peluqueria
+pensio
 pension
 pensionat
 pensione
 pensjonat
 per
+perruqueria
 pescaderia
 pescheria
 pet
@@ -1049,15 +1095,18 @@ pizza
 pizzaria
 pizzeria
 plac
+placa
 place
 plage
 planning
+platja
 platz
 playa
 plaza
 plebania
 plein
 plumbing
+poble
 poczta
 pod
 podstawowa
@@ -1127,6 +1176,7 @@ rendelo
 rental
 rentals
 repair
+reparacio
 reparacion
 reparatie
 reparation
@@ -1147,6 +1197,7 @@ ristorante
 river
 road
 roasters
+roba
 rodovia
 ronda
 roofing
@@ -1158,6 +1209,7 @@ rua
 rue
 ruha
 rynek
+sabateria
 safety
 salao
 salon
@@ -1184,6 +1236,8 @@ self
 senhora
 senior
 senora
+servei
+serveis
 service
 services
 servicio
@@ -1272,6 +1326,7 @@ supermarche
 supermarket
 supermarkt
 supermercado
+supermercat
 supermercato
 supplies
 supply
@@ -1319,6 +1374,7 @@ tea
 team
 teater
 teatr
+teatre
 teatro
 tech
 technologies
@@ -1426,6 +1482,7 @@ vet
 vetements
 veterinaire
 veterinar
+veterinari
 veterinaria
 veterinario
 veterinary
@@ -1479,6 +1536,7 @@ works
 worldwide
 wschod
 wynajem
+xarcuteria
 y
 yoga
 yogurt

@@ -14,7 +14,7 @@ import java.lang.Character.UnicodeScript
 object NameScript {
     /** The script an app language is written in; null for a language this does not know. */
     fun scriptOf(language: String): UnicodeScript? = when (language.lowercase().substringBefore('-').substringBefore('_')) {
-        "en", "fr", "de", "es", "it", "pt", "nl", "pl", "sv", "hu", "cs", "da", "fi", "no", "nb", "tr", "ro", "id", "ms", "vi", "tl" -> UnicodeScript.LATIN
+        "en", "fr", "de", "es", "ca", "it", "pt", "nl", "pl", "sv", "hu", "cs", "da", "fi", "no", "nb", "tr", "ro", "id", "ms", "vi", "tl" -> UnicodeScript.LATIN
         "ru", "uk", "bg", "sr", "mk", "be", "kk" -> UnicodeScript.CYRILLIC
         "he", "iw" -> UnicodeScript.HEBREW
         "ar", "fa", "ur" -> UnicodeScript.ARABIC

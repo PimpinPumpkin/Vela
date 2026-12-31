@@ -42,6 +42,14 @@ object VoiceCommandExamples {
         Kind.NEARBY to "Busca una farmacia", Kind.NEARBY to "Café cerca de mí",
         Kind.ETA to "Cuánto falta",
     )
+
+    private val CA = ex(
+        Kind.HOME to "Porta'm a casa", Kind.WORK to "Porta'm a la feina",
+        Kind.GO to "Ves a Barcelona", Kind.GO to "Ruta cap a Girona",
+        Kind.ROUTE to "De Barcelona a Tarragona",
+        Kind.NEARBY to "Benzinera més propera", Kind.NEARBY to "Farmàcia a prop meu",
+        Kind.ETA to "A quina hora arribaré",
+    )
     private val IT = ex(
         Kind.HOME to "Portami a casa", Kind.WORK to "Portami al lavoro",
         Kind.GO to "Portami alla stazione", Kind.GO to "Percorso per l'aeroporto",
@@ -125,7 +133,7 @@ object VoiceCommandExamples {
     )
 
     private val TABLES = mapOf(
-        "en" to EN, "fr" to FR, "de" to DE, "es" to ES, "it" to IT, "pt" to PT, "nl" to NL,
+        "en" to EN, "fr" to FR, "de" to DE, "es" to ES, "ca" to CA, "it" to IT, "pt" to PT, "nl" to NL,
         "ru" to RU, "uk" to UK, "pl" to PL, "sv" to SV, "hu" to HU, "ro" to RO, "he" to HE, "iw" to HE,
         "zh" to ZH, "ja" to JA,
     )

@@ -87,4 +87,14 @@ class PiperCatalogTest {
             assertEquals("${v.id} gender/speaker agreement", v.gender == VoiceGender.MULTI, v.numSpeakers > 1)
         }
     }
+
+    @Test fun `catalan has three voices with Ona as default`() {
+        assertTrue(PiperCatalog.hasVoiceFor("ca"))
+        assertEquals("Català", PiperCatalog.languageLabel("ca"))
+        assertEquals("ca_ES-upc_ona-medium", PiperCatalog.defaultFor("ca").id)
+        assertEquals(3, PiperCatalog.ALL.count { it.langCode == "ca" })
+        assertNotNull(PiperCatalog.byId("ca_ES-upc_ona-x_low"))
+        assertNotNull(PiperCatalog.byId("ca_ES-upc_pau-x_low"))
+    }
+
 }

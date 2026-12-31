@@ -201,7 +201,7 @@ class WorldRulesTest {
     }
 
     @Test fun `every language table names a roundabout exit by its count`() {
-        for (lang in listOf("en", "fr", "de", "es", "it", "pt", "pt-br", "nl", "sv", "pl", "ja", "he", "zh", "ru")) {
+        for (lang in listOf("en", "fr", "de", "es", "ca", "it", "pt", "pt-br", "nl", "sv", "pl", "ja", "he", "zh", "ru")) {
             val t = NavStringsRegistry.forLanguage(lang)
             val second = t.phrase("roundabout", "left", "Main", null, null, 2)
             val third = t.phrase("roundabout", "left", "Main", null, null, 3)

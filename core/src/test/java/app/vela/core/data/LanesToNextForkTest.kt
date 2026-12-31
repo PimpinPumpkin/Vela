@@ -194,7 +194,7 @@ class LanesToNextForkTest {
 
     @Test fun `every language says the narrowed count in its own words`() {
         val g = laneGuidance(RouteGeometry.lanesToNextFork(steps(exit("n n n s/sr* sr*"), 347.0, fork("sl sr*")))[1].lanes)!!
-        for (code in listOf("en", "fr", "de", "es", "ja", "he")) {
+        for (code in listOf("en", "fr", "de", "es", "ca", "ja", "he")) {
             val ns = NavStringsRegistry.forLanguage(code)
             assertEquals(code, ns.useLanes(LaneSide.RIGHT, 1), ns.useLanes(g.side, g.count))
             assertFalse(code, ns.useLanes(LaneSide.RIGHT, 1) == ns.useLanes(LaneSide.RIGHT, 2))
