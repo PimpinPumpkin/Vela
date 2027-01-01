@@ -46,6 +46,9 @@ object LocalBasemapTiles : Interceptor {
         if (installed) return
         installed = true
         runCatching {
+            app.vela.ui.MemoryPressure.register {
+                if (app.vela.ui.MemoryPressure.isSevere(it)) PmtilesReader.Archive.clearDirectories()
+            }
             org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(
                 okhttp3.OkHttpClient.Builder()
                     .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
