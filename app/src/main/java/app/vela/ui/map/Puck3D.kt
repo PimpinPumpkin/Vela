@@ -227,7 +227,7 @@ internal object PuckModels {
 
     /** The model for a shape, or null for the flat arrow. */
     fun forShape(shape: String, carColor: String): PuckModel? = when (shape) {
-        app.vela.ui.PuckStyle.SHAPE_CAR -> cache.getOrPut("car/$carColor") { car(carColor) }
+        app.vela.ui.PuckStyle.SHAPE_CAR, app.vela.ui.PuckStyle.SHAPE_HATCHBACK, app.vela.ui.PuckStyle.SHAPE_COUPE -> cache.getOrPut("car/$carColor") { car(carColor) }
         app.vela.ui.PuckStyle.SHAPE_UFO -> cache.getOrPut("ufo") { ufo() }
         app.vela.ui.PuckStyle.SHAPE_SHIP -> cache.getOrPut("ship") { ship() }
         app.vela.ui.PuckStyle.SHAPE_DUCK -> cache.getOrPut("duck") { SmoothDuck() }
@@ -237,7 +237,7 @@ internal object PuckModels {
     /** A model of its own for a second screen (the car's map), or null for the flat arrow: the
      *  duck keeps the last render at one size, and the phone's and the car's sizes differ. */
     fun create(shape: String, carColor: String): PuckModel? = when (shape) {
-        app.vela.ui.PuckStyle.SHAPE_CAR -> car(carColor)
+        app.vela.ui.PuckStyle.SHAPE_CAR, app.vela.ui.PuckStyle.SHAPE_HATCHBACK, app.vela.ui.PuckStyle.SHAPE_COUPE -> car(carColor)
         app.vela.ui.PuckStyle.SHAPE_UFO -> ufo()
         app.vela.ui.PuckStyle.SHAPE_SHIP -> ship()
         app.vela.ui.PuckStyle.SHAPE_DUCK -> SmoothDuck()
@@ -250,6 +250,9 @@ internal object PuckModels {
             "white" -> "#F4F5F7"
             "green" -> "#1E9E5A"
             "yellow" -> "#F2C230"
+            "pearl" -> "#123A7A"
+            "brightpearl" -> "#1B5299"
+            "gunmetal" -> "#4A525D"
             else -> "#D93025"
         },
     )

@@ -55,10 +55,22 @@ object PuckStyle {
     const val SHAPE_UFO = "ufo"
     const val SHAPE_SHIP = "ship"
     const val SHAPE_DUCK = "duck"
+    /** The two detailed 3D cars (`ui/map/car`), in [carColor] too. */
+    const val SHAPE_HATCHBACK = "hatchback"
+    const val SHAPE_COUPE = "coupe"
     val CAR_COLORS = listOf("red", "blue", "white", "green", "yellow")
+    /** Metallic paints the detailed cars have besides [CAR_COLORS]; the simple car draws them flat. */
+    val PEARL_COLORS = listOf("pearl", "brightpearl", "gunmetal")
     val shape = mutableStateOf(SHAPE_ARROW)
     val carColor = mutableStateOf("red")
-    fun isCar(): Boolean = shape.value == SHAPE_CAR
+    fun isCar(): Boolean = shape.value == SHAPE_CAR || detailedCar(shape.value) != null
+
+    /** The model file of a detailed car, or null for the other icons. */
+    fun detailedCar(shape: String): String? = when (shape) {
+        SHAPE_HATCHBACK -> app.vela.ui.map.car.CarModel.HATCHBACK
+        SHAPE_COUPE -> app.vela.ui.map.car.CarModel.COUPE
+        else -> null
+    }
 
     fun setShape(context: Context, value: String) {
         shape.value = value
@@ -75,7 +87,7 @@ object PuckStyle {
         size.value = p.getString(KEY_SIZE, SIZE_NORMAL) ?: SIZE_NORMAL
         style.value = p.getString(KEY_STYLE, STYLE_BLUE) ?: STYLE_BLUE
         shape.value = p.getString(KEY_SHAPE, SHAPE_ARROW) ?: SHAPE_ARROW
-        carColor.value = p.getString(KEY_CAR_COLOR, "red")?.takeIf { it in CAR_COLORS } ?: "red"
+        carColor.value = p.getString(KEY_CAR_COLOR, "red")?.takeIf { it in CAR_COLORS || it in PEARL_COLORS } ?: "red"
         val dm = context.resources.displayMetrics
         screenFit = (minOf(dm.widthPixels, dm.heightPixels) / FIT_FULL_PX).coerceIn(FIT_MIN, 1f)
     }

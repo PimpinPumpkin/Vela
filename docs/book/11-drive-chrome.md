@@ -495,6 +495,11 @@ shadow is built once. A tap on the arrow
 while navigating opens the same choice over the map; a pick shows at once and Cancel puts back
 the old one. The new icon replaces the map symbol's image in place, so the map does not reload.
 
+The hatchback and the sports coupe are real meshes (`ui/map/car`), too many triangles for a canvas, so they are
+drawn with OpenGL in a small view of their own over the map. The view is moved in the same frame as the camera, as
+the other icons are, and only what changes inside it (the heading, the wheels, the lamps) is drawn again. They
+take the camera's own perspective, so the car stands on the road rather than floating over it.
+
 During a pinch or a pan the arrow stays the overlay, projected again every frame. Handing it to
 the map's own flat symbol for the gesture was tried: the car vanished for several frames at each
 end of a pinch on a Pixel 4a, so that swap sits behind a test dial, off.
