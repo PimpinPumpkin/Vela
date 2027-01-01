@@ -189,6 +189,17 @@
     <string name="settings_show_reviews_hint">Off = place pages show no reviews, and Vela never fetches them.</string>
     <string name="settings_load_photos">Load photos</string>
     <string name="settings_load_photos_hint">Off = place pages show no photos, and nothing gets downloaded for them. Saves data.</string>
+    <string name="settings_sea">Water, wind and UV at beaches</string>
+    <string name="settings_sea_hint">The page of a beach, a lake or a marina shows the water temperature, the waves, the wind and the UV index now. The sea and the weather come from Open-Meteo, lakes from public measurements.</string>
+    <string name="sea_row">Water %1$s · Waves %2$s</string>
+    <string name="sea_row_water">Water %1$s</string>
+    <string name="sea_today">Today %1$s to %2$s</string>
+    <string name="sea_swell">Swell %1$s, %2$s</string>
+    <string name="sea_swell_height">Swell %1$s</string>
+    <string name="sea_today_one">Today %1$s</string>
+    <string name="sea_source">Sea conditions from Open-Meteo, measured about %1$s offshore.</string>
+    <string name="sea_source_near">Sea conditions from Open-Meteo, measured near shore.</string>
+    <string name="sea_expand">Water details</string>
     <string name="settings_hide_adult">Hide adult categories</string>
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>

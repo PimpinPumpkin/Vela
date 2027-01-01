@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lake or fjord water row when the reading is older than a day: the observation date replaces "now". -->
+    <string name="lake_row_water_dated" translatable="false">Water %1$s (%2$s)</string>
+</resources>
