@@ -1,0 +1,367 @@
+Draw with fewer driver calls
+
+The buffers for uniforms are mapped once and written in place where the driver has
+GL_EXT_buffer_storage, instead of mapped and unmapped for every value. Buffers, textures and vertex
+arrays are no longer unbound between two that are bound next.
+
+diff --git a/include/mln/gl/drawable_gl.hpp b/include/mln/gl/drawable_gl.hpp
+index dc6112addaf4543bb6f9139ad917cb86d5db69d8..658681ee8791a477e0b01a1c2d6ff70ef6afe516 100644
+--- a/include/mln/gl/drawable_gl.hpp
++++ b/include/mln/gl/drawable_gl.hpp
+@@ -67,7 +67,6 @@ private:
+     void uploadTextures() const;
+ 
+     void bindTextures() const;
+-    void unbindTextures() const;
+ };
+ 
+ } // namespace gl
+diff --git a/src/mln/gl/buffer_allocator.cpp b/src/mln/gl/buffer_allocator.cpp
+index 1cadfe923c9cfcba63cbe5c4a650c877b577d52b..abe1756991f54b1bd4fd4806a6fa7767d47006e0 100644
+--- a/src/mln/gl/buffer_allocator.cpp
++++ b/src/mln/gl/buffer_allocator.cpp
+@@ -6,12 +6,44 @@
+ 
+ #include <utility>
+ 
++#if defined(__ANDROID__)
++#include <EGL/egl.h>
++#endif
++
+ namespace mln {
+ 
+ using namespace platform;
+ 
+ namespace gl {
+ 
++namespace {
++
++#ifndef GL_MAP_PERSISTENT_BIT_EXT
++constexpr GLbitfield GL_MAP_PERSISTENT_BIT_EXT = 0x0040;
++#endif
++#ifndef GL_MAP_COHERENT_BIT_EXT
++constexpr GLbitfield GL_MAP_COHERENT_BIT_EXT = 0x0080;
++#endif
++
++using BufferStorageFn = void (*)(GLenum, GLsizeiptr, const void*, GLbitfield);
++
++/// glBufferStorageEXT, or null where the driver has no GL_EXT_buffer_storage. With it a page is mapped
++/// once for its whole life and a write is a memcpy. Without it each write maps and unmaps its slice.
++BufferStorageFn bufferStorage() {
++#if defined(__ANDROID__)
++    static const BufferStorageFn fn = []() -> BufferStorageFn {
++        const auto* all = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
++        if (!all || !std::strstr(all, "GL_EXT_buffer_storage")) return nullptr;
++        return reinterpret_cast<BufferStorageFn>(eglGetProcAddress("glBufferStorageEXT"));
++    }();
++    return fn;
++#else
++    return nullptr;
++#endif
++}
++
++} // namespace
++
+ /// @brief BufferAllocator is a semi-generic allocation strategy for uniform buffer objects.
+ /// This allocator works by streaming buffer writes into sub-allocated sections of actual UBOs.
+ /// As UBOs fill up, they are marked 'in-flight' and placed in a waiting area for references to
+@@ -74,6 +106,9 @@ public:
+         // Backing GL object for this buffer
+         GLuint id = 0;
+ 
++        // Where the whole page is mapped, or null when each write maps its own slice
++        std::byte* mapped = nullptr;
++
+         // Tombstones indicating a removed ref. When a Ref is removed, a tombstone is added to this
+         // counter. This is much faster vs. erasing from our vector. This works because we enforce
+         // a monotonic allocation scheme on our buffers and recycle the whole buffer at once.
+@@ -94,13 +129,44 @@ public:
+             refs.reserve(InitialBufferSize);
+             MBGL_CHECK_ERROR(glGenBuffers(1, &id));
+             MBGL_CHECK_ERROR(glBindBuffer(type, id));
++            if (const auto storage = bufferStorage()) {
++                constexpr GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT_EXT | GL_MAP_COHERENT_BIT_EXT;
++                storage(type, PageSize, nullptr, flags);
++                mapped = static_cast<std::byte*>(glMapBufferRange(type, 0, PageSize, flags));
++                if (mapped) return;
++                // The storage cannot be made again under the same name.
++                while (glGetError() != GL_NO_ERROR) {
++                }
++                glDeleteBuffers(1, &id);
++                MBGL_CHECK_ERROR(glGenBuffers(1, &id));
++                MBGL_CHECK_ERROR(glBindBuffer(type, id));
++            }
+             MBGL_CHECK_ERROR(glBufferData(type, PageSize, nullptr, GL_DYNAMIC_DRAW));
+         }
+ 
++        /// Copies into the page at `offset`. False when the driver gives no memory to write to.
++        bool store(ptrdiff_t offset, size_t alignedSize, const void* data, size_t size) noexcept {
++            if (mapped) {
++                std::memcpy(mapped + offset, data, size);
++                return true;
++            }
++            MBGL_CHECK_ERROR(glBindBuffer(type, id));
++            auto* buf = MBGL_CHECK_ERROR(
++                glMapBufferRange(type,
++                                 offset,
++                                 alignedSize,
++                                 GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_WRITE_BIT));
++            if (!buf) return false;
++            std::memcpy(buf, data, size);
++            MBGL_CHECK_ERROR(glUnmapBuffer(type));
++            return true;
++        }
++
+         ~Buffer() {
+             if (id != 0) {
+                 glDeleteBuffers(1, &id);
+                 id = 0;
++                mapped = nullptr;
+             }
+         }
+ 
+@@ -111,6 +177,7 @@ public:
+             if (id != 0) {
+                 glDeleteBuffers(1, &id);
+                 id = 0;
++                mapped = nullptr;
+             }
+         }
+ 
+@@ -120,10 +187,12 @@ public:
+               pointer(rhs.pointer),
+               refs(std::move(rhs.refs)),
+               id(rhs.id),
++              mapped(rhs.mapped),
+               tombstones(rhs.tombstones),
+               occupancyBytes(rhs.occupancyBytes),
+               bufferIndex(rhs.bufferIndex) {
+             rhs.id = 0;
++            rhs.mapped = nullptr;
+         }
+ 
+         Buffer& operator=(const Buffer&) = delete;
+@@ -132,7 +201,9 @@ public:
+             pointer = rhs.pointer;
+             refs = std::move(rhs.refs);
+             id = rhs.id;
++            mapped = rhs.mapped;
+             rhs.id = 0;
++            rhs.mapped = nullptr;
+             tombstones = rhs.tombstones;
+             occupancyBytes = rhs.occupancyBytes;
+             bufferIndex = rhs.bufferIndex;
+@@ -260,26 +331,13 @@ public:
+             assert(0);
+             return false;
+         }
+-        MBGL_CHECK_ERROR(glBindBuffer(type, buffer->id));
+-
+-        // Map the next available slice of memory
+-        auto* buf = MBGL_CHECK_ERROR(
+-            glMapBufferRange(type,
+-                             buffer->pointer,
+-                             alignedSize,
+-                             GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_WRITE_BIT));
+         const auto writtenIndex = buffer->pointer;
+-
+-        if (buf) {
+-            std::memcpy(buf, data, size);
+-            MBGL_CHECK_ERROR(glUnmapBuffer(type));
+-
+-            residentBuffer = buffer->addRef(nullptr, writtenIndex, size);
+-            buffer->pointer += alignedSize;
+-        } else {
++        if (!buffer->store(writtenIndex, alignedSize, data, size)) {
+             assert(0);
+             return false;
+         }
++        residentBuffer = buffer->addRef(nullptr, writtenIndex, size);
++        buffer->pointer += alignedSize;
+ 
+ #ifndef NDEBUG
+         MBGL_CHECK_ERROR(glBindBuffer(type, 0));
+@@ -436,20 +494,13 @@ private:
+         auto& destBuffer = buffers[toIndex];
+         const auto recycledWriteIndex = destBuffer.pointer;
+ 
+-        auto* buf = MBGL_CHECK_ERROR(
+-            glMapBufferRange(type,
+-                             recycledWriteIndex,
+-                             alignedSize,
+-                             GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_WRITE_BIT));
+-
+-        if (buf) {
+-            std::memcpy(buf, ref.getOwner()->getManagedBuffer().getContents().data(), ref.getOwner()->getSize());
+-            MBGL_CHECK_ERROR(glUnmapBuffer(type));
+-            destBuffer.pointer += alignedSize;
+-        } else {
++        const auto& owned = *ref.getOwner();
++        if (!destBuffer.store(
++                recycledWriteIndex, alignedSize, owned.getManagedBuffer().getContents().data(), owned.getSize())) {
+             assert(0);
+             return false;
+         }
++        destBuffer.pointer += alignedSize;
+ 
+         // 2.c: Now the ref must be made aware of the relocation of its contents.
+         // Note that this means defragmentation can never run on refs that are
+diff --git a/src/mln/gl/drawable_gl.cpp b/src/mln/gl/drawable_gl.cpp
+index 6f43316a6a23983e4e55c6b9ab8960eb99e087d7..7c5edc1cc29fb7df3438e3bbf40499b079fe2948 100644
+--- a/src/mln/gl/drawable_gl.cpp
++++ b/src/mln/gl/drawable_gl.cpp
+@@ -77,11 +77,8 @@ void DrawableGL::draw(PaintParameters& parameters) const {
+             context.draw(glSeg.getMode(), mlSeg.indexOffset, mlSeg.indexLength);
+         }
+     }
+-    // Unbind the VAO so that future buffer commands outside Drawable do not change the current VAO state
+-    context.bindVertexArray = value::BindVertexArray::Default;
+-
+-    unbindTextures();
+-    impl->uniformBuffers.unbind();
++    // The layer group puts the default vertex array back once, after its last drawable. Textures and
++    // uniform buffers stay bound: the next drawable binds what its own shader reads.
+ }
+ 
+ void DrawableGL::setIndexData(gfx::IndexVectorBasePtr indexes, std::vector<UniqueDrawSegment> segments) {
+@@ -211,6 +208,7 @@ void DrawableGL::upload(gfx::UploadPass& uploadPass) {
+                                                                     vertexBuffers);
+ 
+         impl->attributeBuffers = std::move(vertexBuffers);
++        attributeUpdateTime = util::MonotonicTimer::now();
+     }
+ 
+     // Bind a VAO for each group of vertexes described by a segment
+@@ -223,12 +221,6 @@ void DrawableGL::upload(gfx::UploadPass& uploadPass) {
+             continue;
+         }
+ 
+-        for (auto& binding : impl->attributeBindings) {
+-            if (binding) {
+-                binding->vertexOffset = static_cast<uint32_t>(mlSeg.vertexOffset);
+-            }
+-        }
+-
+         if (!impl->indexes) {
+             continue;
+         }
+@@ -237,6 +229,11 @@ void DrawableGL::upload(gfx::UploadPass& uploadPass) {
+         // the index vector has replaced its buffer, as a symbol bucket does when it sorts.
+         const auto& indexBuffer = static_cast<IndexBufferGL&>(*impl->indexes->getBuffer());
+         if (!glSeg.getVertexArray().isValid() || glSeg.getIndexBufferSerial() != indexBuffer.serial) {
++            for (auto& binding : impl->attributeBindings) {
++                if (binding) {
++                    binding->vertexOffset = static_cast<uint32_t>(mlSeg.vertexOffset);
++                }
++            }
+             auto vertexArray = glContext.createVertexArray();
+             vertexArray.bind(glContext, *indexBuffer.buffer, impl->attributeBindings);
+             assert(vertexArray.isValid());
+@@ -253,8 +250,6 @@ void DrawableGL::upload(gfx::UploadPass& uploadPass) {
+     if (std::any_of(textures.begin(), textures.end(), needsUpload)) {
+         uploadTextures();
+     }
+-
+-    attributeUpdateTime = util::MonotonicTimer::now();
+ }
+ 
+ gfx::ColorMode DrawableGL::makeColorMode(PaintParameters& parameters) const {
+@@ -291,13 +286,5 @@ void DrawableGL::bindTextures() const {
+     }
+ }
+ 
+-void DrawableGL::unbindTextures() const {
+-    for (const auto& texture : textures) {
+-        if (texture) {
+-            static_cast<gl::Texture2D&>(*texture).unbind();
+-        }
+-    }
+-}
+-
+ } // namespace gl
+ } // namespace mln
+diff --git a/src/mln/gl/layer_group_gl.cpp b/src/mln/gl/layer_group_gl.cpp
+index 0621c62ba935febf916666360532fc08e4c380ef..c9d2eb9513a1741f7f77cd2d507f960f1d74ffcb 100644
+--- a/src/mln/gl/layer_group_gl.cpp
++++ b/src/mln/gl/layer_group_gl.cpp
+@@ -128,8 +128,11 @@ void TileLayerGroupGL::render(RenderOrchestrator&, PaintParameters& parameters)
+             bindUBOs = true;
+         }
+ 
+-        for (const auto& tweaker : drawable.getTweakers()) {
+-            tweaker->execute(drawable, parameters);
++        if (!drawable.getTweakers().empty()) {
++            context.bindVertexArray = value::BindVertexArray::Default;
++            for (const auto& tweaker : drawable.getTweakers()) {
++                tweaker->execute(drawable, parameters);
++            }
+         }
+ 
+         // For layer groups with 3D features, enable either the single-value
+@@ -142,9 +145,8 @@ void TileLayerGroupGL::render(RenderOrchestrator&, PaintParameters& parameters)
+         drawable.draw(parameters);
+     });
+ 
+-    if (bindUBOs) {
+-        uniformBuffers.unbind();
+-    }
++    // Buffer commands outside a drawable must not change a drawable's vertex array
++    context.bindVertexArray = value::BindVertexArray::Default;
+ }
+ 
+ LayerGroupGL::LayerGroupGL(int32_t layerIndex_, std::size_t initialCapacity, std::string name_)
+@@ -195,16 +197,18 @@ void LayerGroupGL::render(RenderOrchestrator&, PaintParameters& parameters) {
+             bindUBOs = true;
+         }
+ 
+-        for (const auto& tweaker : drawable.getTweakers()) {
+-            tweaker->execute(drawable, parameters);
++        if (!drawable.getTweakers().empty()) {
++            context.bindVertexArray = value::BindVertexArray::Default;
++            for (const auto& tweaker : drawable.getTweakers()) {
++                tweaker->execute(drawable, parameters);
++            }
+         }
+ 
+         drawable.draw(parameters);
+     });
+ 
+-    if (bindUBOs) {
+-        uniformBuffers.unbind();
+-    }
++    // Buffer commands outside a drawable must not change a drawable's vertex array
++    context.bindVertexArray = value::BindVertexArray::Default;
+ }
+ 
+ } // namespace gl
+diff --git a/src/mln/gl/texture2d.cpp b/src/mln/gl/texture2d.cpp
+index f09a373e35ebc7a615f53a9393ce472e10209da5..4e290f7b7dea4f0e4d7426c4d0e3b08e4ae86d65 100644
+--- a/src/mln/gl/texture2d.cpp
++++ b/src/mln/gl/texture2d.cpp
+@@ -85,6 +85,8 @@ void Texture2D::updateTextureData(const void* data) noexcept {
+     }
+ 
+     storageDirty = false;
++    context.activeTextureUnit = 0;
++    context.texture[0] = getTextureID();
+     updateSamplerConfiguration();
+ }
+ 
+@@ -171,14 +173,12 @@ void Texture2D::uploadSubRegion(const void* pixelData, const Size& size_, uint16
+ 
+     assert(texture);
+ 
+-    // update sampler configuration if needed
+-    if (samplerStateDirty) {
+-        updateSamplerConfiguration();
+-    }
+-
+     // Bind to TU 0 and upload
+     context.activeTextureUnit = 0;
+     context.texture[0] = getTextureID();
++    if (samplerStateDirty) {
++        updateSamplerConfiguration();
++    }
+     context.pixelStoreUnpack = {1};
+     MBGL_CHECK_ERROR(glTexSubImage2D(GL_TEXTURE_2D,
+                                      0,

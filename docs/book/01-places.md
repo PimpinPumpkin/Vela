@@ -347,6 +347,10 @@ Settings > Places > "Place names" moves every icon and label step above out by o
 their steps. The tiles still bound it: a place baked for z16 is not in a z15 tile, so Most
 at z15 can only name what that tile holds.
 
+The dots of each step fade in over the zoom level above it, so no set of them appears or goes in
+one frame. The places are placed in order of prominence, in steps of half a point: MapLibre draws
+the places of one step together, and an exact order cost a draw call for every icon and name.
+
 Dots: none below z15, `rank <= 6` at z15, `rank <= 15` at z16, all from z17. From z17 one kind
 is not drawn at all until `GENERIC_REVEAL_ZOOM` (19.5): a generic place as above that ranks
 past `openGenericHideRank` (120) in its 400 m cell. That clears the office dots from a dense

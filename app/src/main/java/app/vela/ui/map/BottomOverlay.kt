@@ -4,7 +4,7 @@ import app.vela.core.model.TravelMode
 
 /** Stable keys: asynchronous place details and route updates do not replay the entrance. */
 internal enum class BottomOverlay(val slide: Boolean = true) {
-    NONE(false), ARRIVAL, NAV_STOPS, STEPS(false), NAV_STOP_OFFER, NAV_CONTROLS,
+    NONE(false), ARRIVAL, NAV_STOPS, STEPS(false), STOP_FINDER, NAV_STOP_OFFER, NAV_CONTROLS,
     TRIP_EDITOR, DIRECTIONS, CLASSIC_DIRECTIONS, PLACE, SHAPES(false), RESULTS;
 
     companion object {
@@ -16,6 +16,7 @@ internal enum class BottomOverlay(val slide: Boolean = true) {
             state.arrived && !state.replaying -> ARRIVAL
             state.navigating && state.editingStops && !searchOpen -> NAV_STOPS
             state.showSteps -> STEPS
+            state.navigating && state.stopFinder != null -> STOP_FINDER
             state.navigating && state.navTapCandidate != null -> NAV_STOP_OFFER
             state.navigating && state.results.isEmpty() -> NAV_CONTROLS
             // The offline area picker's frame and card own the screen: a place, a route or a

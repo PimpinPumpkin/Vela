@@ -13,8 +13,7 @@ package app.vela.ui.map
  *
  * A group sits at [Group.level]. Groups on the same level may interleave. A group with a
  * [Group.highest] above its level may sit anywhere in that span: the looks disagree about where
- * those layers go and no order among them shows on the map (flat building footprints, for one,
- * never overlap a road).
+ * those layers go and no order among them shows on the map (an airport's fills and a tunnel, for one).
  *
  * The placement rules (the functions under "Where Vela's layers go") are the decisions the app
  * makes when it inserts a layer, written over a plain list of ids so the test can run them.
@@ -40,6 +39,7 @@ object MapLayerOrder {
     const val NAV_TURN = "vela-nav-turn"
     const val NAV_TURN_CARD = "vela-nav-turn-card"
     const val NAV_SHIELDS = "vela-nav-shields"
+    const val DRIVE_ARROW = "vela-nav-arrow"
     const val TURN_ARROWS_CASING = "vela-turn-arrows-casing"
     const val ROAD_SHIELD_US = "road_shield_us"
     const val EXIT_SHIELD = "vela-exit-shield"
@@ -108,9 +108,10 @@ object MapLayerOrder {
         Group("water", 10, setOf("water", "water-intermittent"), listOf("waterway")),
         // Bright, Positron, Fiord and Black draw the airport fills above their tunnels.
         Group("aeroways", 10, prefixes = listOf("aeroway"), highest = 30),
-        // Liberty draws its footprints above the bridges, the others under the tunnels. Overlay
+        // Under every road: a bridge or an elevated road runs over the buildings below it, and a
+        // footprint above it paints over the road. Black draws them above its water names. Overlay
         // footprints (vela-ovl-<i>) go directly under `building`.
-        Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 58),
+        Group("flat buildings", 10, setOf("building", "building-top"), listOf("vela-ovl-"), highest = 30),
         // Above the land and water, under the roads. Its anchor is the first `road` layer, which
         // comes after the tunnels (and on some looks the airport and building fills).
         Group("terrain relief", 20, setOf(HILLSHADE), highest = 30),
@@ -140,10 +141,10 @@ object MapLayerOrder {
         Group("boundaries", 50, prefixes = listOf("boundary"), highest = 115),
         Group("painted roads (developer dial)", 52, prefixes = listOf("vela-paint-")),
         // With imagery on they sit on it, or it buries them.
-        Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines"), highest = 64),
+        Group("transit lines", 54, setOf("vela-transit", "vela-transit-lines-low-casing", "vela-transit-lines-low", "vela-transit-lines-casing", "vela-transit-lines"), highest = 64),
         Group("3D buildings", 60, setOf("building-3d")),
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
-        Group("traffic raster", 64, setOf(TRAFFIC)),
+        Group("traffic", 64, setOf(TRAFFIC, "vela-traffic-edge", "vela-traffic-even", "vela-traffic-odd", "vela-traffic-even-edge", "vela-traffic-odd-edge")),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
@@ -157,6 +158,7 @@ object MapLayerOrder {
         Group("turn arrows", 78, CAR_ARROWS.toSet(), listOf("vela-turn-arrows")),
         Group("route shields", 80, setOf(NAV_SHIELDS, CAR_SHIELDS)),
         Group("traffic controls", 82, setOf(CONTROLS)),
+        Group("traffic incidents", 84, setOf("vela-traffic-incidents")),
         Group("basemap places", 100, setOf("vela-osm-parking"), listOf("poi")),
         Group(
             "road names", 110,
@@ -180,8 +182,10 @@ object MapLayerOrder {
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
         Group("location", 185, setOf("vela-me-accuracy", "vela-me-accuracy-edge", "vela-me-arrow", "vela-me")),
-        Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
+        Group("on top", 190, setOf("vela-transit-prev-names", "vela-transit-prev-names-e", "vela-transit-prev-badges", "vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
         Group("car map marks", 190, CAR_MARKS.toSet()),
+        // The drive's own arrow, over everything the map draws.
+        Group("drive arrow", 200, setOf(DRIVE_ARROW)),
     )
 
     private val byId: Map<String, Group> = GROUPS.flatMap { g -> g.ids.map { it to g } }.toMap()
@@ -306,6 +310,9 @@ object MapLayerOrder {
     fun hillshade(stack: LayerStack): Slot =
         stack.layers.firstOrNull { it.id.startsWith("road") }?.id?.let { Slot.Below(it) } ?: Slot.Top
 
+    /** The top of the map: under the drive's arrow once a drive has added it. */
+    fun top(stack: LayerStack): Slot = stack.firstOf(DRIVE_ARROW)?.let { Slot.Below(it) } ?: Slot.Top
+
     /** The route line and its pieces: under every label, above the roads, bridges and buildings. */
     fun route(stack: LayerStack): Slot = firstLabel(stack)?.let { Slot.Below(it) } ?: Slot.Top
 
@@ -381,7 +388,10 @@ object MapLayerOrder {
 
     private fun satelliteTop(stack: LayerStack): String? = stack.firstOf(SATELLITE_ROADS, SATELLITE)
 
-    /** The traffic raster: on the imagery, else above the roads and buildings. */
+    /** The traffic incidents: under every label and place, which win the space. */
+    fun incidents(stack: LayerStack): Slot = firstLabel(stack)?.let { Slot.Below(it) } ?: Slot.Top
+
+    /** The traffic: on the imagery, else above the roads and buildings. */
     fun traffic(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
             ?: stack.topIn(GEOMETRY)?.let { Slot.Above(it) }
@@ -399,6 +409,9 @@ object MapLayerOrder {
         stack.firstOf("vela-transit")?.let { Slot.Above(it) } ?: transit(stack)
 
     fun transitLabels(stack: LayerStack): Slot = stack.firstOf(AMBIENT)?.let { Slot.Below(it) } ?: Slot.Top
+
+    /** A drawn transit trip's stop names and line badges: over every label, so they are placed first. */
+    fun transitTrip(): Slot = Slot.Top
 
     /** The imagery: above the roads and buildings, where the basemap's geometry ends. */
     fun satellite(stack: LayerStack): Slot =

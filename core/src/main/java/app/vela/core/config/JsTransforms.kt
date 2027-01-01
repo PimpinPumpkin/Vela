@@ -20,19 +20,19 @@ import javax.inject.Singleton
 @Singleton
 class JsTransforms @Inject constructor(private val calibration: CalibrationStore) {
 
-    private fun call(fn: String, arg: String): String? {
+    private inline fun call(fn: String, arg: () -> String): String? {
         val src = calibration.current().transformsJs?.takeIf { it.isNotBlank() } ?: return null
-        return JsSandbox.run(src, fn, arg)
+        return JsSandbox.run(src, fn, arg())
     }
 
     fun searchOverride(rawResponse: String): List<Place>? =
-        call("parseSearch", rawResponse)
+        call("parseSearch") { rawResponse }
             ?.let { PlaceJson.decode(it) }
             ?.takeIf { it.isNotEmpty() }
 
     fun refineSearch(places: List<Place>): List<Place> {
         if (places.isEmpty()) return places
-        return call("transformPlaces", PlaceJson.encode(places))
+        return call("transformPlaces") { PlaceJson.encode(places) }
             ?.let { PlaceJson.decode(it) }
             ?: places
     }

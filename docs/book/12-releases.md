@@ -107,11 +107,14 @@ tag moved to each pushed commit. None of those builds is stranded:
 No `v0.*` tag is ever made here without a release: an older build on nightly reads the newest
 three tags and would find no release for any of them.
 
-Every release build compiles in the startup profile committed under
-`app/src/release/generated/baselineProfiles/`, which tells Android what to compile ahead of the
-first launch. `baseline-profile.yml` records it again on an emulator from `main`, monthly on the
-2nd at 07:15 UTC or on dispatch. A run whose profile never reached the map fails. A changed
-profile is committed to `canary`, the working branch, and reaches `main` with it.
+Every release build carries the startup profile committed under
+`app/src/release/generated/baselineProfiles/` and the rules of `app/src/main/baseline-prof.txt`,
+which tell Android what to compile ahead of the first launch. Android 16 reads it from the APK as it
+installs, whoever installs it. Older versions compile an app from outside a store on a later night
+on the charger ([SPEC 13](../../SPEC.md#13-performance)). `baseline-profile.yml` records it again on
+an emulator from `main`, monthly on the 2nd at 07:15 UTC or on dispatch. A run whose profile never
+reached the map fails. A changed profile is committed to `canary`, the working branch, and reaches
+`main` with it.
 
 `cronet-build.yml` also commits to `canary`, never to `main`. Daily, it moves the Cronet pin
 (`vela.cronetVersion`) to the newest build that has been Chrome for Android stable for 7 days
@@ -372,7 +375,7 @@ back when it fails.
 
 Every release whose tag does not start with `v0.` holds files the app or the build downloads: the
 datasets in [chapter 2](02-data-and-rebakes.md) and the build inputs (`tts-runtime`,
-`obf-runtime`, `obf-tools`, `cronet-runtime`). The files exist nowhere else. These releases are
+`obf-runtime`, `obf-tools`, `cronet-runtime`, `map-engine`). The files exist nowhere else. These releases are
 prereleases too, so a cleanup of old prereleases matches them.
 
 Anything that deletes, edits or picks releases selects by the tag pattern `v0.*`, never by

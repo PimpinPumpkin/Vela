@@ -155,6 +155,11 @@ layout with no route ([chapter 11](11-drive-chrome.md#driving-mode)), for a moun
 tablet. A link from another app, a shared place and a pinned trip open on their own place
 whatever the choice.
 
+The map is complete on the first frame, from the second start on. Vela keeps one picture of the
+view it opens on, shows it with the first frame and fades to the live map once that is drawn. The
+picture is used only when the view, the look of the map and the screen are the same as when it was
+taken ([SPEC 10.2](../../SPEC.md#the-start-picture)).
+
 The view the map was left on is saved when Vela leaves the screen. It is kept with the last
 known position, outside Android backup. The choice and the picked view are in `vela_settings`.
 [SPEC 4.7](../../SPEC.md#where-the-map-opens) has the rules.

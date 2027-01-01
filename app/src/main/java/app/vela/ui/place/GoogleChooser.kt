@@ -517,7 +517,7 @@ fun GoogleStyleDirectionsPanel(
                                     )
                                 }
                             }
-                            if (route.maneuvers.isNotEmpty()) {
+                            if (route.maneuvers.isNotEmpty() && !route.early) {
                                 Text(
                                     stringResource(R.string.place_steps),
                                     style = MaterialTheme.typography.titleSmall,

@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.ByteArrayInputStream
-import java.math.BigInteger
 
 /**
  * **Google's live reviews panel, embedded** — a VISIBLE WebView showing the place's own
@@ -150,12 +149,6 @@ fun GoogleReviewsPanel(
             }
         }
     }
-}
-
-/** cid = the LOW half of the `0xHIGH:0xLOW` feature id as unsigned decimal (same as the fetchers). */
-private fun cidOf(featureId: String): String? {
-    val low = featureId.substringAfter(":", "").removePrefix("0x").ifBlank { return null }
-    return runCatching { BigInteger(low, 16).toString() }.getOrNull()
 }
 
 // The ad, telemetry and logging hosts the panel refuses are [BlockedHosts], shared with the

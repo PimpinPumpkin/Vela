@@ -18,6 +18,11 @@ class SearchGatesTest {
         assertFalse(SearchGates.of(MapUiState(), searchExpanded = false, searchFocused = false).searchOpen)
     }
 
+    @Test fun `a drive has no search page, whatever the box last said`() {
+        assertFalse(SearchGates.of(MapUiState(navigating = true), searchExpanded = true, searchFocused = true).searchOpen)
+        assertTrue(SearchGates.of(MapUiState(navigating = true, pickingStop = true), searchExpanded = false, searchFocused = false).searchOpen)
+    }
+
     @Test fun `results show on the bare map and hide behind an open search or a selected place`() {
         val bare = SearchGates.of(MapUiState(results = results), false, false)
         assertTrue(bare.resultsShown); assertFalse(bare.resultsMinimized); assertTrue(bare.mapTargetHidden)
@@ -54,6 +59,14 @@ class SearchGatesTest {
     @Test fun `a collapsed list is the minimized bar, not the sheet`() {
         val g = SearchGates.of(MapUiState(results = results, resultsCollapsed = true), false, false)
         assertFalse(g.resultsShown); assertTrue(g.resultsMinimized); assertFalse(g.mapTargetHidden)
+    }
+
+    @Test fun `minimizing stop results leaves GPS follow off while the pins are visible`() {
+        val s = MapUiState(results = results, alongRouteDest = place)
+        assertFalse(SearchGates.of(s, false, false).canFollow)
+        assertFalse(SearchGates.of(s.copy(resultsCollapsed = true), false, false).canFollow)
+        assertTrue(SearchGates.of(s.copy(resultsCollapsed = true, alongRouteDest = null), false, false).canFollow)
+        assertTrue(SearchGates.of(MapUiState(), false, false).canFollow)
     }
 
     @Test fun `picking on the map keeps the crosshair even under a panel`() {

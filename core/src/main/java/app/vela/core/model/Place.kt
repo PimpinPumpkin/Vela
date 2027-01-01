@@ -34,6 +34,12 @@ data class Place(
     val countryCode: String? = null,
     val phone: String? = null,
     val website: String? = null,
+    val menuPages: List<Photo> = emptyList(),
+    val dishPhotos: List<Photo> = emptyList(),
+    val menuUrl: String? = null,      // explicit restaurant menu link (never the generic homepage)
+    val menuProvider: String? = null, // attribution line for structured menus (e.g. "Provided by Uber Eats")
+    val menuSections: List<MenuSection> = emptyList(),
+    @kotlinx.serialization.Transient val menuLoaded: Boolean = false,
     val actionLabel: String? = null,  // Google's action button text ("Book online", "Reserve a table", "Order online")
     val actionUrl: String? = null,    // the link that button opens
     val openNow: Boolean? = null,
@@ -138,7 +144,45 @@ data class SimilarPlace(
  *  "By owner"; null = uncategorized/All). The contributor's *name* isn't in the keyless
  *  gallery (only a date + source), so there's no author field here. */
 @Serializable
-data class Photo(val url: String, val postedText: String? = null, val category: String? = null)
+data class Photo(
+    val url: String,
+    val postedText: String? = null,
+    val category: String? = null,
+    val dishName: String? = null,
+    val popular: Boolean = false,
+)
+
+/** One item in a restaurant's structured menu section. */
+@Serializable
+data class MenuItem(
+    val name: String,
+    val description: String? = null,
+    val price: String? = null,
+    val photoUrl: String? = null,
+    val popular: Boolean = false,
+)
+
+/** One category/section of a restaurant's structured menu. */
+@Serializable
+data class MenuSection(
+    val title: String,
+    val subtitle: String? = null,
+    val items: List<MenuItem> = emptyList(),
+)
+
+/** Full menu data fetched for a restaurant (explicit menu link, menu scan photos, named dish
+ *  highlights, optional provider attribution, and structured menu sections). */
+@Serializable
+data class PlaceMenu(
+    val menuUrl: String? = null,
+    val menuPages: List<Photo> = emptyList(),
+    val highlights: List<Photo> = emptyList(),
+    val provider: String? = null,
+    val sections: List<MenuSection> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = menuUrl == null && menuPages.isEmpty() && highlights.isEmpty() && sections.isEmpty()
+}
 
 /** Google's "popular times": a typical-busyness histogram per day of the week. */
 @Serializable
@@ -182,10 +226,12 @@ data class PlaceDetails(
     /** An address's reply: the businesses Google lists "At this place" on it
      *  (`AddressBusinesses.fromReply`). Empty for a business. */
     val atThisPlace: List<Place> = emptyList(),
+    val menuUrl: String? = null,
+    val dishPhotos: List<Photo> = emptyList(),
 ) {
     val isEmpty: Boolean get() = popularTimes == null && editorialSummary == null && ownerDescription == null &&
         rating == null && reviewCount == null && ratingHistogram == null && hours.isEmpty() && address == null && phone == null &&
-        website == null && statusText == null && openNow == null && priceText == null && priceLevel == null &&
+        website == null && menuUrl == null && dishPhotos.isEmpty() && statusText == null && openNow == null && priceText == null && priceLevel == null &&
         about.isEmpty() && featuredReview == null && updates.isEmpty() && svPanoId == null &&
         category == null && !temporarilyClosed && atThisPlace.isEmpty()
 }

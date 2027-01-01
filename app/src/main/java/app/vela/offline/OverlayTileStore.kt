@@ -59,11 +59,12 @@ class OverlayTileStore @Inject constructor(
     fun installedRegions(): List<Pair<String, DoubleArray>> =
         readIndex().filterKeys { fileFor(it).exists() }.map { it.key to it.value }
 
-    /** Fetch the catalog of available overlays from [manifestUrl] (same shape as the routing manifest). */
-    suspend fun manifest(manifestUrl: String): List<RoutingRegion> = withContext(Dispatchers.IO) {
+    /** Fetch the catalog of available overlays from [manifestUrl] (same shape as the routing manifest).
+     *  [mayBeOld] takes the kept copy without waiting for the server ([app.vela.core.net.Manifests]):
+     *  for what the map draws, not for a download. */
+    suspend fun manifest(manifestUrl: String, mayBeOld: Boolean = false): List<RoutingRegion> = withContext(Dispatchers.IO) {
         runCatching {
-            val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
+            val json = app.vela.core.net.Manifests.read(http, manifestUrl, mayBeOld).text
             val arr = JSONObject(json).getJSONArray("regions")
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)

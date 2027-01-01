@@ -519,9 +519,10 @@ it again without new evidence.
 
 ### Data Google does not give a logged-out session
 
-- Live traffic incidents (crashes, closures, construction). The directions reply and the
-  driving page carry none. Google draws them from its binary `/maps/vt` tiles, a private
-  format that would have to be reverse engineered and tracked. Waze's `live-map/api/georss`
+- Live traffic incidents along a route (crashes, closures, construction). The directions reply and
+  the driving page carry none. The traffic layer reads the icon list of the web map
+  (`/maps/vt`, `!4e3`), which gives a place and a kind for each tile, and no road or length. The
+  vector form of the traffic tiles (`!4e1`) is scrambled and is left alone. Waze's `live-map/api/georss`
   feed is behind reCAPTCHA scoring: four approaches in August 2026, all 403. Official
   government feeds remain, one region at a time (ROADMAP).
 - Live busyness ("busier than usual"). Stripped from every anonymous reply. The typical-week
@@ -652,6 +653,9 @@ Once listed as dead and since fixed. Do not trust older notes that say otherwise
   longer cover the dead space. MapLibre and the reference Go reader read it.
 - Python's `http.server` for testing a PMTiles URL. It ignores Range and returns the whole
   body, and MapLibre crashes with "incorrect header check".
+- Hiding the names of small streets in a drive to save frame time. It saves none: with every street
+  name hidden the map's render thread ran 9.08 million instructions a frame on a Pixel 8 Pro against
+  9.07 with them. The time goes to the number of sources and layers (SPEC 6.3, MapLibre behavior).
 - Font inheritance at runtime in MapLibre. Not possible. The glyph pack is built ahead.
 
 ### Interface and voice

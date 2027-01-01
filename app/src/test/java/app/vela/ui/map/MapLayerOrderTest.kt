@@ -181,16 +181,20 @@ class MapLayerOrderTest {
             return this
         }
 
-        fun preview(): Model { top("vela-route-bubbles", "symbol"); return this }
+        private fun onTop(id: String) = place(L(id, "symbol"), MapLayerOrder.top(stack))
+
+        fun preview(): Model { onTop("vela-route-bubbles"); return this }
 
         fun drive(): Model {
+            // The arrow's layer is added by the ticker's first frame, before or after the callouts.
+            top(MapLayerOrder.DRIVE_ARROW, "location-indicator")
             // ensureNavRoadLabels: the exit and turn callouts, the street callouts, the fade.
-            top("vela-nav-exit", "symbol")
-            top(MapLayerOrder.NAV_TURN, "symbol")
-            top(MapLayerOrder.NAV_TURN_CARD, "symbol")
+            onTop("vela-nav-exit")
+            onTop(MapLayerOrder.NAV_TURN)
+            onTop(MapLayerOrder.NAV_TURN_CARD)
             place(L(MapLayerOrder.NAV_LABELS, "symbol"), MapLayerOrder.callouts(stack))
             place(L(MapLayerOrder.NAV_LABELS_MINOR, "symbol"), MapLayerOrder.callouts(stack))
-            top("vela-nav-roadlabels-fade", "symbol")
+            onTop("vela-nav-roadlabels-fade")
             // ensureTurnArrows: edges, head edges, shafts, heads, each above the last.
             assertTrue(MapLayerOrder.turnArrowsNeedSeat(stack))
             var slot = MapLayerOrder.turnArrows(stack)
@@ -208,7 +212,10 @@ class MapLayerOrderTest {
         /** Every optional layer: transit lines and labels, bike share, drawings, a GPX track,
          *  route stop numbers, painted roads, a transit preview, deep imagery. */
         fun everything(): Model {
-            place(L("vela-transit-lines", "line"), MapLayerOrder.transitLines(stack))
+            place(L("vela-transit-lines-low-casing", "line"), MapLayerOrder.transitLines(stack))
+            place(L("vela-transit-lines-low", "line"), MapLayerOrder.Slot.Above("vela-transit-lines-low-casing"))
+            place(L("vela-transit-lines-casing", "line"), MapLayerOrder.Slot.Above("vela-transit-lines-low"))
+            place(L("vela-transit-lines", "line"), MapLayerOrder.Slot.Above("vela-transit-lines-casing"))
             place(L("vela-transit-labels", "symbol"), MapLayerOrder.transitLabels(stack))
             place(L("vela-bikeshare", "symbol"), MapLayerOrder.bikeShare(stack, MapLayerOrder.TRANSIT_STOPS))
             var shape = MapLayerOrder.shapes(stack)
@@ -229,6 +236,7 @@ class MapLayerOrderTest {
                 paint = MapLayerOrder.Slot.Above("vela-paint-$p")
             }
             for (p in listOf("walk", "ride", "stops")) below("vela-transit-prev-$p", if (p == "stops") "circle" else "line", MapLayerOrder.ROUTE)
+            for (p in listOf("names", "names-e", "badges")) place(L("vela-transit-prev-$p", "symbol"), MapLayerOrder.transitTrip())
             if (has("vela-sat")) above("vela-sat-deep", "raster", "vela-sat")
             return this
         }
@@ -343,6 +351,15 @@ class MapLayerOrderTest {
         }
     }
 
+    @Test fun `flat buildings draw under every road and bridge`() {
+        val roads = setOf("tunnels and ferries", "roads", "bridges")
+        for (look in looks.keys) for ((name, ids) in scenarios(look) + ("car" to carStack(look, looks.getValue(look)))) {
+            val top = ids.indexOfLast { MapLayerOrder.groupOf(it)?.name == "flat buildings" }
+            val road = ids.indexOfFirst { MapLayerOrder.groupOf(it)?.name in roads }
+            assertTrue("$look $name: ${ids.getOrNull(top)} draws above ${ids[road]}", top < road)
+        }
+    }
+
     /** The car map's stack: the look with `CarStyle.inject`'s layers, then the live map's own
      *  (`CarLiveLayers.install`): the route and the arrows by [MapLayerOrder.route], each above the
      *  one before, and the marks on top. */
@@ -430,11 +447,14 @@ class MapLayerOrderTest {
     private val computedIds: Map<String, List<String>> = mapOf(
         "VelaMapView.kt: id + ROUTE_OUTLINE_SUFFIX" to MapLayerOrder.ROUTE_PIECES.map { "$it-ol" },
         "VelaMapView.kt: id + ONEWAY_TWIN" to listOf("road_motorway-1w", "bridge_motorway_casing-1w", "tunnel_link-1w"),
-        // ensureNavRoadLabels' layer(): the street callouts.
-        "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR, "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
-        // The route's second copies, the turn arrow shafts, the drawn lines.
-        "VelaMapView.kt: LineLayer(id" to listOf("vela-route-tail-b", "vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line"),
+        // Street callouts, route dots, turn arrows and shape labels.
+        "VelaMapView.kt: SymbolLayer(id" to listOf(MapLayerOrder.NAV_LABELS, MapLayerOrder.NAV_LABELS_MINOR,
+            "vela-route-dash", "vela-route-dash-past", "vela-turn-arrows-head", "vela-shapes-label", "vela-shapes-area-label"),
+        // Route pieces, arrow shafts, drawn lines and transit tracks.
+        "VelaMapView.kt: LineLayer(id" to MapLayerOrder.ROUTE_PIECES + listOf("vela-turn-arrows", "vela-shapes-line", "vela-shapes-draft-line",
+            "vela-transit-lines-low-casing", "vela-transit-lines-low", "vela-transit-lines-casing", "vela-transit-lines"),
         "VelaMapView.kt: FillLayer(id" to listOf("vela-shapes-fill", "vela-shapes-draft-fill"),
+        "TrafficLayers.kt: LineLayer(id" to TrafficLayers.LINES + TrafficLayers.EDGES,
         // The live car map's line(), head() and glyph() helpers.
         "CarLiveMap.kt: LineLayer(id" to MapLayerOrder.CAR_ROUTE + listOf("vela-car-arrow-edge", "vela-car-arrow-body"),
         "CarLiveMap.kt: SymbolLayer(id" to listOf("vela-car-arrow-head-edge", "vela-car-arrow-head", "vela-car-stops", "vela-car-lights"),

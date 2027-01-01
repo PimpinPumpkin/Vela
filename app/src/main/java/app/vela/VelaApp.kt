@@ -46,6 +46,7 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         // A picture on disk is served as it is: Google's photo URLs name one fixed image, and with
         // HTTP freshness rules every reopen and repeated tile went back to Google.
         .respectCacheHeaders(false)
+        .components { add(coil.decode.SvgDecoder.Factory()) }
         .memoryCache {
             coil.memory.MemoryCache.Builder(this)
                 .maxSizeBytes(if (app.vela.ui.MemoryPressure.lowRam) 16 * 1024 * 1024 else 48 * 1024 * 1024)
@@ -151,6 +152,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.core.data.LowRamMode.enabled = app.vela.ui.MemoryPressure.lowRam
         app.vela.core.data.RouterTestHooks.openRouterDown = app.vela.ui.AppTune.localOn("openRouterDown")
         app.vela.offline.StorageLocation.init(this)
+        app.vela.core.net.Manifests.dir = java.io.File(cacheDir, "manifests")
+        app.vela.offline.TrafficTiles.install(this, http)
         app.vela.offline.RoadNameTileSource.install(this) // street names for LineNamer (issue #478)
         Units.init(this)
         // The desktop window size Google's requests describe: picked once per install, then kept

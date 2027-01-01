@@ -57,6 +57,17 @@ class BottomOverlayTest {
         assertTrue(BottomOverlay.animateChange(BottomOverlay.NAV_CONTROLS, BottomOverlay.NONE))
     }
 
+    @Test fun `a stop search takes the bar's place and gives it back`() {
+        val drive = MapUiState(navigating = true)
+        val open = drive.copy(stopFinder = StopFinder())
+        assertEquals(BottomOverlay.STOP_FINDER, overlay(open))
+        assertEquals(BottomOverlay.STOP_FINDER, overlay(open.copy(navTapCandidate = place)))
+        assertEquals(BottomOverlay.STEPS, overlay(open.copy(showSteps = true)))
+        assertEquals(BottomOverlay.NAV_CONTROLS, overlay(open.copy(stopFinder = null)))
+        // One left behind by a drive shows nothing over the map.
+        assertEquals(BottomOverlay.NONE, overlay(MapUiState(stopFinder = StopFinder())))
+    }
+
     @Test fun `a place opened while drawing takes the slot and the drawing keeps its typed name`() {
         val drawing = MapUiState(drawing = DrawState(name = "Fence line"))
         assertEquals(BottomOverlay.SHAPES, overlay(drawing))

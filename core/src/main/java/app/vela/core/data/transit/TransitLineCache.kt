@@ -35,18 +35,18 @@ class TransitLineCache(
     /** r: the signature of the piece rules the lines were parsed under. */
     @Serializable private data class CellDto(val v: Int = 0, val at: Long = 0, val r: String = "", val lines: List<LineDto> = emptyList())
 
-    /** p: the points; k: the kind; c: the colors; n and m: the labels' names and their colors;
-     *  rn, rc and rm: the lines' names, colors ("" for none) and kinds ("m" metro, "t" train);
+    /** p: the points; t: the visual tier; c: the colors; n and m: the labels' names and their colors;
+     *  rn, rc and rt: the lines' names, colors ("" for none) and tiers;
      *  s: the stop pairs; l: the piece's length; x: its repair. */
     @Serializable private data class LineDto(
         val p: String = "",
-        val k: String = "",
+        val t: Transitous.Tier,
         val c: List<String> = emptyList(),
         val n: List<String> = emptyList(),
         val m: List<String> = emptyList(),
         val rn: List<String> = emptyList(),
         val rc: List<String> = emptyList(),
-        val rm: String = "",
+        val rt: List<Transitous.Tier> = emptyList(),
         val s: List<String> = emptyList(),
         val l: Double = 0.0,
         val x: Int = 0,
@@ -67,10 +67,9 @@ class TransitLineCache(
             return null
         }
         val lines = dto.lines.mapNotNull { l ->
-            val kind = runCatching { Transitous.Kind.valueOf(l.k) }.getOrNull() ?: return@mapNotNull null
             val pts = runCatching { PolylineCodec.decode(l.p, PRECISION) }.getOrNull()?.takeIf { it.size >= 2 } ?: return@mapNotNull null
-            val refs = l.rn.indices.map { i -> Transitous.LineRef(l.rn[i], l.rc.getOrNull(i)?.ifEmpty { null }, l.rm.getOrNull(i) == 'm') }
-            Transitous.MapLine(pts, l.c, kind, l.n.zip(l.m), refs, l.s, l.l, l.x)
+            val refs = l.rn.indices.map { i -> Transitous.LineRef(l.rn[i], l.rc.getOrNull(i)?.ifEmpty { null }, l.rt.getOrNull(i) ?: l.t) }
+            Transitous.MapLine(pts, l.c, l.t.kind, l.n.zip(l.m), refs, l.s, l.l, l.x, l.t)
         }
         return Cell(lines, dto.at, dto.r)
     }
@@ -83,8 +82,8 @@ class TransitLineCache(
         val signature = rules()
         val dtos = lines.map { l ->
             LineDto(
-                PolylineCodec.encode(l.points, PRECISION), l.kind.name, l.colors, l.labels.map { it.first }, l.labels.map { it.second },
-                l.refs.map { it.name }, l.refs.map { it.color.orEmpty() }, l.refs.joinToString("") { if (it.metro) "m" else "t" },
+                PolylineCodec.encode(l.points, PRECISION), l.tier, l.colors, l.labels.map { it.first }, l.labels.map { it.second },
+                l.refs.map { it.name }, l.refs.map { it.color.orEmpty() }, l.refs.map { it.tier },
                 l.pairs, l.pieceM, l.repair,
             )
         }
@@ -128,8 +127,8 @@ class TransitLineCache(
         const val FRESH_MS = 7L * 24 * 3600 * 1000
         const val MAX_CELLS = 300
         const val MAX_BYTES = 32L * 1024 * 1024
-        // 2: the lines carry their routes, stop pairs and repairs (one piece per line and pair).
-        private const val VERSION = 2
+        // v2 kept stop pairs and repairs, v4 had visual tiers. Both are needed across cells.
+        private const val VERSION = 5
         private const val PRECISION = 6
     }
 }

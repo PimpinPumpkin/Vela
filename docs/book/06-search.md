@@ -259,6 +259,11 @@ Online, one search is up to four requests:
   The page size is the template's `!7i` token, 20 today. Google's keyless ranking favors
   prominence across the whole window, so a small place next to you can rank 21st to 60th for a
   category. A specific name returns a short page and costs nothing extra.
+- The first page can appear while the others load. New branches of a chain can move ahead of
+  other places. A place you open from the first page stays open. Searches for addresses and
+  searches narrowed to the current view wait for all pages ([SPEC 5.6](../../SPEC.md)).
+- A new query clears the old rows and closes the open place. "Search this area" and the Open now
+  chip keep the rows until the new answer arrives.
 - The nearby pass is one page over a `NEARBY_SPAN_M` (2.5 km) window centered on you. It runs
   when you are within half the window's height of its center and the window is more than 1.5
   times `NEARBY_SPAN_M` tall. A search over another city keeps Google's order.
@@ -685,6 +690,8 @@ a pin with its address looked up. A name runs a search and takes the top hit. Th
 mode applies to that trip only. A start within 150 m of you, "Current Location" or a blank start
 means from here.
 
+A link to a place or a search closes a trip being planned; during a drive it does not.
+
 A Street View link opens Vela's own Street View at that spot, on the panorama the link names
 when it names one, facing the way the link looks. Google's web map, its documented
 `map_action=pano` link and the old `layer=c` link are all read. With Google off it opens as a
@@ -760,8 +767,9 @@ icon and color set on it. Both need Google: with "Use Vela without Google" on th
 
 ### Search along a route
 
-With a route on screen, the chooser's chips, the place sheet's along-route chips and the in-nav
-search field call `searchAlongRoute`:
+With a route on screen, the chooser's chips and the place sheet's along-route chips call
+`searchAlongRoute`. During a drive the stop search ([chapter 11](11-drive-chrome.md)) asks the same
+way for the road still ahead:
 
 - A route up to 25 km is one search centered on the route's middle point, with the template's own
   window (about 25 km) and no ranking point. A longer route gets a window every 20 km from the
@@ -791,20 +799,18 @@ search field call `searchAlongRoute`:
   road the route takes. The distance becomes the road distance from the car. The list goes least
   detour first, in whole minutes, then better rated, then nearer. A place the router cannot reach,
   and any past the first 30, follows the priced ones in travel order. A row says "On the way" under 30
-  seconds and "+N min" above. The search waits 3 seconds for the router, and that wait ends on
-  time even when the router is slow to answer. With no answer the list stays in travel order,
-  without the detour.
+  seconds and "+N min" above. On a planned trip the search waits 3 seconds for the router, and that
+  wait ends on time even when the router is slow to answer. With no answer the list stays in travel
+  order, without the detour. During a drive the places show at once and their times land after.
 - During a drive it searches only the route ahead of the car (`RouteCorridor.ahead`, cut at
   `NavState.traveledM`), so places already passed drop out and distances count from the car.
-- A pick becomes a stop. While planning, the destination is kept, the pick is added as a stop
-  and you return to the chooser. Closing the search returns there too. While navigating, a pick
-  from the list becomes the next stop. A tap on the map during a drive does not add one.
+- While planning, the map frames the route and the pins together. Swipe the list down to see
+  more of the map. The camera stays on the results. Picking a pin or a row adds a stop and
+  returns to the chooser with the destination intact. Closing the search returns there too.
+- During a drive, picking a pin or row previews the detour. Only confirming changes the drive.
 
-It shares one job with the map search, so the two cancel each other and cannot land out of
-order. In portrait the in-nav search page fills the screen, so nothing is written to the map
-under it until the page closes
-([chapter 11](11-drive-chrome.md#a-parked-drive-draws-nothing)). In landscape the page is a
-column beside the map.
+The planned route search shares one job with the map search, so the two cancel each other
+and cannot land out of order.
 
 ### Category chips
 

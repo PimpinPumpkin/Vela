@@ -24,7 +24,7 @@ import kotlin.math.cos
 @Singleton
 class MockMapDataSource @Inject constructor() : MapDataSource {
 
-    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult {
+    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, early: ((SearchResult) -> Unit)?): SearchResult {
         delay(150) // pretend it's a network call
         val center = rankFrom ?: near ?: SF
         val seeds = if (query.isBlank()) SAMPLES else listOf(query to "search result") + SAMPLES
@@ -69,6 +69,7 @@ class MockMapDataSource @Inject constructor() : MapDataSource {
         behind: List<LatLng>,
         turnRound: TurnRoundVerdict?,
         googleSaid: MutableList<Route>?,
+        early: ((List<Route>) -> Unit)?,
     ): List<Route> {
         delay(220)
         // A simple L-shaped path: straight, one turn, arrive. Enough geometry

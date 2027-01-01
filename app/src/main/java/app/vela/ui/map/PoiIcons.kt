@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import app.vela.core.data.transit.TransitStationBadges
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.Property
@@ -69,7 +70,9 @@ object PoiIcons {
      *  through this flag; ensureResultIcon's on-demand pins pick it up live too. */
     @Volatile var satellite: Boolean = false
 
-    private fun backing(onImagery: Boolean = satellite): Int = Color.parseColor(if (onImagery) "#FFFFFF" else "#9AA0A6")
+    /** Teardrop backing rim: pure white on both vector maps and satellite imagery, matching Google
+     *  Maps' clean white-rimmed POI pins across light and dark themes. */
+    private fun backing(@Suppress("UNUSED_PARAMETER") onImagery: Boolean = satellite): Int = Color.WHITE
 
     /**
      * The `vela-poi-<group>` markers for a map drawn at [densityDpi] that is not the phone's (the
@@ -93,34 +96,177 @@ object PoiIcons {
                 style.addImage("vela-poi-$key", marker(tf, codepoint, color))
             }
         }
-        // The transit stop badges for a station: a rounded square, so it reads apart from the round
-        // bus badge, with the subway or the railway glyph (both stand on rails). Replaces the
-        // bus-look stand-ins the stop layer adds under these names.
-        style.addImage(STOP_METRO_IMG, stopBadge(tf, 0xe533))
-        style.addImage(STOP_TRAIN_IMG, stopBadge(tf, 0xe534))
+        style.addImages(buildTransitStationBadges(tf))
     }
 
-    const val STOP_METRO_IMG = "vela-transit-stop-metro"
-    const val STOP_TRAIN_IMG = "vela-transit-stop-train"
+    private const val SLATE_TRANSIT = 0xFF4A6276.toInt()
 
-    /** A 40 px station badge: white rim, transit-blue rounded square, a white Material glyph. */
-    private fun stopBadge(tf: Typeface, codepoint: Int): Bitmap {
-        val s = 40
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val cx = s / 2f
-        c.drawRoundRect(android.graphics.RectF(1.5f, 1.5f, s - 1.5f, s - 1.5f), 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        c.drawRoundRect(android.graphics.RectF(3.5f, 3.5f, s - 3.5f, s - 3.5f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1A73E8") })
+    private fun buildTransitStationBadges(tf: Typeface): LinkedHashMap<String, Bitmap> {
+        val b = TransitStationBadges
+        fun glyph(code: Int, size: Int, textSize: Float, fill: Int = SLATE_TRANSIT, radius: Float = 0f) =
+            stationBadge(String(Character.toChars(code)), size, fill, textSize, tf, inset = 3.2f, radius = radius)
+
+        val hubSmall = glyph(0xe534, 40, 22f)
+        val trainSmall = glyph(0xe534, 36, 20f)
+        val tramSmall = glyph(0xe571, 32, 18f)
+
+        val deSSmall = stationBadge("S", 30, 0xFF008B44.toInt(), 17.5f)
+        val deUSmall = stationBadge("U", 32, 0xFF005293.toInt(), 18.5f, radius = 8f)
+        val deDb = dbBoxBadge(40, 32)
+
+        val atU = stationBadge("U", 36, 0xFF0072B8.toInt(), 20.5f)
+        val atSSmall = stationBadge("S", 32, 0xFF0066B3.toInt(), 18.5f)
+
+        val gbTube = londonRoundelBadge(42, 36)
+        val gbRail = britishRailBadge(40, 34)
+
+        val frM = ringedLetterBadge("M", 36, 36, 0xFF003CA6.toInt(), 19f)
+        val frRer = ringedLetterBadge("RER", 46, 36, 0xFF003CA6.toInt(), 13.5f)
+
+        return LinkedHashMap<String, Bitmap>().apply {
+            put(b.ICON_HUB, glyph(0xe534, 46, 25f))
+            put(b.ICON_TRAIN, glyph(0xe534, 38, 21f))
+            put(b.ICON_METRO, glyph(0xe533, 38, 22f, 0xFF1967D2.toInt(), radius = 9.5f))
+            put(b.ICON_TRAM, glyph(0xe571, 36, 20f))
+            put(b.ICON_TRAIN_TRAM, composeRow(trainSmall, tramSmall))
+            put(b.ICON_DE_S, stationBadge("S", 36, 0xFF008B44.toInt(), 21f))
+            put(b.ICON_DE_U, stationBadge("U", 36, 0xFF005293.toInt(), 21f, radius = 8f))
+            put(b.ICON_DE_SU, composeRow(deSSmall, deUSmall))
+            put(b.ICON_DE_S_TRAM, composeRow(deSSmall, tramSmall))
+            put(b.ICON_DE_TRAIN_S, composeRow(trainSmall, deSSmall))
+            put(b.ICON_DE_TRAIN_U, composeRow(trainSmall, deUSmall))
+            put(b.ICON_DE_TRAIN_SU, composeRow(trainSmall, deSSmall, deUSmall))
+            put(b.ICON_DE_TRAIN_S_TRAM, composeRow(trainSmall, deSSmall, tramSmall))
+            put(b.ICON_DE_DB, composeRow(hubSmall, deDb))
+            put(b.ICON_DE_S_DB, composeRow(hubSmall, deSSmall, deDb))
+            put(b.ICON_DE_U_DB, composeRow(hubSmall, deUSmall, deDb))
+            put(b.ICON_AT_U, atU)
+            put(b.ICON_AT_S, stationBadge("S", 36, 0xFF0066B3.toInt(), 20.5f))
+            put(b.ICON_AT_US, composeRow(atU, atSSmall))
+            put(b.ICON_AT_HUB_S, composeRow(hubSmall, atSSmall))
+            put(b.ICON_GB_TUBE, gbTube)
+            put(b.ICON_GB_RAIL, gbRail)
+            put(b.ICON_GB_TUBE_RAIL, composeRow(gbTube, gbRail))
+            put(b.ICON_FR_M, frM)
+            put(b.ICON_FR_RER, frRer)
+            put(b.ICON_FR_M_RER, composeRow(frM, frRer))
+            put(b.ICON_DK_S, stationBadge("S", 36, 0xFFD9252A.toInt(), 20.5f))
+            put(b.ICON_DK_M, stationBadge("M", 36, 0xFF003A70.toInt(), 19.5f))
+            put(b.ICON_NORDIC_T, stationBadge("T", 36, 0xFF005B9A.toInt(), 20.5f))
+            put(b.ICON_EU_M, stationBadge("M", 36, 0xFFD9252A.toInt(), 20f, radius = 8f))
+        }
+    }
+
+    private inline fun badge(w: Int, h: Int, draw: Canvas.() -> Unit): Bitmap =
+        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Canvas(it).draw() }
+
+    /** Center the smaller signs vertically and leave two pixels between adjacent signs. */
+    private fun composeRow(vararg parts: Bitmap): Bitmap {
+        val gap = 2
+        val w = parts.sumOf { it.width } + gap * (parts.size - 1)
+        val h = parts.maxOf { it.height }
+        return badge(w, h) {
+            var x = 0f
+            for (part in parts) {
+                drawBitmap(part, x, (h - part.height) / 2f, null)
+                x += part.width + gap
+            }
+        }
+    }
+
+    private fun Canvas.roundBox(inset: Float, radius: Float, fill: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+        drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, paint)
+    }
+
+    private fun Canvas.centerLabel(label: String, size: Float, ink: Int, font: Typeface? = null, scaleX: Float = 1f) {
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = tf
-            color = Color.WHITE
-            textSize = 26f
+            typeface = font ?: Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            color = ink
+            textSize = size
+            textScaleX = scaleX
             textAlign = Paint.Align.CENTER
         }
-        val glyph = String(Character.toChars(codepoint))
         val fm = text.fontMetrics
-        c.drawText(glyph, cx, cx - (fm.ascent + fm.descent) / 2f, text)
-        return bmp
+        drawText(label, width / 2f, height / 2f - (fm.ascent + fm.descent) / 2f, text)
+    }
+
+    /** Zero corner radius selects the circular badge. */
+    private fun stationBadge(
+        label: String,
+        size: Int,
+        fill: Int,
+        textSize: Float,
+        font: Typeface? = null,
+        inset: Float = 3f,
+        radius: Float = 0f,
+    ): Bitmap = badge(size, size) {
+        if (radius == 0f) {
+            val cx = size / 2f
+            drawCircle(cx, cx, cx - 1f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            drawCircle(cx, cx, cx - inset, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
+        } else {
+            roundBox(1f, radius, Color.WHITE)
+            roundBox(inset, radius - 2f, fill)
+        }
+        centerLabel(label, textSize, Color.WHITE, font)
+    }
+
+    private fun dbBoxBadge(w: Int, h: Int): Bitmap = badge(w, h) {
+        val red = 0xFFEC0016.toInt()
+        roundBox(0.5f, 6.5f, Color.WHITE)
+        roundBox(2f, 5.5f, red)
+        roundBox(4.4f, 3.4f, Color.WHITE)
+        centerLabel("DB", 17f, red, scaleX = 0.94f)
+    }
+
+    private fun ringedLetterBadge(label: String, w: Int, h: Int, ringColor: Int, size: Float): Bitmap = badge(w, h) {
+        val r = h / 2f
+        roundBox(0.5f, r, Color.WHITE)
+        roundBox(2.5f, r - 2f, ringColor)
+        roundBox(5.5f, r - 5f, Color.WHITE)
+        centerLabel(label, size, ringColor)
+    }
+
+    private fun londonRoundelBadge(w: Int, h: Int): Bitmap = badge(w, h) {
+        val cx = w / 2f
+        val cy = h / 2f
+        val outerR = h * 0.44f
+        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        drawCircle(cx, cy, outerR + 2f, white)
+        drawRoundRect(0.5f, cy - 5.8f, w - 0.5f, cy + 5.8f, 2.5f, 2.5f, white)
+        drawCircle(cx, cy, outerR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDC241F.toInt() })
+        drawCircle(cx, cy, outerR * 0.54f, white)
+        drawRoundRect(
+            2.2f, cy - 4.0f, w - 2.2f, cy + 4.0f,
+            1.6f, 1.6f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0019A8.toInt() },
+        )
+    }
+
+    private fun britishRailBadge(w: Int, h: Int): Bitmap = badge(w, h) {
+        roundBox(0.5f, 7f, Color.WHITE)
+        roundBox(2.5f, 5.2f, 0xFFE41F13.toInt())
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 2.6f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val yTop = h * 0.37f
+        val yBot = h * 0.63f
+        val xL = w * 0.22f
+        val xR = w * 0.78f
+        drawLine(xL, yTop, xR, yTop, stroke)
+        drawLine(xL, yBot, xR, yBot, stroke)
+        val diag = Path().apply {
+            moveTo(w * 0.40f, h * 0.23f)
+            lineTo(w * 0.60f, yTop)
+            lineTo(w * 0.40f, yBot)
+            lineTo(w * 0.60f, h * 0.77f)
+        }
+        drawPath(diag, stroke)
     }
 
     private var cachedTf: Typeface? = null
@@ -136,9 +282,8 @@ object PoiIcons {
     // food results with a rating instead get a wide "speech bubble" with the rating baked into
     // the bitmap, like Google does for restaurants. Results that lose the collision fight render
     // as a small red dot (their own layer in VelaMapView) that expands into the pin on zoom-in.
-    private const val RESULT_RED = "#DB4437"
+    const val RESULT_RED = "#DB4437"
     private const val START_GREEN = "#1E8E3E"
-    const val RESULT_DOT_IMG = "vela-res-dot"
 
     /** The style-image key for a search result: a rating bubble for rated FOOD places
      *  ("vela-resb-food-45"), a fuel-PRICE bubble for gas stations that carry one
@@ -204,6 +349,25 @@ object PoiIcons {
         } else resultPin(tf, codepoint)
         resultIconCache.put(cacheKey, bmp)
         style.addImage(key, bmp)
+    }
+
+    /**
+     * Register the bubble of a place found for a stop during a drive ([StopFinder]): its category
+     * glyph and [label], the time it adds ("+3 min"). The one being looked at ([picked]) is filled
+     * with the route's blue. Returns the image's name.
+     */
+    fun ensureStopBubble(context: Context, style: Style, name: String?, category: String?, placeType: String?, label: String, picked: Boolean, dark: Boolean): String {
+        val group = groupFor(name, category, placeType)
+        val key = "vela-stopb-$group-${if (picked) 1 else 0}-$label"
+        if (style.getImage(key) != null) return key
+        val cacheKey = "$key|$dark|$satellite"
+        val bmp = resultIconCache.get(cacheKey) ?: run {
+            val tf = typeface(context) ?: return "vela-res-$group"
+            val codepoint = (GROUPS.firstOrNull { it.first == group } ?: GROUPS.last()).second
+            ratingBubble(tf, codepoint, label, dark, picked).also { resultIconCache.put(cacheKey, it) }
+        }
+        style.addImage(key, bmp)
+        return key
     }
 
     /** Register a NUMBERED STOP pin ("vela-stopnum-<n>"): brand-teal circle, white ring and
@@ -303,22 +467,6 @@ object PoiIcons {
         return key
     }
 
-    /** Register the collapsed-result dot (theme-independent, one image). */
-    fun addResultDot(style: Style) {
-        if (style.getImage(RESULT_DOT_IMG) != null) return
-        val s = 34
-        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val c = s / 2f
-        canvas.drawCircle(c, c + 1f, s * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x38000000
-            maskFilter = BlurMaskFilter(s * 0.09f, BlurMaskFilter.Blur.NORMAL)
-        })
-        canvas.drawCircle(c, c, s * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        canvas.drawCircle(c, c, s * 0.24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(RESULT_RED) })
-        return style.addImage(RESULT_DOT_IMG, bmp)
-    }
-
     /** A GRAY teardrop pin with a RED circle holding the white category glyph — the app's own
      *  marker language (gray backing, colored dot) with red standing in for the category color,
      *  which is how a result reads as a result (user 2026-07-10). Pin TIP at bottom-center, for a
@@ -375,10 +523,10 @@ object PoiIcons {
      *  rating in plain ink - no star glyph, the number in a place bubble reads as a rating on its
      *  own (user 2026-07-10). Theme-surfaced (white in light, gray in dark); tail tip at
      *  bottom-center for a bottom-anchored layer. */
-    private fun ratingBubble(tf: Typeface, codepoint: Int, label: String, dark: Boolean): Bitmap {
-        val fill = Color.parseColor(if (dark) "#3C4043" else "#FFFFFF")
-        val edge = Color.parseColor(if (dark) "#5F6368" else "#DADCE0")
-        val ink = Color.parseColor(if (dark) "#E8EAED" else "#3C4043")
+    private fun ratingBubble(tf: Typeface, codepoint: Int, label: String, dark: Boolean, picked: Boolean = false): Bitmap {
+        val fill = Color.parseColor(if (picked) "#1A73E8" else if (dark) "#3C4043" else "#FFFFFF")
+        val edge = Color.parseColor(if (picked) "#FFFFFF" else if (dark) "#5F6368" else "#DADCE0")
+        val ink = Color.parseColor(if (picked) "#FFFFFF" else if (dark) "#E8EAED" else "#3C4043")
         val bodyH = 62f
         val tailH = 16f
         val pad = 13f
@@ -596,18 +744,17 @@ object PoiIcons {
                     // Rank the collision by the tile's `rank` (lower = more prominent), which matches
                     // symbol-sort-key order (lower is placed first = wins the slot). So a Safeway (low
                     // rank) beats a tiny tenant inside it (high rank) instead of arbitrary tile order.
-                    PropertyFactory.symbolSortKey(Expression.get("rank")),
+                    PropertyFactory.symbolSortKey(SymbolSort.byRank()),
                     // Label placement MATCHES the ambient Google-POI layer exactly (variable anchor:
                     // prefer left-of-icon at a tight 1.4-em gap, fall back to under-icon on collision).
                     // These OSM layers show whenever ambient ISN'T (fresh area pre-fetch, offline, nav,
                     // search) — the old fixed -2.6 offset here was the "state where labels are too far
                     // from the icon until they re-render" (the re-render = ambient taking over).
                     PropertyFactory.textVariableAnchor(
-                        // Four slots like the ambient layer: left/right/below/above the icon, so a
-                        // crowded block keeps its labels instead of dropping them (see VelaMapView).
+                        // Two slots (matching vela-places): halves symbol collision work per POI
+                        // during active zooms while keeping left/right fallback on crowded blocks.
                         arrayOf(
                             Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT,
-                            Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
                         ),
                     ),
                     PropertyFactory.textRadialOffset(1.4f),
@@ -637,14 +784,13 @@ object PoiIcons {
                 layer.setProperties(
                     PropertyFactory.iconImage(icon),
                     PropertyFactory.iconSize(0.8f),
-                    PropertyFactory.symbolSortKey(Expression.get("rank")),
+                    PropertyFactory.symbolSortKey(SymbolSort.byRank()),
                     // Same tight variable-anchor placement as the poi_r* layers above / the ambient layer.
                     PropertyFactory.textVariableAnchor(
-                        // Four slots like the ambient layer: left/right/below/above the icon, so a
-                        // crowded block keeps its labels instead of dropping them (see VelaMapView).
+                        // Two slots (matching vela-places): halves symbol collision work per POI
+                        // during active zooms while keeping left/right fallback on crowded blocks.
                         arrayOf(
                             Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_LEFT,
-                            Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
                         ),
                     ),
                     PropertyFactory.textRadialOffset(1.4f),

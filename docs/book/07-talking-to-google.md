@@ -200,7 +200,8 @@ can override only the thing that moved. The bundle carries:
 - Every other Google address: the review feeds (`reviewFeedEndpoint`, `searchReviewsUrl` with
   `searchReviewsPayload`), the Search popular-times page (`searchPopularTimesUrl`), Street View
   (`streetViewSearchUrl`, `streetViewPanoUrl`, `streetViewTileUrl`, `streetViewThumbUrl`), the
-  traffic and satellite tiles (`trafficTileUrl`, `satelliteTileUrl`), the hidden pages
+  traffic and satellite tiles (`trafficTileUrl`, `trafficLineTileUrl`, `trafficIncidentTileUrl`,
+  `satelliteTileUrl`), the hidden pages
   (`transitPageUrl`, `placePageUrl`, `cidPageUrl`, `homeWarmUrl`, `photoWarmUrl`) and My Maps
   (`myMapsKmlUrl`, `myMapsViewerUrl`). A template that drops a placeholder the code fills in,
   such as `{PANOID}` or `{z}`, keeps the compiled address.
@@ -336,6 +337,11 @@ The six hidden ones share `HiddenWebView`:
   which measured as about 27% of the app's CPU during a map pan.
 - A view idle for 120 s (`reapIdleMs`) is destroyed, and under severe memory pressure it is
   destroyed at once. The next fetch builds a new one.
+- A page loads without its pictures, map tiles and fonts. Nobody sees them, and their addresses are
+  still in the page to read. For a landmark's reviews page that is 13 to 31 requests to Google
+  instead of 79 to 120. Two load whole: the details page, which is there to give the session what a
+  browser's visit gives it, and the photo page, where Google's script removes a photo that does not
+  load. Dial `leanPages`.
 - No Google page is loaded ahead of need. A few seconds after the map first settles, one empty
   WebView is built and destroyed so that Chromium's own start does not land under the first
   place tap. Not on a low-RAM phone, and not with Google off.
@@ -453,8 +459,8 @@ the rules.
 ### A place tap: photos, reviews and details
 
 A tap asks Google for each part of the sheet with one plain request where it can, and loads a
-page only as a fallback. A hidden reviews page costs about 137 requests to Google per load,
-counted on a Pixel 9, and most taps never scroll to the reviews. Photos and details start about
+page only as a fallback. A hidden reviews page still costs 13 to 31 requests to Google per load,
+and most taps never scroll to the reviews. Photos and details start about
 700 ms after the tap resolves, jittered. An address or a dropped pin (no category, rating,
 review count or featured review) asks for no reviews and shows no popular-times placeholder.
 
@@ -467,7 +473,8 @@ sends one gallery request to date its photos (`photoDatesRpc`).
 
 The first reviews load when the Reviews tab scrolls into view. By default they are read from
 the place page, up to `FIRST_REVIEWS = 10`, and read again up to twice when fewer came back than 4
-or the place's review count, whichever is smaller. The list is kept for 6 hours, so a reopened
+or the place's review count, whichever is smaller. The reader starts as the page loads
+and stops at five in the limited view. The list is kept for 6 hours, so a reopened
 place shows it without the page. The rest are on the All reviews page.
 
 There are two one-request feeds. Maps' feed (`qv9Egd`, `nativeReviewFeed`) gives a new
@@ -640,8 +647,9 @@ carry the right string.
   after the 15-minute details cache asks again.
 - Rotation is checked only at process start. A process that outlives the period keeps its
   session until the next start or the button.
-- The map's own Google tiles (the traffic overlay and the satellite fallback) go through the
-  map engine's HTTP client. They do not carry the browser identity and are not counted.
+- The satellite fallback and the car map's traffic pictures go through the map engine's HTTP
+  client. They do not carry the browser identity and are not counted. The phone's traffic layer
+  goes through the shared client, and is and does.
 - Nothing moves the claimed Chrome version on its own. A person edits, signs and commits.
 - The bundle is fetched once per process, after start. Requests sent before it lands use the
   previous bundle, and a process that keeps running takes only the notices from a later push.
@@ -662,8 +670,9 @@ Each of these was probed and found closed.
   in the bundle and `reviews()` still exists, but nothing calls it.
 - Live busyness. The "busier than usual" reading is absent from every anonymous reply. The
   chart's "right now" line is the typical week read at the current hour.
-- Live traffic incidents. Google draws them from binary vector tiles, and Waze's feed is behind
-  reCAPTCHA. Congestion coloring on the route is what covers slow traffic.
+- Google's vector traffic tiles. They arrive scrambled, and Vela does not take the scrambling
+  apart. The traffic layer reads the plain pictures and the list of incidents the web map's icons
+  come from ([chapter 8](08-offline.md#traffic-as-lines)). Waze's feed is behind reCAPTCHA.
 - Street View's old GET lookup, `GeoPhotoService.SingleImageSearch`, answers that it was
   turned down. Street View asks the POST lookup (`streetViewSearchUrl`) alone
   ([SPEC 10.7](../../SPEC.md#107-street-view)).

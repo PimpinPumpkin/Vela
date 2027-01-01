@@ -18,8 +18,7 @@ object RouteProjection {
     /** The route's heading, in degrees 0-359, [m] meters along [poly]. */
     fun bearingAt(poly: List<LatLng>, cum: DoubleArray, m: Double): Double {
         if (poly.size < 2) return 0.0
-        var i = 1
-        while (i < cum.size - 1 && cum[i] < m) i++
+        val i = segmentEnd(cum, m)
         val a = poly[i - 1]; val b = poly[i]
         val dy = b.lat - a.lat
         val dx = (b.lng - a.lng) * kotlin.math.cos(Math.toRadians((a.lat + b.lat) / 2))

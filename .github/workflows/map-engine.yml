@@ -1,0 +1,75 @@
+name: Map engine
+
+# Builds the map engine the app ships (MapLibre Native with the changes in engine/patches,
+# scripts/build-map-engine.sh) and puts it on the `map-engine` release (an INFRA release: never delete
+# it; CI fetches the version pinned in gradle.properties `vela.mapEngine` from here).
+#
+# A push that changes the engine builds it, on any branch, so a new version is on the release before
+# the branch lands. Forks only publish on manual runs. A version is published once and never replaced:
+# a change under engine/ or in the build script takes a new number. A run that finds the number
+# taken by other sources fails.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'engine/**'
+      - 'scripts/build-map-engine.sh'
+      - '.github/workflows/map-engine.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: map-engine
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Already published?
+        id: have
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^vela.mapEngine=//p' gradle.properties)
+          sources=$(cat engine/patches/*.patch scripts/build-map-engine.sh | sha256sum | cut -d' ' -f1)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "sources=$sources" >> "$GITHUB_OUTPUT"
+          source scripts/gh-retry.sh
+          if gh release view map-engine --json assets -q '.assets[].name' 2>/dev/null | grep -qx "map-engine-$v.zip"; then
+            gh_retry gh release download map-engine --pattern "map-engine-$v.sources" --output - > "$RUNNER_TEMP/sources"
+            if [ "$(cat "$RUNNER_TEMP/sources")" != "$sources" ]; then
+              echo "::error::Map engine $v is published from other sources. Raise the number in vela.mapEngine (gradle.properties)."
+              exit 1
+            fi
+            echo "yes=1" >> "$GITHUB_OUTPUT"
+            echo "Map engine $v is on the release already; nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build
+        if: steps.have.outputs.yes != '1'
+        run: |
+          sudo apt-get install -y -q ninja-build > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' > /dev/null
+          ANDROID_NDK_HOME= bash scripts/build-map-engine.sh "$PWD/out"
+          (cd out && sha256sum ./*.zip) | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        if: steps.have.outputs.yes != '1' && (!github.event.repository.fork || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.have.outputs.version }}
+        run: |
+          echo "${{ steps.have.outputs.sources }}" > "out/map-engine-$V.sources"
+          source scripts/gh-retry.sh
+          source scripts/bake-lib.sh # CELLS_RELEASE_TARGET, the root commit data releases sit on
+          if ! gh release view map-engine >/dev/null 2>&1; then
+            gh_retry gh release create map-engine --prerelease --target "$CELLS_RELEASE_TARGET" --title "Map engine (infrastructure)" \
+              --notes "MapLibre Native for Android with the changes in engine/patches, fetched by CI at build time. The symbols files are for reading a crash. Infrastructure file hosting: do not delete."
+          fi
+          gh_retry gh release upload map-engine "out/map-engine-$V-symbols.zip" "out/map-engine-$V.sources" "out/map-engine-$V.zip"

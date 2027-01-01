@@ -357,3 +357,5 @@ is Esri World Imagery, with Google imagery where Esri has none at close zoom.
 Vela is Free Software: you can use, study, share and improve it at your will. You may use, modify and redistribute this project only if your modifications remain open source under the same license.
 
 The app bundles Google Sans Flex, copyright The Google Sans Flex Authors, and Vazirmatn, copyright The Vazirmatn Project Authors, under the [SIL Open Font License 1.1](app/src/main/assets/licenses/GoogleSansFlex-OFL.txt) and [Vazirmatn license](app/src/main/assets/licenses/OFL-Vazirmatn.txt), respectively. Google Sans Flex is a trademark of Google LLC; Vela is not affiliated with or endorsed by Google.
+
+The map is drawn by [MapLibre Native](https://github.com/maplibre/maplibre-native) under the BSD 2-Clause license, in Vela's own build with [these changes](engine/patches) and [mimalloc](https://github.com/microsoft/mimalloc) under the MIT license.

@@ -399,7 +399,7 @@
     <string name="settings_google_session">Google session</string>
     <string name="settings_block_google_telemetry">Block Google\'s page telemetry</string>
     <string name="settings_google_usage">Requests to Google</string>
-    <string name="settings_google_usage_hint">Counted on this phone and never sent anywhere. Map tiles for live traffic and some satellite imagery are not included.</string>
+    <string name="settings_google_usage_hint">Counted on this phone and never sent anywhere. Some satellite imagery and the traffic layer on a car\'s screen are not included.</string>
     <string name="google_usage_kind_page_resources">What Google pages load (images, scripts, logging)</string>
     <string name="settings_google_usage_summary">Today: %1$d. Last 7 days: about %2$d a day.</string>
     <string name="settings_google_usage_none">None yet.</string>
@@ -411,6 +411,7 @@
     <string name="google_usage_kind_reviews">Reviews</string>
     <string name="google_usage_kind_images">Images</string>
     <string name="google_usage_kind_directions">Directions and traffic</string>
+    <string name="google_usage_kind_traffic">Traffic layer</string>
     <string name="google_usage_kind_suggestions">Search suggestions</string>
     <string name="google_usage_kind_streetview">Street View</string>
     <string name="google_usage_kind_pins">Addresses of dropped pins</string>
@@ -621,7 +622,15 @@
     <string name="place_search_reviews">Search reviews</string>
     <string name="place_sort_reviews">Sort reviews</string>
     <string name="place_tab_reviews">Reviews</string>
+    <string name="place_menu_highlights">Highlights</string>
+    <string name="place_dish_popular">Popular</string>
+    <string name="place_menu_link">Menu link</string>
     <string name="place_tab_menu">Menu</string>
+    <string name="place_view_menu">View menu</string>
+    <string name="place_menu_show_all">Show all (%1$d)</string>
+    <string name="place_menu_show_less">Show less</string>
+    <string name="place_loading_menu">Loading menu…</string>
+    <string name="place_no_menu">No menu available.</string>
     <string name="place_tab_about">About</string>
     <string name="place_sort_relevant">Most relevant</string>
     <string name="place_sort_newest">Newest</string>
@@ -1035,6 +1044,7 @@
     <string name="transit_min_late">%1$d min late</string>
     <string name="transit_min_early">%1$d min early</string>
     <string name="place_transit_route">Route</string>
+    <string name="place_transit_options">Options</string>
     <string name="place_transit_fewer_transfers">Fewer transfers</string>
     <string name="place_transit_less_walking">Less walking</string>
     <string name="place_transit_bus">Bus</string>
@@ -1702,6 +1712,12 @@
     <string name="nav_stop_offer_ahead">%1$s ahead</string>
     <!-- 1: how much the stop adds to the drive, already formatted ("4 min") -->
     <string name="nav_stop_offer_detour">+%1$s</string>
+    <!-- Finding a stop during a drive: shown while the places along the road ahead are looked up. -->
+    <string name="stop_finder_searching">Searching along your route</string>
+    <!-- Which of the places found is open: "3 of 14". -->
+    <string name="stop_finder_position">%1$d of %2$d</string>
+    <string name="stop_finder_previous">Previous place</string>
+    <string name="stop_finder_next">Next place</string>
     <string name="settings_nav_tap_places">Tap places while driving (experiment)</string>
     <string name="settings_nav_tap_places_hint">While navigating, fuel, food and charging places stay on the map and tapping one offers it as a stop; a second tap adds it. Off by default, since nav hides places to keep the map readable. Turning this on also turns on Show places.</string>
     <string name="mapvm_start_from_here">Starting from where you are</string>

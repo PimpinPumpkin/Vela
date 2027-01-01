@@ -6,6 +6,7 @@ import app.vela.core.model.ManeuverType
 import app.vela.core.model.Route
 import app.vela.core.model.RouteSource
 import app.vela.core.model.TravelMode
+import app.vela.core.model.bearingTo
 import app.vela.core.model.distanceTo
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -166,15 +167,8 @@ object NavEngine {
     /** Compass bearing of the route segment at [m] meters along, or null on a degenerate line. */
     private fun routeBearingAt(poly: List<LatLng>, cum: DoubleArray, m: Double): Double? {
         if (poly.size < 2 || cum.size != poly.size) return null
-        var i = 1
-        while (i < poly.size - 1 && cum[i] < m) i++
-        val a = poly[i - 1]
-        val b = poly[i]
-        val dLng = Math.toRadians(b.lng - a.lng)
-        val y = kotlin.math.sin(dLng) * cos(Math.toRadians(b.lat))
-        val x = cos(Math.toRadians(a.lat)) * kotlin.math.sin(Math.toRadians(b.lat)) -
-            kotlin.math.sin(Math.toRadians(a.lat)) * cos(Math.toRadians(b.lat)) * kotlin.math.cos(dLng)
-        return (Math.toDegrees(kotlin.math.atan2(y, x)) + 360.0) % 360.0
+        val i = RouteProjection.segmentEnd(cum, m)
+        return poly[i - 1].bearingTo(poly[i])
     }
 
     private fun round50(m: Double) = kotlin.math.round(m / 50.0) * 50.0
@@ -463,26 +457,26 @@ object NavEngine {
             val guardM = loopGuardM(route.polyline, total)
             val capM = if (guardM > 0.0 && state.traveledM < guardM) total - guardM else Double.POSITIVE_INFINITY
             val course = bearingDeg?.takeIf { (speedMps ?: 0.0) >= maxOf(headingMinMps, movingFloorMps) }
-            val plain = projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course)
             // On a drive at the heading term's own speed, a pass of a road the route drives twice
             // that runs against the car's course scores worse ([AGAINST_PASS_M]). A match that
             // rule moves more than JUMP_COURSE_M ahead is taken only once it has held for
             // [againstPassFixes] fixes: one bad course must not skip a stretch, since progress only
             // goes forward.
             val passCourse = course?.takeIf { cornerQuiet && !trackRide && (speedMps ?: 0.0) >= HEADING_MIN_MPS }
-            val byPass = passCourse?.let { projectAlong(route.polyline, cum, loc, state.traveledM - 60.0, state.traveledM + 600.0, anchorM = state.traveledM, capM = capM, courseDeg = course, passCourseDeg = it) }
-            val jumps = byPass != null && kotlin.math.abs(byPass.first - plain.first) > 1.0 && byPass.first - state.traveledM > JUMP_COURSE_M
+            val anchor = state.traveledM
+            val projected = projectAlong(route.polyline, cum, loc, anchor - 60.0, anchor + 600.0, anchor, capM, course, passCourse)
+            // Only a potential jump needs the second projection without the against-pass rule.
+            val plain = if (passCourse != null && projected.first - anchor > JUMP_COURSE_M) {
+                projectAlong(route.polyline, cum, loc, anchor - 60.0, anchor + 600.0, anchor, capM, course)
+            } else projected
+            val jumps = kotlin.math.abs(projected.first - plain.first) > 1.0
             passHits = if (jumps) state.passHits + 1 else 0
-            val (wM, wD) = when {
-                byPass == null -> plain
-                jumps && passHits < againstPassFixes() -> plain
-                else -> byPass
-            }
+            val (wM, wD) = if (jumps && passHits < againstPassFixes()) plain else projected
             if (wD <= ON_ROUTE_M && state.traveledM <= total) {
                 traveled = maxOf(state.traveledM, wM)
                 offDist = wD
                 reacquireHits = 0
-                if (jumps && wM == byPass?.first && passSkip()) passLandM = traveled
+                if (jumps && wM == projected.first && passSkip()) passLandM = traveled
             } else {
                 // Re-acquire globally, but prefer the candidate NEAREST our last progress: a plain
                 // nearest-perpendicular global search on a route that reuses the same asphalt
@@ -2726,6 +2720,21 @@ object NavEngine {
     )
     @Volatile private var geomCache: RouteGeom? = null
 
+    /** Position during a location gap. Reuse the active line's distances without replacing the
+     *  navigation cache if a route change races this lookup. */
+    fun pointAlong(poly: List<LatLng>, m: Double): LatLng? {
+        if (poly.size < 2) return null
+        if (m <= 0.0) return poly.first()
+        val cum = geomCache?.takeIf { it.route.polyline === poly }?.cum ?: cumulative(poly)
+        if (m > cum.last() || m.isNaN()) return poly.last()
+        val i = RouteProjection.segmentEnd(cum, m)
+        val a = poly[i - 1]
+        val b = poly[i]
+        // Keep the original segment length for interpolation to avoid rounding the difference of two totals.
+        val f = ((m - cum[i - 1]) / a.distanceTo(b)).coerceIn(0.0, 1.0)
+        return LatLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f)
+    }
+
     private fun geomFor(route: Route): RouteGeom {
         geomCache?.let { if (it.route === route) return it }
         val cum = cumulative(route.polyline)
@@ -2896,10 +2905,11 @@ object NavEngine {
         val kx = 111_320.0 * cos(Math.toRadians(p.lat))
         var best = Double.MAX_VALUE
         var bestM = lo
-        for (i in 0 until line.size - 1) {
+        for (i in RouteProjection.segmentEnd(cum, lo) - 1 until line.lastIndex) {
             val c0 = cum[i]
             val c1 = cum[i + 1]
-            if (c1 < lo || c0 > hi || c1 <= c0) continue
+            if (c1 < lo || c0 > hi) break
+            if (c1 <= c0) continue
             val ax = (line[i].lng - p.lng) * kx; val ay = (line[i].lat - p.lat) * 111_320.0
             val dx = (line[i + 1].lng - line[i].lng) * kx; val dy = (line[i + 1].lat - line[i].lat) * 111_320.0
             val len2 = dx * dx + dy * dy
@@ -2912,11 +2922,7 @@ object NavEngine {
         return bestM
     }
 
-    internal fun cumulative(path: List<LatLng>): DoubleArray {
-        val cum = DoubleArray(path.size)
-        for (i in 1 until path.size) cum[i] = cum[i - 1] + path[i - 1].distanceTo(path[i])
-        return cum
-    }
+    internal fun cumulative(path: List<LatLng>): DoubleArray = RouteProjection.cumulative(path)
 
     /** Nearest projection of [p] onto [path], searched only among segments overlapping the
      *  along-route window `[loM, hiM]`. Returns (meters-along-route, perpendicular-meters).
@@ -2947,9 +2953,11 @@ object NavEngine {
         val mPerDegLng = 111_320.0 * cos(Math.toRadians(p.lat))
         // A pass the other way of a road the route drives twice scores worse ([AGAINST_PASS_M]).
         val againstM = if (passCourseDeg != null && anchorM != null) againstPassM() else 0.0
-        for (i in 0 until path.size - 1) {
-            if (cum[i + 1] < loM || cum[i] > hiM) continue // segment entirely outside the window
-            if (cum[i] >= capM) continue
+        // Include the segment ending exactly at loM. segmentEnd clamps past the end of the route.
+        for (i in RouteProjection.segmentEnd(cum, loM) - 1 until path.lastIndex) {
+            if (cum[i + 1] < loM || cum[i] > hiM || cum[i] >= capM) break
+            // Past the anchor, even a perfect match pays at least this much from here on.
+            if (anchorM != null && penalty > 0.0 && (cum[i] - anchorM) * penalty >= bestScore) break
             val a = path[i]
             val b = path[i + 1]
             val ax = (a.lng - p.lng) * mPerDegLng
@@ -2962,17 +2970,18 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
+            // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
+            // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
+            // route that goes round a roundabout and comes BACK down the road it arrived on
+            // lies on itself inside it.
+            var score = if (anchorM == null) d else d + penalty * kotlin.math.abs(along - anchorM)
+            if (score >= bestScore) continue
             fun offOf(c: Double?) = if (c != null && len2 >= 4.0) {
                 val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
                 kotlin.math.abs(((c - segDeg + 540.0) % 360.0) - 180.0)
             } else 0.0
             if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0 && offOf(courseDeg) > JUMP_COURSE_DEG) continue
-            // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
-            // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
-            // route that goes round a roundabout and comes BACK down the road it arrived on
-            // lies on itself inside it.
-            val score = (if (anchorM == null) d else d + penalty * kotlin.math.abs(along - anchorM)) +
-                (if (againstM > 0.0 && offOf(passCourseDeg) > AGAINST_PASS_DEG) againstM else 0.0)
+            if (againstM > 0.0 && offOf(passCourseDeg) > AGAINST_PASS_DEG) score += againstM
             if (score < bestScore) {
                 bestScore = score
                 bestD = d
@@ -3007,34 +3016,8 @@ object NavEngine {
      *  return leg. Returns (meters-along-route, ACTUAL perpendicular meters of the winner).
      *  Nothing past [capM] is matched. [penalty]: [placeSteps] passes its own. */
     internal fun projectNearAnchor(path: List<LatLng>, cum: DoubleArray, p: LatLng, anchorM: Double, capM: Double = Double.POSITIVE_INFINITY, penalty: Double = ANCHOR_PENALTY): Pair<Double, Double> {
-        val total = cum.lastOrNull() ?: 0.0
-        var bestScore = Double.MAX_VALUE
-        var bestD = Double.MAX_VALUE
-        var bestAlong = anchorM.coerceIn(0.0, total)
-        val mPerDegLat = 111_320.0
-        val mPerDegLng = 111_320.0 * cos(Math.toRadians(p.lat))
-        for (i in 0 until path.size - 1) {
-            if (cum[i] >= capM) continue
-            val a = path[i]
-            val b = path[i + 1]
-            val ax = (a.lng - p.lng) * mPerDegLng
-            val ay = (a.lat - p.lat) * mPerDegLat
-            val bx = (b.lng - p.lng) * mPerDegLng
-            val by = (b.lat - p.lat) * mPerDegLat
-            val dx = bx - ax
-            val dy = by - ay
-            val len2 = dx * dx + dy * dy
-            val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
-            val d = hypot(ax + t * dx, ay + t * dy)
-            val along = cum[i] + t * (cum[i + 1] - cum[i])
-            val score = d + penalty * kotlin.math.abs(along - anchorM)
-            if (score < bestScore) {
-                bestScore = score
-                bestD = d
-                bestAlong = along
-            }
-        }
-        return bestAlong to bestD
+        val hit = projectAlong(path, cum, p, 0.0, Double.POSITIVE_INFINITY, anchorM, capM, penalty = penalty)
+        return if (hit.second == Double.MAX_VALUE) anchorM.coerceIn(0.0, cum.lastOrNull() ?: 0.0) to hit.second else hit
     }
 
     /** The farthest a projection onto segment [i] may run before it passes [capM]. */

@@ -27,4 +27,16 @@ object DetourEstimate {
         if (delta < MIN_SHOW_S || delta > MAX_PLAUSIBLE_S) return null
         return (delta / 60.0).roundToInt().coerceAtLeast(1)
     }
+
+    /** How far under the drive's own time a route through a stop may come and still read as
+     *  costing nothing. Further under, the two figures do not belong together. */
+    const val MAX_FASTER_S = 60.0
+
+    /** The same figure for a place the driver has picked to look at, where "nothing" is an answer
+     *  too: 0 when the stop costs under [MIN_SHOW_S], null only when the comparison is broken. */
+    fun minutesFor(baselineSeconds: Double, viaSeconds: Double): Int? {
+        minutesAdded(baselineSeconds, viaSeconds)?.let { return it }
+        if (baselineSeconds <= 0.0 || viaSeconds <= 0.0) return null
+        return if (viaSeconds - baselineSeconds in -MAX_FASTER_S..MIN_SHOW_S) 0 else null
+    }
 }

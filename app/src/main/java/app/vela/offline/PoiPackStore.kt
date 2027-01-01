@@ -63,8 +63,7 @@ class PoiPackStore @Inject constructor(
 
     private suspend fun fetchManifest(manifestUrl: String, client: OkHttpClient): List<RoutingRegion>? = withContext(Dispatchers.IO) {
         runCatching {
-            val json = client.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
+            val json = app.vela.core.net.Manifests.read(client, manifestUrl).text
             val arr = JSONObject(json).getJSONArray("regions")
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)

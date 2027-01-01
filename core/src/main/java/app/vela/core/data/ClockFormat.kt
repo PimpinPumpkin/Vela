@@ -43,9 +43,11 @@ object ClockFormat {
         }
     }
 
-    /** A formatter for [pattern] in [locale]. */
+    /** A formatter for [pattern] in [locale], kept: finding a language's pattern takes longer than
+     *  writing the time, and a transit answer holds a hundred of them. */
     fun formatter(use24h: Boolean = this.use24h, locale: Locale = this.locale, date: String = ""): DateTimeFormatter =
-        DateTimeFormatter.ofPattern(pattern(use24h, locale, date), locale)
+        made.getOrPut(Triple(use24h, locale, date)) { DateTimeFormatter.ofPattern(pattern(use24h, locale, date), locale) }
+    private val made = java.util.concurrent.ConcurrentHashMap<Triple<Boolean, Locale, String>, DateTimeFormatter>()
 
     /** [pattern] with each day period outside quotes made one plain AM/PM ("a"): a flexible one
      *  ("B", "b") or a long one ("aaaa"), which java.time before Android 14 rejects. */

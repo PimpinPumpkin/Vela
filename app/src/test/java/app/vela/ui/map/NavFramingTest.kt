@@ -107,7 +107,7 @@ class NavFramingTest {
         assertEquals(17.5, NavFraming.zoom(18.5, -1.0), 1e-9)
         assertEquals(NavFraming.ZOOM_FLOOR, NavFraming.zoom(15.8, -1.0), 1e-9)
         // A speed zoom already under the floor (never today) is not pushed lower.
-        assertEquals(15.2, NavFraming.zoom(15.2, -1.0), 1e-9)
+        assertEquals(14.2, NavFraming.zoom(14.2, -1.0), 1e-9)
         assertEquals(16.0, NavFraming.zoom(16.0, 0.0), 1e-9)
     }
 

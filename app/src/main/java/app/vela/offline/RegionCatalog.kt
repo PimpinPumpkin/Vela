@@ -59,8 +59,7 @@ class RegionCatalog @Inject constructor(
     suspend fun manifest(manifestUrl: String): List<RoutingRegion> = withContext(Dispatchers.IO) {
         runCatching {
             val json = runCatching {
-                http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                    .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
+                app.vela.core.net.Manifests.read(http, manifestUrl).text
                     .also { fresh -> runCatching { app.vela.core.util.AtomicFiles.writeText(cacheFile(manifestUrl), fresh) } }
             }.getOrElse { cacheFile(manifestUrl).takeIf { it.exists() }?.readText() ?: throw it }
             val arr = JSONObject(json).getJSONArray("regions")

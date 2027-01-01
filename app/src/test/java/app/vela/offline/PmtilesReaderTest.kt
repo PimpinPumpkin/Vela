@@ -5,9 +5,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.zip.GZIPOutputStream
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The coverage probe behind the mount rule (issue #552). The synthetic cases pin the format
@@ -34,19 +36,19 @@ class PmtilesReaderTest {
     }
 
     @Test fun `a tile inside a run is found and one outside it is not`() {
-        val f = archive(entries = listOf(Triple(PmtilesReader.tileId(12, 100, 200), 1L, 1L)), gzip = false)
+        val f = archive(entries = listOf(PmtilesReader.Entry(PmtilesReader.tileId(12, 100, 200), 0, 1, 1)), gzip = false)
         assertEquals(true, PmtilesReader.hasTile(f, 12, 100, 200))
         assertEquals(false, PmtilesReader.hasTile(f, 12, 101, 200))
     }
 
     @Test fun `a gzipped directory reads the same`() {
-        val f = archive(entries = listOf(Triple(PmtilesReader.tileId(12, 7, 9), 1L, 1L)), gzip = true)
+        val f = archive(entries = listOf(PmtilesReader.Entry(PmtilesReader.tileId(12, 7, 9), 0, 1, 1)), gzip = true)
         assertEquals(true, PmtilesReader.hasTile(f, 12, 7, 9))
         assertEquals(false, PmtilesReader.hasTile(f, 12, 8, 9))
     }
 
     @Test fun `a zoom the archive does not carry cannot be answered`() {
-        val f = archive(entries = listOf(Triple(PmtilesReader.tileId(12, 7, 9), 1L, 1L)), gzip = false)
+        val f = archive(entries = listOf(PmtilesReader.Entry(PmtilesReader.tileId(12, 7, 9), 0, 1, 1)), gzip = false)
         // The fixture is baked to z14, so a deeper ask has no answer - as opposed to "no tile",
         // which is what keeps a shallow archive from being ruled out by a probe it cannot serve.
         assertNull(PmtilesReader.hasTile(f, 15, 1, 1))
@@ -55,6 +57,68 @@ class PmtilesReaderTest {
     @Test fun `a file that is not an archive cannot be answered`() {
         val f = File.createTempFile("vela", ".pmtiles").apply { writeBytes(ByteArray(200)) }
         assertNull(PmtilesReader.hasTile(f, 12, 1, 1))
+    }
+
+    @Test fun `lookups agree with a full walk across index blocks, runs and gaps`() {
+        val tiles = (0 until 32).flatMap { x -> (0 until 32).map { y -> x to y } }
+        val base = PmtilesReader.tileId(5, 0, 0)
+        val entries = List(257) { i ->
+            // One jump, then implicit offsets across a block boundary.
+            PmtilesReader.Entry(base + 3 * i, i + (if (i < 120) 0L else 11L), 1, 2)
+        }
+        val data = ByteArray(268) { it.toByte() }
+        val file = archive(entries, gzip = true, data)
+        assertEquals(entries, PmtilesReader.entries(file))
+        for ((x, y) in tiles) {
+            val id = PmtilesReader.tileId(5, x, y)
+            val e = entries.find { id in it.id until it.id + it.runLength }
+            assertEquals("id $id", e?.let { data[it.offset.toInt()] }, PmtilesReader.tileBytes(file, 5, x, y)?.single())
+        }
+    }
+
+    @Test fun `concurrent readers share one cold directory and retry a failed read`() {
+        val file = archive(listOf(PmtilesReader.Entry(0, 0, 1, 1)), false, byteArrayOf(42))
+        val bytes = file.readBytes()
+        val reads = AtomicInteger()
+        val reader = PmtilesReader.RangeReader { offset, length ->
+            if (offset == 127L && reads.incrementAndGet() == 1) null
+            else bytes.copyOfRange(offset.toInt(), offset.toInt() + length)
+        }
+        fun read() = PmtilesReader.Archive(file.path, reader).use { it.tile(0, 0, 0)?.single()?.toInt() }
+        assertNull(read())
+        val start = CyclicBarrier(12)
+        val pool = Executors.newFixedThreadPool(start.parties)
+        try {
+            List(start.parties) { pool.submit<Int?> { start.await(5, TimeUnit.SECONDS); read() } }
+                .forEach { assertEquals(42, it.get(5, TimeUnit.SECONDS)) }
+            assertEquals(2, reads.get())
+            PmtilesReader.Archive.clearDirectories()
+            assertEquals(42, read())
+            assertEquals(3, reads.get())
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test fun `a root pointer also covers ids after its first tile`() {
+        val leaf = PmtilesCompact.writeDirectory(listOf(PmtilesReader.Entry(3, 0, 1, 1)), 1)!!
+        val file = archive(listOf(PmtilesReader.Entry(1, 0, leaf.size.toLong(), 0)), false, byteArrayOf(77), leaf)
+        assertEquals(77, PmtilesReader.tileBytes(file, 1, 1, 1)?.single()?.toInt())
+        assertEquals(false, PmtilesReader.hasTile(file, 1, 0, 1))
+        assertEquals(3L, PmtilesReader.entries(file)?.single()?.id)
+    }
+
+    @Test fun `a patched header selects the new directory at the same path`() {
+        val file = archive(listOf(PmtilesReader.Entry(1, 0, 1, 1)), true, byteArrayOf(77))
+        assertEquals(true, PmtilesReader.hasTile(file, 1, 0, 0))
+        val root = PmtilesCompact.writeDirectory(listOf(PmtilesReader.Entry(2, 0, 1, 1)), 2)!!
+        val at = file.length()
+        file.appendBytes(root)
+        val header = java.nio.ByteBuffer.wrap(file.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        header.putLong(8, at).putLong(16, root.size.toLong())
+        file.writeBytes(header.array())
+        assertEquals(false, PmtilesReader.hasTile(file, 1, 0, 0))
+        assertEquals(77, PmtilesReader.tileBytes(file, 1, 0, 1)?.single()?.toInt())
     }
 
     @Test fun probeRealArchive() {
@@ -72,28 +136,8 @@ class PmtilesReaderTest {
         assertTrue("the header must at least parse", h != null)
     }
 
-    /** A minimal v3 archive: header plus one root directory. The probe never reads tile data. */
-    private fun archive(entries: List<Triple<Long, Long, Long>>, gzip: Boolean): File {
-        val dir = ByteArrayOutputStream()
-        fun varint(v: Long) {
-            var x = v
-            while (true) {
-                val b = (x and 0x7F).toInt()
-                x = x ushr 7
-                if (x == 0L) { dir.write(b); return }
-                dir.write(b or 0x80)
-            }
-        }
-        varint(entries.size.toLong())
-        var last = 0L
-        entries.forEach { (id, _, _) -> varint(id - last); last = id }
-        entries.forEach { (_, run, _) -> varint(run) }
-        entries.forEach { (_, _, len) -> varint(len) }
-        entries.forEachIndexed { i, _ -> varint(if (i == 0) 1L else 0L) }
-        val body = if (gzip) {
-            ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(dir.toByteArray()) } }.toByteArray()
-        } else dir.toByteArray()
-
+    private fun archive(entries: List<PmtilesReader.Entry>, gzip: Boolean, data: ByteArray = byteArrayOf(), leaf: ByteArray = byteArrayOf()): File {
+        val body = PmtilesCompact.writeDirectory(entries, if (gzip) 2 else 1)!!
         val head = ByteArray(127)
         "PMTiles".toByteArray().copyInto(head)
         head[7] = 3
@@ -101,11 +145,14 @@ class PmtilesReaderTest {
         le64(8, 127L)
         le64(16, body.size.toLong())
         le64(40, 127L + body.size)
+        le64(56, 127L + body.size + leaf.size)
         head[97] = if (gzip) 2 else 1
+        head[98] = 1
         head[100] = 0
         head[101] = 14
         val f = File.createTempFile("vela", ".pmtiles")
-        f.outputStream().use { it.write(head); it.write(body) }
+        f.deleteOnExit()
+        f.outputStream().use { it.write(head); it.write(body); it.write(leaf); it.write(data) }
         return f
     }
 }

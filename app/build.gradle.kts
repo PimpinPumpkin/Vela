@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -20,6 +21,8 @@ dependencies {
     testImplementation("org.json:json:20260719")
 }
 
+val mapEngine = file("libs/map-engine-${providers.gradleProperty("vela.mapEngine").get()}.zip")
+
 android {
     namespace = "app.vela"
     compileSdk = 37
@@ -32,6 +35,7 @@ android {
         applicationId = (project.findProperty("appId") as String?)?.takeIf { it.isNotBlank() } ?: "app.vela"
         minSdk = 26
         targetSdk = 35
+        buildConfigField("boolean", "VELA_MAP_ENGINE", mapEngine.exists().toString())
         // Overridable from CI: -PappVersionCode / -PappVersionName (ci.yml derives them from the
         // run number: 0.5.<run> / (2000+run)*10 since 2026-09-23 (0.4.<run> until 2026-10-08), the last digit being the chip
         // type in a per-chip build, see `splits` below). Defaults are local/dev only.
@@ -232,6 +236,8 @@ android {
         // for all 4 ABIs; Vela targets arm64 phones, so drop the other ABIs' copies — they'd add
         // ~65 MB for no device we support. MapLibre and other libs stay multi-ABI (untouched).
         jniLibs {
+            // Vela's own build of the map engine (unpackMapEngine, below) goes before Maven's.
+            pickFirsts += "**/libmaplibre.so"
             excludes += listOf(
                 "**/armeabi-v7a/libonnxruntime.so", "**/armeabi-v7a/libsherpa-onnx*.so",
                 "**/x86/libonnxruntime.so", "**/x86/libsherpa-onnx*.so",
@@ -302,9 +308,10 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg) // the transit networks' signs (LineBadges)
 
     // MapLibre Native — the renderer. Only the app module touches it; :core
-    // stays UI-agnostic.
+    // stays UI-agnostic. Its native library is replaced by Vela's own build (unpackMapEngine).
     implementation(libs.maplibre.android)
     implementation(libs.androidx.car.app) // Android Auto (projection): templates + car surface
     implementation(libs.androidx.car.app.projected) // projected host connector (phone → car)
@@ -320,8 +327,70 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+/**
+ * The baseline profile once more, at the path where Android's own runtime looks for it when it
+ * installs an app (`assets/art-profile/baseline.prof`, read by the ART module of Android 16 and up).
+ * An app from outside Google Play is otherwise installed uncompiled and runs interpreted until the
+ * phone's overnight compile, after every update. The file is the one the plugin makes for a side
+ * file (`.dm`) for Android 12 and up; the copy it packs itself (`assets/dexopt`) is another format
+ * and only the profile library reads it.
+ */
+abstract class EmbedInstallProfile : DefaultTask() {
+    @get:org.gradle.api.tasks.InputFiles
+    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    abstract val sideFiles: ConfigurableFileCollection
+
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun embed() {
+        val side = sideFiles.asFileTree.files.singleOrNull { it.parentFile.name == "0" && it.name.endsWith(".dm") }
+            ?: error("no install profile for Android 12 and up among ${sideFiles.asFileTree.files}")
+        val out = assets.get().dir("art-profile").asFile.apply { mkdirs() }.resolve("baseline.prof")
+        ZipFile(side).use { z -> z.getInputStream(z.getEntry("primary.prof")).use { i -> out.outputStream().use { i.copyTo(it) } } }
+    }
+}
+
+// Unpack only the native libraries and licenses. Keep the Java bindings from Maven.
+abstract class UnpackMapEngine : DefaultTask() {
+    @get:Inject abstract val files: FileSystemOperations
+    @get:Inject abstract val archives: ArchiveOperations
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val engine: RegularFileProperty
+    @get:OutputDirectory abstract val libraries: DirectoryProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction fun unpack() {
+        val archive = archives.zipTree(engine)
+        files.sync {
+            from(archive)
+            include("jni/*/libmaplibre.so")
+            eachFile { path = path.removePrefix("jni/") }
+            includeEmptyDirs = false
+            into(libraries)
+        }
+        files.sync { from(archive); include("licenses/**"); into(assets) }
+    }
+}
+
+if (!mapEngine.exists()) logger.warn("w: ${mapEngine.name} is not in app/libs: this build ships MapLibre's own library (docs/BUILDING.md)")
+
 // The chip digit on each per-chip APK's versionCode (see `splits` in android {}).
 androidComponents {
+    if (mapEngine.exists()) onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val unpack = tasks.register<UnpackMapEngine>("unpack${name}MapEngine") { engine.set(mapEngine) }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(unpack, UnpackMapEngine::libraries)
+        variant.sources.assets?.addGeneratedSourceDirectory(unpack, UnpackMapEngine::assets)
+    }
+    onVariants(selector().withBuildType("release")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val embed = tasks.register<EmbedInstallProfile>("embed${name}InstallProfile") {
+            sideFiles.from(layout.buildDirectory.dir("intermediates/dex_metadata_directory/${variant.name}/compile${name}ArtProfile"))
+            dependsOn("compile${name}ArtProfile")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(embed, EmbedInstallProfile::assets)
+    }
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val abi = output.filters

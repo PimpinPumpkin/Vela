@@ -76,10 +76,9 @@ object PmtilesReader {
 
     /** True when the archive holds the tile, false when it demonstrably does not, null when the
      *  file could not be read the way this reader expects. */
-    fun hasTile(file: File, z: Int, x: Int, y: Int): Boolean? = entryFor(file, z, x, y)?.let { true } ?: run {
-        val h = header(file) ?: return null
-        if (z < h.minZoom || z > h.maxZoom) null else false
-    }
+    fun hasTile(file: File, z: Int, x: Int, y: Int): Boolean? = runCatching {
+        Archive.file(file).use { it.hasTile(z, x, y, roads = false) }
+    }.getOrNull()
 
     /** True when the archive's tile here carries the road network, false when it holds only the
      *  base layers, null when it cannot be told.
@@ -90,45 +89,14 @@ object PmtilesReader {
      *  they render as empty land. Only the OSM-derived layers stop at the extract, so the presence
      *  of [ROAD_LAYER] is what separates "this archive draws the map here" from "this archive draws
      *  nothing here". */
-    fun hasRoads(file: File, z: Int, x: Int, y: Int): Boolean? {
-        val h = header(file) ?: return null
-        if (z < h.minZoom || z > h.maxZoom) return null
-        val e = entryFor(file, z, x, y) ?: return false
-        if (e.length <= 0 || e.length > MAX_TILE_BYTES) return null
-        return runCatching {
-            RandomAccessFile(file, "r").use { f ->
-                val raw = ByteArray(e.length.toInt())
-                f.seek(h.tileDataOffset + e.offset)
-                f.readFully(raw)
-                val body = when (h.tileCompression) {
-                    COMPRESSION_NONE -> raw
-                    COMPRESSION_GZIP -> GZIPInputStream(raw.inputStream()).use { it.readBytes() }
-                    else -> return@runCatching null
-                }
-                layerNames(body).contains(ROAD_LAYER)
-            }
-        }.getOrNull()
-    }
+    fun hasRoads(file: File, z: Int, x: Int, y: Int): Boolean? = runCatching {
+        Archive.file(file).use { it.hasTile(z, x, y, roads = true) }
+    }.getOrNull()
 
-    /** One tile's bytes, decompressed, or null when the archive does not hold it or cannot be read. */
-    fun tileBytes(file: File, z: Int, x: Int, y: Int): ByteArray? {
-        val h = header(file) ?: return null
-        if (z < h.minZoom || z > h.maxZoom) return null
-        val e = entryFor(file, z, x, y) ?: return null
-        if (e.length <= 0 || e.length > MAX_TILE_BYTES) return null
-        return runCatching {
-            RandomAccessFile(file, "r").use { f ->
-                val raw = ByteArray(e.length.toInt())
-                f.seek(h.tileDataOffset + e.offset)
-                f.readFully(raw)
-                when (h.tileCompression) {
-                    COMPRESSION_NONE -> raw
-                    COMPRESSION_GZIP -> GZIPInputStream(raw.inputStream()).use { it.readBytes() }
-                    else -> null
-                }
-            }
-        }.getOrNull()
-    }
+    /** Each request has its own file position. Only the immutable directory is shared. */
+    fun tileBytes(file: File, z: Int, x: Int, y: Int): ByteArray? = runCatching {
+        Archive.file(file).use { it.tile(z, x, y) }
+    }.getOrNull()
 
     /** Byte ranges of an archive: a local file or an HTTP URL. Null when the range cannot be read. */
     fun interface RangeReader {
@@ -192,13 +160,41 @@ object PmtilesReader {
          *  read now answers null, and the owner opens the address again ([HttpRangeReader]). */
         val replaced: Boolean get() = (reader as? HttpRangeReader)?.replaced == true
 
-        private fun dir(h: Header, offset: Long, length: Long): List<Entry>? {
-            if (length <= 0 || length > 64L * 1024 * 1024) return null
+        private fun dir(h: Header, offset: Long, length: Long): Directory? {
+            if (length !in 1..MAX_DIRECTORY_BYTES) return null
             val k = "$key|$offset|$length"
-            synchronized(DIR_CACHE) { DIR_CACHE[k] }?.let { return it }
-            val d = reader.read(offset, length.toInt())?.let { decodeDirectory(it, h.internalCompression) } ?: return null
-            synchronized(DIR_CACHE) { DIR_CACHE[k] = d }
-            return d
+            // Share one read per page. Other files and HTTP requests can proceed in parallel.
+            val load = synchronized(pages) {
+                pages[k]?.let { return it }
+                pending.getOrPut(k) {
+                    lazy {
+                        runCatching {
+                            reader.read(offset, length.toInt())?.let { decodeDirectory(it, h.internalCompression) }
+                        }.getOrNull()
+                    }
+                }
+            }
+            val page = load.value
+            synchronized(pages) {
+                if (pending.remove(k, load) && page != null && page.cost <= CACHE_BYTES) {
+                    pages[k] = page
+                    pageBytes += page.cost
+                    val oldest = pages.values.iterator()
+                    while (pages.size > 48 || pageBytes > CACHE_BYTES) {
+                        pageBytes -= oldest.next().cost
+                        oldest.remove()
+                    }
+                }
+            }
+            return page
+        }
+
+        internal fun hasTile(z: Int, x: Int, y: Int, roads: Boolean): Boolean? {
+            val h = header ?: return null
+            if (z !in h.minZoom..h.maxZoom) return null
+            val e = entry(h, z, x, y) ?: return false
+            if (!roads) return true
+            return readTile(h, e)?.let { ROAD_LAYER in layerNames(it) }
         }
 
         private fun entry(h: Header, z: Int, x: Int, y: Int): Entry? {
@@ -206,7 +202,7 @@ object PmtilesReader {
             var offset = h.rootOffset
             var length = h.rootLength
             repeat(4) {
-                val e = find(dir(h, offset, length) ?: return null, want) ?: return null
+                val e = dir(h, offset, length)?.find(want) ?: return null
                 if (e.runLength > 0) return e
                 offset = h.leafOffset + e.offset
                 length = e.length
@@ -214,7 +210,23 @@ object PmtilesReader {
             return null
         }
 
-        fun tile(z: Int, x: Int, y: Int): ByteArray? = tiles(z, listOf(x to y))[x to y]
+        fun tile(z: Int, x: Int, y: Int): ByteArray? = runCatching {
+            val h = header ?: return null
+            if (z !in h.minZoom..h.maxZoom) return null
+            val e = entry(h, z, x, y) ?: return null
+            readTile(h, e)
+        }.getOrNull()
+
+        private fun readTile(h: Header, e: Entry): ByteArray? {
+            if (e.length !in 1..MAX_TILE_BYTES) return null
+            return reader.read(h.tileDataOffset + e.offset, e.length.toInt())?.let { tileBody(it, h.tileCompression) }
+        }
+
+        private fun tileBody(raw: ByteArray, compression: Int): ByteArray? = when (compression) {
+            COMPRESSION_NONE -> raw
+            COMPRESSION_GZIP -> runCatching { GZIPInputStream(raw.inputStream()).use { it.readBytes() } }.getOrNull()
+            else -> null
+        }
 
         /** The tiles among [coords] the archive holds, decompressed. Reads that sit within
          *  [GAP_BYTES] of each other in the file are merged into one range of at most [SPAN_BYTES]. */
@@ -241,12 +253,7 @@ object PmtilesReader {
                     val at = (e.offset - start).toInt()
                     if (at < 0 || at + e.length > span.size) continue
                     val raw = span.copyOfRange(at, at + e.length.toInt())
-                    val body = when (h.tileCompression) {
-                        COMPRESSION_NONE -> raw
-                        COMPRESSION_GZIP -> runCatching { GZIPInputStream(raw.inputStream()).use { it.readBytes() } }.getOrNull()
-                        else -> null
-                    }
-                    if (body != null) out[c] = body
+                    tileBody(raw, h.tileCompression)?.let { out[c] = it }
                 }
                 i = j
             }
@@ -258,9 +265,14 @@ object PmtilesReader {
         companion object {
             private const val GAP_BYTES = 16L * 1024
             private const val SPAN_BYTES = 1024L * 1024
-            /** Directory pages by archive and offset; a state's leaf pages are tens of KB each. */
-            private val DIR_CACHE = object : LinkedHashMap<String, List<Entry>>(64, 0.75f, true) {
-                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Entry>>?) = size > 48
+            private const val CACHE_BYTES = 16 * 1024 * 1024
+            private val pages = LinkedHashMap<String, Directory>(64, 0.75f, true)
+            private val pending = HashMap<String, Lazy<Directory?>>()
+            private var pageBytes = 0
+
+            internal fun clearDirectories() = synchronized(pages) {
+                pages.clear()
+                pageBytes = 0
             }
 
             fun file(file: File): Archive {
@@ -275,29 +287,6 @@ object PmtilesReader {
              *  [HttpRangeReader]. */
             fun http(client: okhttp3.OkHttpClient, url: String): Archive = Archive(url, HttpRangeReader(client, url))
         }
-    }
-
-    /** The directory entry for a tile, or null when the archive does not hold it. */
-    private fun entryFor(file: File, z: Int, x: Int, y: Int): Entry? {
-        val h = header(file) ?: return null
-        if (z < h.minZoom || z > h.maxZoom) return null
-        val want = tileId(z, x, y)
-        return runCatching {
-            RandomAccessFile(file, "r").use { f ->
-                var offset = h.rootOffset
-                var length = h.rootLength
-                // A root entry can point at a leaf directory instead of a tile; the loop is bounded
-                // rather than recursive because no published archive nests deeper than that.
-                repeat(4) {
-                    val dir = readDirectory(f, offset, length, h.internalCompression) ?: return@runCatching null
-                    val e = find(dir, want) ?: return@runCatching null
-                    if (e.runLength > 0) return@runCatching e
-                    offset = h.leafOffset + e.offset
-                    length = e.length
-                }
-                null
-            }
-        }.getOrNull()
     }
 
     /** The layer names in a Mapbox Vector Tile: repeated Layer (field 3), each with a name
@@ -344,8 +333,7 @@ object PmtilesReader {
     data class Entry(val id: Long, val offset: Long, val length: Long, val runLength: Long)
 
     /** Every tile entry in the archive, leaf directories walked, in id order. The delta applier
-     *  needs the whole set to fingerprint an archive; the mount probe only ever wants one tile and
-     *  uses [entryFor], which stops as soon as it finds it. */
+     *  needs the whole set to fingerprint an archive; tile lookups use the sparse index instead. */
     fun entries(file: File): List<Entry>? {
         val h = header(file) ?: return null
         return entriesAt(file, h.rootOffset, h.rootLength, h.leafOffset, h.internalCompression)
@@ -354,18 +342,21 @@ object PmtilesReader {
     /** The same walk against a directory the header does not point at yet. The delta applier uses
      *  it to fingerprint what a patch WOULD produce before it commits the header to it. */
     fun entriesAt(file: File, rootOffset: Long, rootLength: Long, leafOffset: Long, compression: Int): List<Entry>? = runCatching {
-        val h = Triple(rootOffset, rootLength, leafOffset)
         RandomAccessFile(file, "r").use { f ->
             val out = ArrayList<Entry>()
             val stack = ArrayDeque<Pair<Long, Long>>()
-            stack.addLast(h.first to h.second)
+            stack.addLast(rootOffset to rootLength)
             var pages = 0
             while (stack.isNotEmpty()) {
                 if (pages++ > 8192) return@runCatching null // a malformed archive must not spin forever
                 val (off, len) = stack.removeLast()
-                val dir = readDirectory(f, off, len, compression) ?: return@runCatching null
-                for (e in dir) {
-                    if (e.runLength == 0L) stack.addLast(h.third + e.offset to e.length) else out.add(e)
+                if (len !in 1..MAX_DIRECTORY_BYTES) return@runCatching null
+                val raw = ByteArray(len.toInt())
+                f.seek(off)
+                f.readFully(raw)
+                val dir = decodeDirectory(raw, compression) ?: return@runCatching null
+                dir.walk(0) { id, _, offset, length, run ->
+                    if (run == 0L) stack.addLast(leafOffset + offset to length) else out.add(Entry(id, offset, length, run))
                 }
             }
             out.sortBy { it.id }
@@ -373,56 +364,93 @@ object PmtilesReader {
         }
     }.getOrNull()
 
-    private fun find(entries: List<Entry>, want: Long): Entry? {
-        var lo = 0
-        var hi = entries.size - 1
-        var best: Entry? = null
-        while (lo <= hi) {
-            val mid = (lo + hi) / 2
-            val e = entries[mid]
-            if (e.id <= want) { best = e; lo = mid + 1 } else hi = mid - 1
+    private const val MAX_DIRECTORY_BYTES = 64L * 1024 * 1024
+    private const val BLOCK = 128
+
+    // A patched region can put several hundred thousand tiles in one directory. Keep the
+    // four varint columns and a starting point per block instead of an object for each tile.
+    private class Directory(private val bytes: ByteArray, private val n: Int, start: Int) {
+        private class Block(val id: Long, val end: Long, val ids: Int, val runs: Int, val lengths: Int, val offsets: Int)
+        private val blocks: List<Block>
+        val cost get() = bytes.size + blocks.size * 48
+
+        init {
+            val ids = Varints(bytes, start)
+            fun after(column: Varints) = Varints(bytes, column.position()).apply { repeat(n) { next() } }
+            val runs = after(ids)
+            val lengths = after(runs)
+            val offsets = after(lengths)
+            var id = ids.next()
+            var end = 0L
+            blocks = List((n + BLOCK - 1) / BLOCK) { block ->
+                val b = Block(id, end, ids.position(), runs.position(), lengths.position(), offsets.position())
+                if ((block + 1) * BLOCK < n) repeat(BLOCK) {
+                    id += ids.next()
+                    runs.next()
+                    val length = lengths.next()
+                    end = offset(offsets.next(), end) + length
+                }
+                b
+            }
         }
-        val e = best ?: return null
-        // A run covers [id, id + runLength); a leaf pointer (runLength 0) covers everything from
-        // its id up to the next entry, which is why it is returned without a range test.
-        if (e.runLength == 0L) return e
-        return if (want < e.id + e.runLength) e else null
+
+        // Zero stores a tile immediately after its predecessor. Other offsets are one-based.
+        private fun offset(value: Long, end: Long) = if (value == 0L) end else value - 1
+
+        inline fun walk(block: Int, visit: (Long, Long, Long, Long, Long) -> Unit) {
+            val b = blocks[block]
+            val ids = Varints(bytes, b.ids)
+            val runs = Varints(bytes, b.runs)
+            val lengths = Varints(bytes, b.lengths)
+            val offsets = Varints(bytes, b.offsets)
+            var id = b.id
+            var end = b.end
+            for (i in block * BLOCK until n) {
+                val length = lengths.next()
+                val at = offset(offsets.next(), end)
+                val next = if (i + 1 < n) id + ids.next() else Long.MAX_VALUE
+                visit(id, next, at, length, runs.next())
+                end = at + length
+                id = next
+            }
+        }
+
+        fun find(want: Long): Entry? {
+            val found = blocks.binarySearch { it.id.compareTo(want) }
+            val block = if (found >= 0) found else -found - 2
+            if (block < 0) return null
+            walk(block) { id, next, at, length, run ->
+                // A leaf pointer covers every id up to the next entry.
+                if (want < next) return if (run == 0L || want - id < run) Entry(id, at, length, run) else null
+            }
+            return null
+        }
     }
 
-    private fun readDirectory(f: RandomAccessFile, offset: Long, length: Long, compression: Int): List<Entry>? {
-        if (length <= 0 || length > 64L * 1024 * 1024) return null
-        val raw = ByteArray(length.toInt())
-        f.seek(offset)
-        f.readFully(raw)
-        return decodeDirectory(raw, compression)
-    }
-
-    private fun decodeDirectory(raw: ByteArray, compression: Int): List<Entry>? {
+    private fun decodeDirectory(raw: ByteArray, compression: Int): Directory? {
         val bytes = when (compression) {
             COMPRESSION_NONE -> raw
-            COMPRESSION_GZIP -> GZIPInputStream(raw.inputStream()).use { it.readBytes() }
+            COMPRESSION_GZIP -> {
+                // The gzip trailer gives the size. Inflate straight into the final buffer.
+                if (raw.size < 18) return null
+                val size = java.nio.ByteBuffer.wrap(raw, raw.size - 4, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
+                if (size !in 1..MAX_DIRECTORY_BYTES) return null
+                java.io.DataInputStream(GZIPInputStream(raw.inputStream())).use { input ->
+                    ByteArray(size).also {
+                        input.readFully(it)
+                        if (input.read() != -1) return null
+                    }
+                }
+            }
             else -> return null
         }
         val r = Varints(bytes)
-        val n = r.next().toInt()
-        if (n <= 0 || n > 4_000_000) return null
-        val ids = LongArray(n)
-        var last = 0L
-        for (i in 0 until n) { last += r.next(); ids[i] = last }
-        val runs = LongArray(n) { r.next() }
-        val lengths = LongArray(n) { r.next() }
-        val offsets = LongArray(n)
-        for (i in 0 until n) {
-            val v = r.next()
-            // 0 means "directly after the previous entry", which is how a clustered archive avoids
-            // writing an offset per tile.
-            offsets[i] = if (v == 0L && i > 0) offsets[i - 1] + lengths[i - 1] else v - 1
-        }
-        return List(n) { Entry(ids[it], offsets[it], lengths[it], runs[it]) }
+        val n = r.next()
+        if (n !in 1..4_000_000L || n * 4 > bytes.size - r.position()) return null
+        return Directory(bytes, n.toInt(), r.position())
     }
 
-    internal class Varints(private val b: ByteArray) {
-        private var i = 0
+    internal class Varints(private val b: ByteArray, private var i: Int = 0) {
         fun hasMore() = i < b.size
         fun position() = i
         fun seek(at: Int) { i = at.coerceIn(0, b.size) }

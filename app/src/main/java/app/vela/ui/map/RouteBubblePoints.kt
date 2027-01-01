@@ -30,7 +30,17 @@ internal object RouteBubblePoints {
             val cand = sample(poly, 60).let { c -> if (c.size > 10) c.subList(c.size / 10, c.size - c.size / 10) else c }
             val others = coarse.filterIndexed { j, _ -> j != i }.flatten()
             if (others.isEmpty()) return@mapIndexed poly[poly.size / 2].also { placed += it }
-            val scored = cand.map { p -> p to others.minOf { distM(p, it) } }.sortedByDescending { it.second }
+            // Some 90,000 distances on the main thread: one scale a point, and roots only of the answers.
+            val scored = cand.map { p ->
+                val kx = 111_320.0 * kotlin.math.cos(Math.toRadians(p.lat))
+                var best = Double.MAX_VALUE
+                for (q in others) {
+                    val dy = (p.lat - q.lat) * 111_320.0; val dx = (p.lng - q.lng) * kx
+                    val d = dx * dx + dy * dy
+                    if (d < best) best = d
+                }
+                p to kotlin.math.sqrt(best)
+            }.sortedByDescending { it.second }
             val own = scored.filter { it.second >= ownM }.map { it.first }
             val pool = own.ifEmpty { scored.map { it.first } }
             val at = GAP_STEPS.firstNotNullOfOrNull { f -> pool.firstOrNull { p -> placed.none { distM(p, it) < minGap * f } } } ?: pool.first()

@@ -24,6 +24,7 @@ object RoadNameTileSource {
     // Short: a tile is tens of kilobytes, and the route is waiting on this with a deadline of its own.
     private val http = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(4, TimeUnit.SECONDS)
+        .eventListenerFactory(app.vela.core.net.NetTimes)
         .build()
     @Volatile private var template: String? = null
     @Volatile private var templateAt = 0L
@@ -58,7 +59,8 @@ object RoadNameTileSource {
         })
     }
 
-    private suspend fun template(): String? {
+    /** The address the tile host serves its newest map at, with `{z}`, `{x}` and `{y}`. */
+    internal suspend fun template(): String? {
         val now = System.currentTimeMillis()
         template?.let { if (now - templateAt < TEMPLATE_TTL_MS) return it }
         val t = get(TILEJSON)?.let { runCatching { JSONObject(String(it)).getJSONArray("tiles").getString(0) }.getOrNull() }

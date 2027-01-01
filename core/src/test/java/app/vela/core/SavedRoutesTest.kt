@@ -3,6 +3,7 @@ package app.vela.core
 import app.vela.core.model.LatLng
 import app.vela.core.model.SavedRoute
 import app.vela.core.model.TravelMode
+import app.vela.core.model.distanceTo
 import app.vela.core.nav.SavedRoutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +32,35 @@ class SavedRoutesTest {
         assertTrue(SavedRoutes.viasAgainst(fastest, fastest).isEmpty())
         assertTrue(SavedRoutes.sameWay(fastest, fastest))
         assertFalse(SavedRoutes.sameWay(saved, fastest))
+    }
+
+    /** The way [SavedRoutes.sameWay] looks near the last hit first says what a scan of the whole line says. */
+    @Test fun sameWayIsAScanOfTheWholeLine() {
+        fun scan(a: List<LatLng>, b: List<LatLng>): Boolean = a.indices.drop(1).all { i ->
+            val n = maxOf(1, (a[i - 1].distanceTo(a[i]) / 25.0).toInt())
+            (0..n).all { s ->
+                val q = LatLng(a[i - 1].lat + (a[i].lat - a[i - 1].lat) * s / n, a[i - 1].lng + (a[i].lng - a[i - 1].lng) * s / n)
+                val kx = 111_320.0 * Math.cos(Math.toRadians(q.lat))
+                (1 until b.size).any { k ->
+                    val ax = (b[k - 1].lng - q.lng) * kx; val ay = (b[k - 1].lat - q.lat) * 110_540.0
+                    val dx = (b[k].lng - b[k - 1].lng) * kx; val dy = (b[k].lat - b[k - 1].lat) * 110_540.0
+                    val l = dx * dx + dy * dy
+                    val t = if (l == 0.0) 0.0 else (-(ax * dx + ay * dy) / l).coerceIn(0.0, 1.0)
+                    Math.hypot(ax + dx * t, ay + dy * t) <= SavedRoutes.OFF_M
+                }
+            }
+        }
+        val lines = java.io.File(javaClass.getResource("/google_lines")!!.toURI()).listFiles()!!.filter { it.extension == "txt" }.sortedBy { it.name }
+            .map { app.vela.core.data.google.PolylineCodec.decode(it.readText().trim()) }.filter { it.size in 100..2_000 }.take(12)
+        for (line in lines) {
+            // Shifted 20 m: the same way. Shifted 90 m, or without its middle: not.
+            val near = line.map { LatLng(it.lat + 0.00018, it.lng) }
+            val far = line.map { LatLng(it.lat + 0.0008, it.lng + 0.0008) }
+            val cut = line.filterIndexed { i, _ -> i < line.size / 3 || i > line.size * 2 / 3 }
+            for ((a, b) in listOf(near to line, line to near, far to line, line to cut, line.reversed() to line, line.take(line.size / 2) to line))
+                assertEquals(scan(a, b), SavedRoutes.sameWay(a, b))
+            assertTrue(SavedRoutes.sameWay(near, line))
+        }
     }
 
     @Test fun aLongDifferentStretchGetsMoreThanOneVia() {

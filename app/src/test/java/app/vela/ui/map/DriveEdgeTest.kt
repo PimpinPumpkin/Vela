@@ -34,4 +34,11 @@ class DriveEdgeTest {
         val next = offered.copy(navigating = false).acrossDriveEdge(started = true, ended = false)
         assertNull(next.navTapCandidate)
     }
+
+    @Test fun `a stop search goes with its drive`() {
+        val searching = MapUiState(navigating = true, stopFinder = StopFinder(query = "Gas station"))
+        assertNull(searching.acrossDriveEdge(started = false, ended = true).stopFinder)
+        assertNull(searching.acrossDriveEdge(started = true, ended = false).stopFinder)
+        assertEquals(searching, searching.acrossDriveEdge(started = false, ended = false))
+    }
 }

@@ -259,11 +259,11 @@ class GoogleMapsDataSource @Inject constructor(
         SearchResult(query, (ranked + nearby).distinctBy { it.id })
     }
 
-    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?): SearchResult = io {
+    override suspend fun search(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, early: ((SearchResult) -> Unit)?): SearchResult = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io searchOpen(query, near, rankFrom)
         SearchRefusal.check()
         session.ensure()
-        searchGoogle(query, near, spanMeters, rankFrom, lang, town = null)
+        searchGoogle(query, near, spanMeters, rankFrom, lang, town = null, early = early)
     }
 
     /** A town a search runs over: what is wanted in it ("pizza" of "pizza near sacramento") and
@@ -300,7 +300,7 @@ class GoogleMapsDataSource @Inject constructor(
     }
 
     /** [search] with Google on. [town] set: the search runs over that town (a trailing town). */
-    private suspend fun searchGoogle(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, town: Town?): SearchResult {
+    private suspend fun searchGoogle(query: String, near: LatLng?, spanMeters: Double?, rankFrom: LatLng?, lang: String?, town: Town?, early: ((SearchResult) -> Unit)?): SearchResult {
         // Results are viewport-driven, so a location is required; callers
         // normally pass the user's location, with a fallback for the rare null.
         val cal = calibration.current()
@@ -348,7 +348,7 @@ class GoogleMapsDataSource @Inject constructor(
         // after a single place Google picked, which is its own reading of the words.
         if (there == null && named == null && !focused && app.vela.core.search.TrailingTown.on(cal)) {
             trailingTown(query, pageOne.second, near, spanMeters, rankFrom, cal, lang)?.let {
-                return searchGoogle(query, near, spanMeters, rankFrom, lang, it)
+                return searchGoogle(query, near, spanMeters, rankFrom, lang, it, early)
             }
         }
         val (nearby, first) = pageOne.let { (n, f) ->
@@ -366,6 +366,11 @@ class GoogleMapsDataSource @Inject constructor(
             focusPlace = null
             n to branchesOf(query, focus, f, viewport, span, rankAt, cal, lang, stripped)
         }
+        // A chain's own branches lead on the first page as well as in the complete list.
+        fun ordered(rows: List<Place>): List<Place> {
+            val listed = rows.distinctBy(::placeKey)
+            return if (byName) listed else app.vela.core.search.BrandFirst.order(what, listed, cal)
+        }
         // PAGINATE like the Google app: a page is !7iN results (20 today) and a FULL first page
         // means the viewport holds more. Google's keyless web ranking is prominence-heavy over
         // the whole box, so a modest place sitting right next to the user ranks 21-60 for a
@@ -377,6 +382,10 @@ class GoogleMapsDataSource @Inject constructor(
         // template without a !7i token skips pagination rather than guessing.
         val pageSize = SearchPb.pageSize(cal.searchPb)
         val more = if (pageSize != null && first.size >= pageSize - 2) {
+            if (early != null && !focused && app.vela.core.search.SearchKind.early(cal)) {
+                val start = CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(ordered(if (byName) first else nearby + first)))
+                early(SearchResult(query, start, nameOrder = byName))
+            }
             kotlinx.coroutines.coroutineScope {
                 val p2 = async { runCatching { page(pageSize) }.getOrDefault(emptyList()) }
                 val p3 = async { runCatching { page(pageSize * 2) }.getOrDefault(emptyList()) }
@@ -384,10 +393,7 @@ class GoogleMapsDataSource @Inject constructor(
             }
         } else emptyList()
         // The nearby page leads a kind of place; after a name, its rows follow Google's pages.
-        val listed = (if (byName) first + more + nearby else nearby + first + more).distinctBy(::placeKey)
-        // Google pads a chain's list with other places of its kind, and by distance the café next
-        // door led "starbucks" (BrandFirst).
-        val places = if (byName) listed else app.vela.core.search.BrandFirst.order(what, listed, cal)
+        val places = ordered(if (byName) first + more + nearby else nearby + first + more)
         // A misspelled name ("nepture oyster") can come back with no place and the query as Google
         // read it ("neptune oyster"), which Google's site then searches. Once, with the same window.
         corrected?.takeIf { places.isEmpty() && first.isEmpty() && unlocated.isEmpty() }?.let { fixed ->
@@ -407,7 +413,16 @@ class GoogleMapsDataSource @Inject constructor(
             )
         }
         unlocated.forEach(app.vela.core.search.UnlocatedPlaces::note)
-        return SearchResult(query, CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places)), focus = focusPlace, strippedFocus = stripped, nameOrder = byName, unlocated = unlocated)
+        val refined = CategoryFilter.applyIfEnabled(jsTransforms.refineSearch(places))
+        return SearchResult(
+            query,
+            refined,
+            focus = focusPlace,
+            strippedFocus = stripped,
+            focusedSingle = focused && refined.size == 1,
+            nameOrder = byName,
+            unlocated = unlocated,
+        )
     }
 
     /** Google answers a business NAME with one focused branch wherever the map is, and lists only
@@ -566,7 +581,7 @@ class GoogleMapsDataSource @Inject constructor(
             "school", "park",
         )
         // LOW-RAM: the fan-out is the app's single largest allocation burst. Each term buffers a
-        // full response String, a stripped copy, and a JsonElement DOM (GoogleResponse.parse), and
+        // full response String, a scan buffer, and a JsonElement DOM (GoogleResponse.parse), and
         // 15 of those run 4-at-a-time per pan - the documented ~180 MB/12 s churn. Constrained
         // devices fetch an 8-term subset instead (ported from vela-dpad, 2026-07-23).
         //
@@ -888,7 +903,7 @@ class GoogleMapsDataSource @Inject constructor(
             // live reply, 2026-09-23). A template of another shape gets no paging rather than a
             // malformed request.
             inner = runCatching {
-                val root = kotlinx.serialization.json.Json.parseToJsonElement(inner).jsonArray
+                val root = app.vela.core.util.PlainJson.parse(inner).jsonArray
                 val paging = root[4].jsonArray[2].jsonArray
                 val newPaging = kotlinx.serialization.json.JsonArray(paging.toMutableList().also { it[2] = JsonPrimitive(pageToken) })
                 val new4 = kotlinx.serialization.json.JsonArray(root[4].jsonArray.toMutableList().also { it[2] = newPaging })
@@ -901,7 +916,11 @@ class GoogleMapsDataSource @Inject constructor(
             .getOrNull()
     }
 
-    override suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = io {
+    override suspend fun menuGallery(featureId: String, dishes: Boolean) = gallery(featureId, dishes)
+
+    override suspend fun placePhotos(featureId: String) = gallery(featureId, null)
+
+    private suspend fun gallery(featureId: String, dishes: Boolean?): List<app.vela.core.model.Photo> = io {
         if (app.vela.core.data.NoGoogle.enabled) return@io emptyList()
         // batchexecute `hspqX` (/MapsPhotoService.ListEntityPhotos) — a keyless POST
         // (no `at` token, just the warmed session cookies). The feature id goes in
@@ -913,9 +932,14 @@ class GoogleMapsDataSource @Inject constructor(
         val cal = calibration.current()
         val inner = cal.photosProto.replace("{FID}", featureId).replace("{COUNT}", PHOTO_COUNT.toString())
             .replace("[1200,1000]", "[${BrowserViewport.width},${BrowserViewport.height}]") // this install's window, not one shared size
-        // JsonPrimitive(...).toString() = the proto as a properly-escaped JSON string literal.
-        val freq = "[[[\"hspqX\",${JsonPrimitive(inner)},null,\"generic\"]]]"
-        runCatching { PhotosParser.parse(post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)) }.getOrDefault(emptyList())
+        val request = if (dishes == null) inner else runCatching {
+            PhotosParser.menuRequest(inner, dishes)
+        }.getOrNull() ?: return@io emptyList()
+        val freq = "[[[\"hspqX\",${JsonPrimitive(request)},null,\"generic\"]]]"
+        runCatching {
+            val raw = post(RequestShape.batchUrl(cal.photosEndpoint).localized(), "f.req=${freq.enc()}&", aged = true)
+            if (dishes == null) PhotosParser.parse(raw) else PhotosParser.parseMenu(raw, dishes)
+        }.getOrDefault(emptyList())
     }
 
     /** The last settled answers of [streetView] by point and street (a reopened place, or its sheet
@@ -1030,6 +1054,7 @@ class GoogleMapsDataSource @Inject constructor(
         behind: List<LatLng>,
         turnRound: app.vela.core.data.TurnRoundVerdict?,
         googleSaid: MutableList<Route>?,
+        early: ((List<Route>) -> Unit)?,
     ): List<Route> {
         // A GPX track being ridden answers bicycle trips to its end, reroutes included (TrackRide).
         if (mode == TravelMode.BICYCLE) app.vela.core.data.TrackRide.routeFor(http, destination, waypoints)?.let { return it }
@@ -1041,11 +1066,20 @@ class GoogleMapsDataSource @Inject constructor(
         if (!app.vela.core.data.LowDataMode.enabled) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             runCatching { app.vela.core.data.naming.RoadNameTiles.roadsAlong(listOf(destination)) }
         }
-        val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound, googleSaid)
+        val laps = Laps()
+        val shown = early?.takeIf { !urgent && budgetMs == null && DirectionsDials.earlyRoute() }?.let { show ->
+            { found: List<Route> ->
+                val offer = earlyRoutes(found)
+                if (offer.isNotEmpty()) { app.vela.core.nav.DrawnLines.warm(offer); laps.note("shown"); show(offer) }
+            }
+        }
+        val routes = directionsPlain(origin, destination, mode, waypoints, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg, budgetMs, behind, turnRound, googleSaid, laps, shown)
         // Off the caller's thread (the view model calls from Main): the tiles' protobuf is
         // decoded here. Every route at once, so a tile host that does not answer costs one wait.
-        return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(onLine(r), urgent)) } }.awaitAll() } }.also { rs ->
+        return io { coroutineScope { routes.map { r -> async { app.vela.core.nav.Heading.bareDeparture(withLotTurn(onLine(r), urgent)).also { app.vela.core.nav.DrawnLines.of(it) } } }.awaitAll() } }.also { rs ->
+            laps.lap("last turn")
             runCatching {
+                android.util.Log.i("VelaDirections", "waited: $laps")
                 android.util.Log.i("VelaDirections", "ends: ${rs.joinToString { "${it.source} ${it.polyline.lastOrNull()?.distanceTo(destination)?.toInt()} m" }} from the pin")
             }
         }
@@ -1072,6 +1106,31 @@ class GoogleMapsDataSource @Inject constructor(
         }
         raw.map { app.vela.core.nav.Heading.bareDeparture(onLine(it)) }
     }
+
+    /** Where a fetch's time went, for its log line: how long each step kept the next one waiting. */
+    internal class Laps(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+        private val t0 = now()
+        private var last = t0
+        private val said = StringBuilder()
+
+        fun lap(step: String, note: String = "") {
+            val t = now()
+            if (said.isNotEmpty()) said.append(", ")
+            said.append(step).append(' ').append(t - last).append(note)
+            last = t
+        }
+
+        /** Something that happened on the way, by its time since the start, from any thread. */
+        @Volatile private var noted = ""
+        fun note(what: String) { noted = ", $what at ${now() - t0}" }
+
+        override fun toString() = "$said, ${last - t0} ms in all$noted"
+    }
+
+    /** Match the final list's order and deduplication while turns are still being named. */
+    private fun earlyRoutes(found: List<Route>): List<Route> =
+        dedupeRoutes(found.filter { it.polyline.size >= 5 }.sortedBy { it.durationInTrafficSeconds ?: it.durationSeconds })
+            .take(MAX_ROUTES).map { it.copy(provisional = true, early = true, source = if (it.source == RouteSource.OSRM) it.source else RouteSource.GOOGLE_PROVISIONAL) }
 
     /** The routers' answers for one fetch as trip lines ([app.vela.core.diag.TripLines]): a `K`
      *  summary and an `RC` line per route. [googleMs] is -1 when Google was not back in time.
@@ -1140,6 +1199,8 @@ class GoogleMapsDataSource @Inject constructor(
         behind: List<LatLng> = emptyList(),
         turnRound: app.vela.core.data.TurnRoundVerdict? = null,
         googleSaid: MutableList<Route>? = null,
+        laps: Laps = Laps(),
+        early: ((List<Route>) -> Unit)? = null,
     ): List<Route> = io {
         // Mid-drive reroutes are URGENT: one shot per source, no divergence snap, no alternates
         // polish. The retry ladders below (3x OSRM + 3x Google with backoff) are right for a
@@ -1188,6 +1249,13 @@ class GoogleMapsDataSource @Inject constructor(
         if (mode == TravelMode.WALK && waypoints.isEmpty()) {
             walkRoutes(origin, destination, tries, osrmTryMs, osrmBudget, onOsrmFail, urgent)?.let { return@io it }
         }
+        // A preview must respect the same avoidances as the final route.
+        val hasAvoids = avoidTolls || avoidHighways || avoidFerries
+        val avoidWanted = hasAvoids && mode == TravelMode.DRIVE
+        fun canPreviewGoogle() = mode == TravelMode.DRIVE &&
+            (waypoints.isEmpty() || DirectionsDials.stopsGoogleLine()) &&
+            (!hasAvoids || DirectionsPb.avoidSupported(calibration.current().directionsPb))
+
         // Multi-stop (issue #600): Google is asked for the trip THROUGH the stops
         // (DirectionsPb.withWaypoints) and the open router is routed through them too. A drive
         // whose Google reply passes every stop follows Google's line leg by leg, built the way a
@@ -1224,6 +1292,9 @@ class GoogleMapsDataSource @Inject constructor(
                 val gD = if (bounded || phoneFirst) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
                     googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
                 } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries, waypoints).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
+                if (early != null && canPreviewGoogle()) launch {
+                    runCatching { gD.await() }.getOrNull()?.firstOrNull()?.takeIf { it.polyline.size >= 5 && RouteGeometry.stopsOnLine(it.polyline, waypoints) }?.let { early(listOf(it)) }
+                }
                 // PHONE FIRST for a trip with stops: the legs chained on the downloaded region.
                 val phoneD = if (phoneFirst) {
                     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
@@ -1323,7 +1394,6 @@ class GoogleMapsDataSource @Inject constructor(
                 }
                 // What each router said, into the recorded drive, as the single-destination path does.
                 if (mode == TravelMode.DRIVE) recordAnswers(answerStage, listOfNotNull(via), viaTookMs, listOfNotNull(g), listOfNotNull(gStops), gTookMs.get(), departBearingDeg, stopsBack.takeIf { stopsJudged }, turnsNow)
-                val avoidWantedHere = (avoidTolls || avoidHighways || avoidFerries) && mode == TravelMode.DRIVE
                 var divergentStops = false
                 var snapKeptStops = false
                 var honoredByGoogle = false
@@ -1336,7 +1406,7 @@ class GoogleMapsDataSource @Inject constructor(
                     via != null && gStops != null -> {
                         divergentStops = offGoogle(via, gStops)
                         var snapped: Route? = null
-                        if (divergentStops && (!urgent || avoidWantedHere)) {
+                        if (divergentStops && (!urgent || avoidWanted)) {
                             val pts = RouteGeometry.sampleViasThrough(gStops.polyline, waypoints)
                             if (pts != null) {
                                 val all = listOf(origin) + pts + app.vela.core.data.DestinationPlaces.routeEnd(gStops.polyline, destination)
@@ -1362,14 +1432,14 @@ class GoogleMapsDataSource @Inject constructor(
                         }
                         val gEta = gStops.durationInTrafficSeconds ?: gStops.durationSeconds
                         snapKeptStops = snapped != null &&
-                            (avoidWantedHere || gEta <= via.durationSeconds * (cal ?: 1.0) * SNAP_ETA_MARGIN)
+                            (avoidWanted || gEta <= via.durationSeconds * (cal ?: 1.0) * SNAP_ETA_MARGIN)
                         when {
                             !divergentStops -> { honoredByGoogle = true; listOf(applyTraffic(via, gStops, freeFlowCal = cal)) }
                             snapKeptStops -> { honoredByGoogle = true; listOf(applyTraffic(snapped!!, gStops, freeFlowCal = cal)) }
                             // Avoid on and the open router could not be led along Google's avoiding
                             // course: Google's own (abbreviated) route through the stops beats a
                             // plain one that ignores the avoid, the single-destination rule.
-                            avoidWantedHere -> { honoredByGoogle = true; listOf(gStops.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)) }
+                            avoidWanted -> { honoredByGoogle = true; listOf(gStops.copy(abbreviatedSteps = true, source = RouteSource.GOOGLE_ABBREVIATED)) }
                             // Google's detour was not worth it: the open route, its speed rebased on
                             // Google's through-the-stops time, spans transferred where the roads overlap.
                             else -> listOf(applyTraffic(via, gStops, freeFlowCal = speedCal(via, gStops)))
@@ -1387,14 +1457,14 @@ class GoogleMapsDataSource @Inject constructor(
                 }
                 // The open router cannot exclude; only a result that left Google's avoiding course
                 // (or never had one) gets the note.
-                if (avoidWantedHere && via != null && !honoredByGoogle) {
+                if (avoidWanted && via != null && !honoredByGoogle) {
                     result = result.map { it.copy(avoidNotHonored = true) }
                 }
                 // A reroute's open route through the stops in place of Google's line stands in for it
                 // (Route.standIn), as on a trip without stops: Google was not back in time, or its
                 // line through the stops was not built in time. One taken because Google's turned
                 // the car round is not, unless it loops.
-                if (bounded && mode == TravelMode.DRIVE && !avoidWantedHere && via != null && result.firstOrNull()?.polyline === via.polyline &&
+                if (bounded && mode == TravelMode.DRIVE && !avoidWanted && via != null && result.firstOrNull()?.polyline === via.polyline &&
                     app.vela.core.nav.RouteHeal.reroutesStandIn(
                         via, googleBack = g != null,
                         googleElsewhere = gStops != null && onGoogleLine == null && DirectionsDials.stopsGoogleLine(),
@@ -1406,7 +1476,7 @@ class GoogleMapsDataSource @Inject constructor(
                 if (mode == TravelMode.DRIVE && via != null && result.firstOrNull()?.polyline === via.polyline) {
                     offTrackRoute(via, listOf(origin) + waypoints + openEnd, avoidTolls, avoidHighways, avoidFerries, urgent, departBearingDeg)?.let { other ->
                         val timed = applyTraffic(other, g, freeFlowCal = speedCal(other, g), withSpans = false).copy(standIn = result.firstOrNull()?.standIn == true)
-                        result = listOf(if (avoidWantedHere && !honoredByGoogle) timed.copy(avoidNotHonored = true) else timed)
+                        result = listOf(if (avoidWanted && !honoredByGoogle) timed.copy(avoidNotHonored = true) else timed)
                     }
                 }
                 val line = "$mode multi-stop ×${waypoints.size} → via=${via != null} onDevice=${onDevice != null} " +
@@ -1474,6 +1544,9 @@ class GoogleMapsDataSource @Inject constructor(
             val googleD = if (bounded || phoneFirst) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
                 googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) }
             } else async { googleDirectionsRetried(origin, destination, mode, googleTries, avoidTolls, avoidHighways, avoidFerries).also { gTookMs.set(budget.elapsedMs() - gAskedMs) } }
+            if (early != null && canPreviewGoogle()) launch {
+                runCatching { googleD.await() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let(early)
+            }
             // PHONE FIRST: an urgent reroute over a downloaded region computes the on-device route
             // in parallel and takes it when the open router is not back inside the short wait.
             val phoneD = if (phoneFirst) {
@@ -1515,13 +1588,15 @@ class GoogleMapsDataSource @Inject constructor(
             // own line are asked for here and read once the routes are built (after this block), so
             // the request runs beside Google's and the stretch matching instead of ahead of them.
             val openTookMs = budget.elapsedMs()
+            laps.lap("open router")
+            // Without Google the open router's own line is the answer.
+            if (early != null && !googleAsked(mode) && !hasAvoids) openRaw.takeIf { it.isNotEmpty() }?.let(early)
             openLine = openRaw.firstOrNull()?.polyline
             openEdgesD = if (mode == TravelMode.DRIVE && openRaw.firstOrNull()?.source == RouteSource.OSRM)
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async {
                     // A reply in a shape the parser does not know is no answer, not a failed route.
                     runCatching { app.vela.core.data.ValhallaRouter.edges(http, openRaw.first().polyline, timeoutMs = if (urgent) 1_000 else 2_500) }.getOrNull()
                 } else null
-            val avoidWanted = (avoidTolls || avoidHighways || avoidFerries) && mode == TravelMode.DRIVE
             if (bounded && openRaw.isEmpty()) {
                 // Bounded + open router empty or hung (issue #557): (a) Google's route from this
                 // same fetch if it is already back, (b) the downloaded region, (c) nothing. Google
@@ -1586,6 +1661,7 @@ class GoogleMapsDataSource @Inject constructor(
                 else -> googleD.await()
             }
             googleSaid?.addAll(googleAll)
+            laps.lap("google", " (asked ${gTookMs.get()})")
             // A REROUTE GOES THE WAY THE CAR IS GOING. Google's request has no heading, so from a
             // car that has just passed a turn its route often starts back the way the car came,
             // and since the driven line is Google's wherever it differs, the reroute said "turn
@@ -1722,6 +1798,7 @@ class GoogleMapsDataSource @Inject constructor(
                     )
                 } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { null }
             } else null
+            laps.lap("turn check")
             val gHyb = banCheck?.first ?: gTop
             banCheck?.second?.let { o -> runCatching { android.util.Log.i("VelaDirections", "turn bans: ${o.banned} of ${o.candidates} asked (${o.known} known), ${o.spliced} replaced (+${o.extraM.toInt()} m), ${o.kept.size} kept and marked" + (if (o.late) ", routers late" else "")) } }
             // Google's own exits and turns go in too: one the open route has no step for gets a
@@ -1742,6 +1819,7 @@ class GoogleMapsDataSource @Inject constructor(
                 },
                 bans = banCheck?.second, statedM = gTop?.distanceMeters,
             ) else null
+            laps.lap("steps")
             val hybridStretches = built?.stretches.orEmpty()
             val hybrid = built?.route
             val stretchSource = intArrayOf(built?.matched ?: 0, built?.tiled ?: 0, built?.bare ?: 0)
@@ -1916,6 +1994,7 @@ class GoogleMapsDataSource @Inject constructor(
                 dedupeRoutes(if (keepsLead) RouteGeometry.leadFirst(sorted, primary.first(), turnRank) else sorted).take(MAX_ROUTES)
             }
         }
+        laps.lap("choice")
         // The open router's turn names, checked against the road pieces under its line: a turn
         // whose street is not the one the line is on right after it is renamed or goes out bare
         // (ValhallaRouter.recheck). Only the route on that very line; the hybrid's carried-over
@@ -1950,6 +2029,7 @@ class GoogleMapsDataSource @Inject constructor(
                 runCatching { android.util.Log.i("VelaDirections", "open names: kept ${tally[0]} renamed ${tally[1]} bare ${tally[2]} unplaced ${tally[3]}, waited ${System.currentTimeMillis() - t0} ms more") }
             }
         } ?: fetched
+        laps.lap("names")
         if ((avoidTolls || avoidHighways || avoidFerries) && mode == TravelMode.DRIVE && !avoidHonored) {
             planned.map { it.copy(avoidNotHonored = true) }
         } else planned
@@ -2515,7 +2595,8 @@ class GoogleMapsDataSource @Inject constructor(
         if (a.polyline.size < 2 || b.polyline.size < 2) return false
         return (1..4).all { k ->
             val p = b.polyline[(b.polyline.size * k / 5).coerceIn(0, b.polyline.size - 1)]
-            a.polyline.minOf { p.distanceTo(it) } < 150.0
+            // Farther off by latitude alone needs no distance.
+            a.polyline.any { kotlin.math.abs(it.lat - p.lat) < SAME_WAY_LAT_DEG && p.distanceTo(it) < 150.0 }
         }
     }
 
@@ -2690,7 +2771,7 @@ class GoogleMapsDataSource @Inject constructor(
      *  else Google's abbreviated steps so nav still works. */
     override suspend fun nameRoute(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?, urgent: Boolean): Route {
         val named = nameRoutePlain(route, origin, destination, mode, avoidTolls, avoidHighways, avoidFerries, departBearingDeg, urgent)
-        return if (mode == TravelMode.DRIVE) io { withLotTurn(onLine(named), urgent) } else named
+        return io { (if (mode == TravelMode.DRIVE) withLotTurn(onLine(named), urgent) else named).also { app.vela.core.nav.DrawnLines.of(it) } }
     }
 
     private suspend fun nameRoutePlain(route: Route, origin: LatLng, destination: LatLng, mode: TravelMode, avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean, departBearingDeg: Double?, urgent: Boolean): Route = io {
@@ -2800,6 +2881,19 @@ class GoogleMapsDataSource @Inject constructor(
             durationSeconds = g.durationSeconds,
             durationInTrafficSeconds = g.durationInTrafficSeconds,
         )
+    }
+
+    /** Is Google asked for a [mode] route at all, as the settings stand? */
+    private fun googleAsked(mode: TravelMode): Boolean =
+        !app.vela.core.data.NoGoogle.enabled && app.vela.core.data.RoutingPrefs.googleTraffic && mode != TravelMode.WALK
+
+    override suspend fun tollFreeLine(origin: LatLng, destination: LatLng, waypoints: List<LatLng>, avoidHighways: Boolean, avoidFerries: Boolean): Route? = io {
+        if (!googleAsked(TravelMode.DRIVE) || !DirectionsPb.avoidSupported(calibration.current().directionsPb)) return@io null
+        runCatching {
+            googleDirectionsRetried(origin, destination, TravelMode.DRIVE, 1, avoidTolls = true, avoidHighways = avoidHighways, avoidFerries = avoidFerries, waypoints = waypoints)
+        }.getOrDefault(emptyList()).firstOrNull()
+            ?.takeIf { it.polyline.size >= 5 && (waypoints.isEmpty() || RouteGeometry.stopsOnLine(it.polyline, waypoints)) }
+            ?.copy(provisional = true, source = RouteSource.GOOGLE_PROVISIONAL)
     }
 
     /** [googleDirections] with the same transient-blip retry the OSRM path has (routeOsrm goes
@@ -3261,6 +3355,8 @@ class GoogleMapsDataSource @Inject constructor(
          *  open routes and road pieces, a few MB on a long trip; an older answer is asked again. */
         const val ALT_BASES_KEPT = 4
         const val MAX_ROUTES = 4       // primary + up to 3 alternates in the picker
+        /** 150 m in degrees of latitude, a little over ([routesSimilar]). */
+        const val SAME_WAY_LAT_DEG = 0.00135
         // Radii (m) to probe out toward the street when the geocode is set-back from it. Two rings
         // cover the usual sidewalk+setback distance; each ring probes both perpendiculars.
         val STREET_PROBE_RADII_M = doubleArrayOf(24.0, 40.0)

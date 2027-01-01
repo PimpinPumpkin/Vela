@@ -475,15 +475,15 @@ private class LookPalette(
     val majorCasing: Color? = null,
 )
 
-// The Vela look is the palette `applyLight`, `applyDark` and `applyAmoled` paint over Liberty
+// The Vela look is the palette `applyPalette` paints over Liberty
 // (VelaMapView); the other four are the colors in OpenFreeMap's style files as served.
 private val VELA_LIGHT = LookPalette(
-    land = Color(0xFFF8F7F7), water = Color(0xFF90DAEE), park = Color(0xFFD3F8E1), building = Color(0xFFE8E9ED),
-    minor = Color(0xFFAAB9C9), major = Color(0xFF8AA4C0),
+    land = Color(0xFFF5F3F3), water = Color(0xFF90DAEE), park = Color(0xFFC3F1D5), building = Color(0xFFF0EDED),
+    minor = Color(0xFFD8E0E7), minorCasing = Color(0xFFC7D0D7), major = Color(0xFFABBCD6), majorCasing = Color(0xFF93A6C1),
 )
 private val VELA_DARK = LookPalette(
-    land = Color(0xFF162640), water = Color(0xFF000D2A), park = Color(0xFF0D3847), building = Color(0xFF1C3B69),
-    minor = Color(0xFF3D5A77), major = Color(0xFF476789),
+    land = Color(0xFF19283E), water = Color(0xFF030E2D), park = Color(0xFF124854), building = Color(0xFF21314D),
+    minor = Color(0xFF3C465E), major = Color(0xFF485773),
 )
 private val VELA_AMOLED = LookPalette(
     land = Color(0xFF000000), water = Color(0xFF04080C), park = Color(0xFF050E0A), building = Color(0xFF111418),

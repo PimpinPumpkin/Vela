@@ -1,0 +1,385 @@
+Place labels over several pictures
+
+While the view moves, a placement of all labels goes on for 1.5 ms a picture, a few layers in each. It
+used to be done in one picture. A view that stands still, a map without label fades and a
+style whose layers changed place everything at once, as before.
+
+A symbol drawable reads its attributes again only when they point elsewhere. The builder for
+collision boxes is made when they are shown.
+
+diff --git a/src/mln/gfx/symbol_drawable_data.hpp b/src/mln/gfx/symbol_drawable_data.hpp
+index c2207b374b4fe40cb49e70004cece28be49da297..726baa5266a014f21ecacbd8600b1a77098f440e 100644
+--- a/src/mln/gfx/symbol_drawable_data.hpp
++++ b/src/mln/gfx/symbol_drawable_data.hpp
+@@ -4,6 +4,7 @@
+ #include <mln/style/types.hpp>
+ #include <mln/util/tiny_unordered_map.hpp>
+ 
++#include <cstdint>
+ #include <memory>
+ 
+ namespace mln {
+@@ -39,6 +40,18 @@ struct SymbolDrawableData : public DrawableData {
+     const style::SymbolPlacementType placement;
+     const style::IconTextFitType textFit;
+     const bool isOffset;
++
++    /// What the drawable's vertex attributes were last read from
++    struct AttributeSource {
++        const void* layout = nullptr;
++        const void* dynamic = nullptr;
++        const void* opacity = nullptr;
++        const void* binders = nullptr;
++        std::size_t vertexCount = 0;
++        std::uint32_t constants = 0;
++        bool operator==(const AttributeSource&) const = default;
++    };
++    AttributeSource attributeSource;
+ };
+ 
+ using UniqueSymbolDrawableData = std::unique_ptr<SymbolDrawableData>;
+diff --git a/src/mln/renderer/layers/render_symbol_layer.cpp b/src/mln/renderer/layers/render_symbol_layer.cpp
+index a8c2bbaf65ef6bbcddb93a6cfe5618df780b28a8..e95142c45e99b4b08eeb8208e4150e74d38d62d0 100644
+--- a/src/mln/renderer/layers/render_symbol_layer.cpp
++++ b/src/mln/renderer/layers/render_symbol_layer.cpp
+@@ -357,6 +357,15 @@ void updateTileAttributes(const SymbolBucket::Buffer& buffer,
+     }
+ }
+ 
++#if !MLN_USE_SYMBOL_INSTANCING
++template <typename... Property>
++uint32_t constantMask(const SymbolPaintProperties::PossiblyEvaluated& evaluated) {
++    uint32_t mask = 0;
++    ((mask = (mask << 1) | (evaluated.get<Property>().isConstant() ? 1u : 0u)), ...);
++    return mask;
++}
++#endif
++
+ void updateTileDrawable(gfx::Drawable& drawable,
+                         const SymbolBucket& bucket,
+                         const SymbolBucket::PaintProperties& paintProps,
+@@ -382,10 +391,19 @@ void updateTileDrawable(gfx::Drawable& drawable,
+     const auto vertexCount = buffer.attributeData().elements();
+     drawable.setVertices({}, vertexCount, gfx::AttributeDataType::Short4);
+ 
+-    // TODO: detect whether anything has actually changed
+-    // See `Placement::updateBucketDynamicAttributeData`
+-
+-    if (auto& attribs = drawable.getVertexAttributes()) {
++    // The attributes point at the bucket's vectors, and a vector says itself when its values change. They
++    // are read again only when they would point elsewhere or a paint property turned constant or back.
++    const gfx::SymbolDrawableData::AttributeSource source{
++        .layout = buffer.sharedAttributeData.get(),
++        .dynamic = buffer.sharedDynamicAttributeData.get(),
++        .opacity = buffer.sharedOpacityAttributeData.get(),
++        .binders = &paintProps,
++        .vertexCount = vertexCount,
++        .constants = isText ? constantMask<TextOpacity, TextColor, TextHaloColor, TextHaloWidth, TextHaloBlur>(evaluated)
++                            : constantMask<IconOpacity, IconColor, IconHaloColor, IconHaloWidth, IconHaloBlur>(
++                                  evaluated)};
++    if (auto& attribs = drawable.getVertexAttributes(); attribs && drawData.attributeSource != source) {
++        drawData.attributeSource = source;
+         updateTileAttributes(buffer, isText, paintProps, evaluated, *attribs, nullptr);
+     }
+ #endif
+@@ -837,15 +855,9 @@ void RenderSymbolLayer::update(gfx::ShaderRegistry& shaders,
+     const bool isOffset = !layout.get<IconOffset>().isUndefined();
+ 
+     const auto currentZoom = static_cast<float>(state.getZoom());
+-    const auto layerPrefix = getID() + "/";
+-    const auto layerCollisionPrefix = getID() + "-collision/";
+-
+-    std::unique_ptr<gfx::DrawableBuilder> collisionBuilder = context.createDrawableBuilder(layerCollisionPrefix);
+-    collisionBuilder->setSubLayerIndex(0);
+-    collisionBuilder->setEnableDepth(false);
+-    collisionBuilder->setRenderPass(passes);
+-    collisionBuilder->setCullFaceMode(gfx::CullFaceMode::disabled());
+-    collisionBuilder->setColorMode(gfx::ColorMode::alphaBlended());
++    // Made when a tile needs one. Most pictures only move what is there.
++    std::string layerCollisionPrefix;
++    std::unique_ptr<gfx::DrawableBuilder> collisionBuilder;
+ 
+     StringIDSetsPair propertiesAsUniforms;
+     for (const RenderTile& tile : *renderTiles) {
+@@ -884,6 +896,15 @@ void RenderSymbolLayer::update(gfx::ShaderRegistry& shaders,
+             if (!collisionGroup) {
+                 return;
+             }
++            if (!collisionBuilder) {
++                layerCollisionPrefix = getID() + "-collision/";
++                collisionBuilder = context.createDrawableBuilder(layerCollisionPrefix);
++                collisionBuilder->setSubLayerIndex(0);
++                collisionBuilder->setEnableDepth(false);
++                collisionBuilder->setRenderPass(passes);
++                collisionBuilder->setCullFaceMode(gfx::CullFaceMode::disabled());
++                collisionBuilder->setColorMode(gfx::ColorMode::alphaBlended());
++            }
+ 
+             const auto& bucketLayout = *bucket.layout;
+             const auto values = isText ? textPropertyValues(evaluated, bucketLayout)
+@@ -1008,6 +1029,11 @@ void RenderSymbolLayer::update(gfx::ShaderRegistry& shaders,
+         addCollisionDrawables(true /*isText*/, bucket.hasTextCollisionBoxData(), bucket.hasTextCollisionCircleData());
+     }
+ 
++    if (renderableSegments.empty()) {
++        return;
++    }
++    const auto layerPrefix = getID() + "/";
++
+     // We'll be processing renderables across tiles, potentially out-of-order, so keep
+     // track of some things by tile ID so we don't have to re-build them multiple times.
+     using RawVertexVec = std::vector<std::uint8_t>; // raw buffer for vertexes of <int16_t, 4>
+diff --git a/src/mln/renderer/render_orchestrator.cpp b/src/mln/renderer/render_orchestrator.cpp
+index 19cc4f0509d77a1d74620239c06a8d31f11fec66..5c30cb53cc026156554148f40425528303486c1e 100644
+--- a/src/mln/renderer/render_orchestrator.cpp
++++ b/src/mln/renderer/render_orchestrator.cpp
+@@ -176,6 +176,13 @@ void RenderOrchestrator::setObserver(RendererObserver* observer_) {
+     observer = observer_ ? observer_ : &nullObserver();
+ }
+ 
++namespace {
++bool sameView(const TransformState& a, const TransformState& b) {
++    return a.getZoom() == b.getZoom() && a.getBearing() == b.getBearing() && a.getPitch() == b.getPitch() &&
++           a.getLatLng() == b.getLatLng() && a.getEdgeInsets() == b.getEdgeInsets() && a.getSize() == b.getSize();
++}
++} // namespace
++
+ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+     const std::shared_ptr<UpdateParameters>& updateParameters, gfx::DynamicTextureAtlasPtr dynamicTextureAtlas) {
+     MLN_TRACE_FUNC();
+@@ -384,6 +391,7 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+         renderSource->setFastPFOREnabled(updateParameters->fastPFOREnabled);
+         renderSources.emplace(entry.first, std::move(renderSource));
+     }
++    const bool viewMoved = !sameView(transformState, updateParameters->transformState);
+     transformState = updateParameters->transformState;
+     const bool tiltedView = transformState.getPitch() != 0.0f;
+ 
+@@ -561,15 +569,29 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+             placementUpdatePeriodOverride = std::optional<Duration>(Milliseconds(30));
+         }
+ 
+-        renderTreeParameters->placementChanged = !placementController.placementIsRecent(
+-            updateParameters->timePoint,
+-            static_cast<float>(updateParameters->transformState.getZoom()),
+-            placementUpdatePeriodOverride);
++        // Placing every label takes longer than a picture has, so a placement goes on over the next
++        // pictures, a few layers in each. Without fades the labels of a picture have to be ready with it.
++        const auto& committed = placementController.getPlacement();
++        const bool wholeAtOnce = !committed->transitionsEnabled() ||
++                                 !updateParameters->transitionOptions.enablePlacementTransitions;
++        if (layersAddedOrRemoved || wholeAtOnce) {
++            pendingPlacement.reset();
++        }
++        if (!pendingPlacement && !placementController.placementIsRecent(
++                                     updateParameters->timePoint,
++                                     static_cast<float>(updateParameters->transformState.getZoom()),
++                                     placementUpdatePeriodOverride)) {
++            pendingPlacement.emplace(Placement::create(updateParameters, committed));
++        }
++        if (pendingPlacement) {
++            // A late picture shows only while the map moves.
++            const auto budget = wholeAtOnce || !viewMoved ? std::nullopt : std::optional<Duration>(placementBudget);
++            renderTreeParameters->placementChanged = (*pendingPlacement)->continuePlacement(layersNeedPlacement, budget);
++        }
+         symbolBucketsChanged |= renderTreeParameters->placementChanged;
+         if (renderTreeParameters->placementChanged) {
+-            Mutable<Placement> placement = Placement::create(updateParameters, placementController.getPlacement());
+-            placement->placeLayers(layersNeedPlacement);
+-            placementController.setPlacement(std::move(placement));
++            placementController.setPlacement(std::move(*pendingPlacement));
++            pendingPlacement.reset();
+             crossTileSymbolIndex.pruneUnusedLayers(usedSymbolLayers);
+             for (const auto& entry : renderSources) {
+                 entry.second->updateFadingTiles();
+@@ -579,7 +601,7 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+         }
+         renderTreeParameters->symbolFadeChange = placementController.getPlacement()->symbolFadeChange(
+             updateParameters->timePoint);
+-        renderTreeParameters->needsRepaint = hasTransitions(updateParameters->timePoint);
++        renderTreeParameters->needsRepaint = pendingPlacement || hasTransitions(updateParameters->timePoint);
+     } else {
+         MLN_TRACE_ZONE(placement);
+ 
+diff --git a/src/mln/renderer/render_orchestrator.hpp b/src/mln/renderer/render_orchestrator.hpp
+index d6c4ca405a9ab2c267893e9aa84d002ad6a99c6e..b0776f2797e7b8e6a29ac7565afea3a6af00d2e0 100644
+--- a/src/mln/renderer/render_orchestrator.hpp
++++ b/src/mln/renderer/render_orchestrator.hpp
+@@ -230,6 +230,9 @@ private:
+ 
+     CrossTileSymbolIndex crossTileSymbolIndex;
+     PlacementController placementController;
++    // A placement that is not finished yet
++    std::optional<Mutable<Placement>> pendingPlacement;
++    static constexpr Duration placementBudget = std::chrono::microseconds(1500);
+ 
+     const bool backgroundLayerAsColor;
+     bool contextLost = false;
+diff --git a/src/mln/text/placement.cpp b/src/mln/text/placement.cpp
+index f52bb8461e8c2fb318f17b88183d6feef73c0f9f..41eaaa395d26cfa3b3c8932ff2e046fb15818de9 100644
+--- a/src/mln/text/placement.cpp
++++ b/src/mln/text/placement.cpp
+@@ -4,6 +4,7 @@
+ #include <mln/renderer/bucket.hpp>
+ #include <mln/renderer/buckets/symbol_bucket.hpp>
+ #include <mln/renderer/render_layer.hpp>
++#include <mln/renderer/paint_parameters.hpp>
+ #include <mln/renderer/render_tile.hpp>
+ #include <mln/renderer/update_parameters.hpp>
+ #include <mln/tile/geometry_tile.hpp>
+@@ -72,15 +73,21 @@ class PlacementContext {
+     std::reference_wrapper<const TransformState> state;
+ 
+ public:
++    // The tile's matrix in the view the placement was started for. The tile's own matrix is that of the
++    // picture being drawn, which has moved on when a placement takes several pictures.
++    mat4 posMatrix;
++
+     PlacementContext(const SymbolBucket& bucket_,
+                      const RenderTile& renderTile_,
+                      const TransformState& state_,
++                     const mat4& posMatrix_,
+                      float placementZoom,
+                      CollisionGroups::CollisionGroup collisionGroup_,
+                      std::optional<CollisionBoundaries> avoidEdges_ = std::nullopt)
+         : bucket(bucket_),
+           renderTile(renderTile_),
+           state(state_),
++          posMatrix(posMatrix_),
+           pixelsToTileUnits(renderTile_.id.pixelsToTileUnits(1, placementZoom)),
+           scale(static_cast<float>(std::pow(2, placementZoom - getOverscaledID().overscaledZ))),
+           pixelRatio(static_cast<float>(util::tileSize_D * getOverscaledID().overscaleFactor() / util::EXTENT)),
+@@ -108,12 +115,12 @@ public:
+     SymbolPlacementType placementType = getLayout().get<SymbolPlacement>();
+ 
+     mat4 textLabelPlaneMatrix = getLabelPlaneMatrix(
+-        renderTile.get().matrix, pitchTextWithMap, rotateTextWithMap, state, pixelsToTileUnits);
++        posMatrix, pitchTextWithMap, rotateTextWithMap, state, pixelsToTileUnits);
+     mat4 iconLabelPlaneMatrix =
+         (rotateTextWithMap == rotateIconWithMap && pitchTextWithMap == pitchIconWithMap)
+             ? textLabelPlaneMatrix
+             : getLabelPlaneMatrix(
+-                  renderTile.get().matrix, pitchIconWithMap, rotateIconWithMap, state, pixelsToTileUnits);
++                  posMatrix, pitchIconWithMap, rotateIconWithMap, state, pixelsToTileUnits);
+ 
+     CollisionGroups::CollisionGroup collisionGroup;
+     ZoomEvaluatedSize partiallyEvaluatedTextSize;
+@@ -206,6 +213,36 @@ void Placement::placeLayers(const RenderLayerReferences& layers) {
+     commit();
+ }
+ 
++bool Placement::continuePlacement(const RenderLayerReferences& layers, std::optional<Duration> budget) {
++    const auto start = Clock::now();
++    for (auto it = layers.crbegin(); it != layers.crend(); ++it) {
++        const RenderLayer& layer = *it;
++        if (layer.getLayerIndex() >= nextLayerBelow) continue; // placed for an earlier picture
++        std::set<uint32_t> seenCrossTileIDs;
++        placeLayer(layer, seenCrossTileIDs);
++        nextLayerBelow = layer.getLayerIndex();
++        if (budget && Clock::now() - start >= *budget && std::next(it) != layers.crend()) {
++            multiPicture = true;
++            return false;
++        }
++    }
++    commit();
++    return true;
++}
++
++mat4 Placement::placementMatrix(const RenderTile& tile) const {
++    if (!multiPicture) return tile.matrix;
++    if (!placementProjMatrix) {
++        placementProjMatrix.emplace();
++        TransformParameters parameters(collisionIndex.getTransformState());
++        *placementProjMatrix = parameters.projMatrix;
++    }
++    mat4 result;
++    collisionIndex.getTransformState().matrixFor(result, tile.id);
++    matrix::multiply(result, *placementProjMatrix, result);
++    return result;
++}
++
+ void Placement::placeLayer(const RenderLayer& layer, std::set<uint32_t>& seenCrossTileIDs) {
+     for (const BucketPlacementData& data : layer.getPlacementData()) {
+         Bucket& bucket = data.bucket;
+@@ -237,12 +274,14 @@ void Placement::placeSymbolBucket(const BucketPlacementData& params, std::set<ui
+     assert(updateParameters);
+     const auto& symbolBucket = static_cast<const SymbolBucket&>(params.bucket.get());
+     const RenderTile& renderTile = params.tile;
++    const mat4 posMatrix = placementMatrix(renderTile);
+     PlacementContext ctx{symbolBucket,
+                          params.tile,
+                          collisionIndex.getTransformState(),
++                         posMatrix,
+                          placementZoom,
+                          collisionGroups.get(params.sourceId),
+-                         getAvoidEdges(symbolBucket, renderTile.matrix)};
++                         getAvoidEdges(symbolBucket, posMatrix)};
+     for (const SymbolInstance& symbol : getSortedSymbols(params, ctx.pixelRatio)) {
+         if (!symbol.check(SYM_GUARD_LOC)) continue;
+         if (seenCrossTileIDs.contains(symbol.getCrossTileID())) continue;
+@@ -277,7 +316,7 @@ JointPlacement Placement::placeSymbol(const SymbolInstance& symbolInstance, cons
+         return kUnplaced;
+     }
+     const SymbolBucket& bucket = ctx.getBucket();
+-    const mat4& posMatrix = ctx.getRenderTile().matrix;
++    const mat4& posMatrix = ctx.posMatrix;
+     const auto& collisionGroup = ctx.collisionGroup;
+     auto variableTextAnchors = symbolInstance.getTextAnchors();
+     textBoxes.clear();
+@@ -1489,6 +1528,7 @@ void TilePlacement::placeSymbolBucket(const BucketPlacementData& params, std::se
+     PlacementContext ctx{bucket,
+                          params.tile,
+                          collisionIndex.getTransformState(),
++                         renderTile.matrix,
+                          placementZoom,
+                          collisionGroups.get(params.sourceId),
+                          getAvoidEdges(bucket, renderTile.matrix)};
+diff --git a/src/mln/text/placement.hpp b/src/mln/text/placement.hpp
+index 48e295d87cc46532f0777b8d079c143393ba48d5..0bd826b1764d46bcaf08e47a177b13a0c18a56d3 100644
+--- a/src/mln/text/placement.hpp
++++ b/src/mln/text/placement.hpp
+@@ -5,6 +5,8 @@
+ #include <mln/style/transition_options.hpp>
+ #include <mln/text/collision_index.hpp>
+ #include <mln/util/chrono.hpp>
++#include <limits>
++#include <optional>
+ #include <string>
+ #include <unordered_map>
+ #include <unordered_set>
+@@ -122,6 +124,15 @@ public:
+ 
+     virtual ~Placement();
+     virtual void placeLayers(const RenderLayerReferences&);
++    /**
++     * @brief places layers from the top down until `budget` has gone by, at least one for each call.
++     * Without a budget it places all that are left.
++     * @return true when every layer is placed and the placement is committed.
++     *
++     * Call it again for the next picture with that picture's layers. A layer placed before is not placed
++     * again, and the view stays the one the placement was created for.
++     */
++    bool continuePlacement(const RenderLayerReferences&, std::optional<Duration> budget);
+     void updateLayerBuckets(const RenderLayer&, const TransformState&, bool updateOpacities) const;
+     virtual float symbolFadeChange(TimePoint now) const;
+     virtual bool hasTransitions(TimePoint now) const;
+@@ -147,6 +158,7 @@ protected:
+     virtual void placeSymbolBucket(const BucketPlacementData&, std::set<uint32_t>& seenCrossTileIDs);
+     JointPlacement placeSymbol(const SymbolInstance& symbolInstance, const PlacementContext&);
+     void placeLayer(const RenderLayer&, std::set<uint32_t>&);
++    mat4 placementMatrix(const RenderTile&) const;
+     virtual void commit();
+     virtual void newSymbolPlaced(const SymbolInstance&,
+                                  const PlacementContext&,
+@@ -201,6 +213,11 @@ protected:
+     mutable std::optional<Immutable<Placement>> prevPlacement;
+     bool showCollisionBoxes = false;
+ 
++    // Layers at this index and above are placed
++    int32_t nextLayerBelow = std::numeric_limits<int32_t>::max();
++    bool multiPicture = false;
++    mutable std::optional<mat4> placementProjMatrix;
++
+     // Cache being used by placeSymbol()
+     std::vector<ProjectedCollisionBox> textBoxes;
+     std::vector<ProjectedCollisionBox> iconBoxes;

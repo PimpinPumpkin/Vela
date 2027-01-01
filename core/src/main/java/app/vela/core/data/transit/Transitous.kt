@@ -107,20 +107,28 @@ object Transitous {
     /** Which of the three kinds the map lets a rider pick a stop or a line belongs to. */
     enum class Kind { BUS, METRO, TRAIN }
 
-    /** The kind a service mode name is: metro covers subway, tram, light rail, funicular and
-     *  cable car; train every kind of rail; everything on a road is a bus. Null for boats and air. */
-    fun kindOf(mode: String): Kind? = when {
-        mode == "SUBWAY" || mode == "METRO" || mode == "TRAM" || mode == "FUNICULAR" || mode == "CABLE_CAR" || mode == "AERIAL_LIFT" -> Kind.METRO
-        mode.contains("RAIL") || mode == "SUBURBAN" || mode == "LONG_DISTANCE" || mode == "TRANSIT" -> Kind.TRAIN
-        mode == "BUS" || mode == "COACH" || mode == "ODM" || mode == "FLEX" -> Kind.BUS
-        else -> null
+    /** Drawing priority on shared track, highest first. */
+    enum class Tier(val kind: Kind) {
+        SUBWAY(Kind.METRO), SUBURBAN(Kind.TRAIN), TRAM(Kind.METRO), RAIL(Kind.TRAIN),
     }
 
-    /** One line on a stretch: its short name, its color ("#rrggbb", null when the feed has none)
-     *  and whether it is a metro line (subway, tram, light rail) or a train. */
-    data class LineRef(val name: String, val color: String?, val metro: Boolean) {
+    fun tierOf(mode: String): Tier? = when (mode) {
+        "SUBWAY", "METRO" -> Tier.SUBWAY
+        "TRAM", "FUNICULAR", "CABLE_CAR", "AERIAL_LIFT" -> Tier.TRAM
+        "SUBURBAN" -> Tier.SUBURBAN
+        "LONG_DISTANCE", "TRANSIT" -> Tier.RAIL
+        else -> if (mode.contains("RAIL")) Tier.RAIL else null
+    }
+
+    fun kindOf(mode: String): Kind? = when (mode) {
+        "BUS", "COACH", "ODM", "FLEX" -> Kind.BUS
+        else -> tierOf(mode)?.kind
+    }
+
+    /** A line on a stretch, with its feed color ("#rrggbb") when supplied. */
+    data class LineRef(val name: String, val color: String?, val tier: Tier) {
         /** Routes with the same key are one line to [pickPieces]. */
-        val key: String = (if (metro) "m|" else "t|") + name + "|" + (color ?: "")
+        val key: String = "$tier|$name|" + color.orEmpty()
     }
 
     /** One stretch of track with the colors of the lines that run on it. */
@@ -129,7 +137,7 @@ object Transitous {
         val colors: List<String>,
         val kind: Kind,
         /** The metro lines on this stretch as (short name, "#rrggbb"), sorted the way a station
-         *  sign lists them (numbers, then letters). Empty for trains. */
+         *  sign lists them (numbers, then letters). Empty for trains and trams. */
         val labels: List<Pair<String, String>> = emptyList(),
         /** The lines on this stretch; [colors] and [labels] are made from them. */
         val refs: List<LineRef> = emptyList(),
@@ -140,6 +148,7 @@ object Transitous {
         val pieceM: Double = 0.0,
         /** [REPAIR_NONE], [REPAIR_CUT] or [REPAIR_STRAIGHT]. */
         val repair: Int = REPAIR_NONE,
+        val tier: Tier = if (kind == Kind.METRO) Tier.SUBWAY else Tier.RAIL,
     )
 
     @Serializable private data class RoutesReply(
@@ -214,26 +223,25 @@ object Transitous {
     private fun linesOf(reply: RoutesReply, box: DoubleArray?, rules: LineRules = LineRules.now()): List<MapLine> {
         // The stop pairs each polyline runs between, from the rail routes' segments.
         val pairsOf = HashMap<Int, LinkedHashSet<String>>()
-        for (r in reply.routes) {
-            if (kindOf(r.mode).let { it != Kind.METRO && it != Kind.TRAIN }) continue
+        val routes = reply.routes.map { r ->
+            val tier = tierOf(r.mode) ?: return@map null
             for (s in r.segments) {
                 val a = reply.stops.getOrNull(s.from) ?: continue
                 val b = reply.stops.getOrNull(s.to) ?: continue
                 pairsOf.getOrPut(s.polyline) { LinkedHashSet() } += stationOf(a) + ">" + stationOf(b)
             }
+            val t = r.transitRoutes.firstOrNull()
+            LineRef(t?.shortName?.trim().orEmpty(), hexColor(t?.color), tier)
         }
+        // Clip after repairs. Keep a margin so adjacent cells share track at their edges.
+        val padLat = if (box == null) 0.0 else maxOf((box[2] - box[0]) * 0.25, 0.015)
+        val padLng = if (box == null) 0.0 else maxOf((box[3] - box[1]) * 0.25, 0.015)
         val out = ArrayList<MapLine>()
         for ((pi, p) in reply.polylines.withIndex()) {
-            val routes = p.routeIndexes.mapNotNull { reply.routes.getOrNull(it) }
-            val rail = routes.filter { kindOf(it.mode).let { k -> k == Kind.METRO || k == Kind.TRAIN } }
-            if (rail.isEmpty()) continue
-            val kind = if (rail.any { kindOf(it.mode) == Kind.METRO }) Kind.METRO else Kind.TRAIN
-            val refs = rail.map { r ->
-                val t = r.transitRoutes.firstOrNull()
-                LineRef(t?.shortName?.trim().orEmpty(), hexColor(t?.color), kindOf(r.mode) == Kind.METRO)
-            }.distinct()
-            val colors = colorsOf(refs)
-            val labels = labelsOf(refs)
+            val rail = p.routeIndexes.mapNotNull { routes.getOrNull(it) }
+            val tier = rail.minOfOrNull { it.tier } ?: continue
+            val kind = tier.kind
+            val refs = rail.distinct()
             var pts = runCatching { app.vela.core.data.google.PolylineCodec.decode(p.polyline.points, p.polyline.precision) }.getOrNull() ?: continue
             if (pts.size < 2) continue
             // A piece far longer than the way between its two stops runs off to the end of the line
@@ -260,22 +268,24 @@ object Transitous {
             if (repair != REPAIR_NONE && box != null && !touches(pts, box)) continue
             val pieceM = lengthM(pts)
             val pairs = pairsOf[pi]?.toList().orEmpty()
+            val colors = colorsOf(rail, tier, pts)
+            val labels = labelsOf(refs)
             // A feed with no shapes gives a straight chord from stop to stop. Between two subway
             // stations that is close enough; between two cities it is a ruler line across the
             // map (a first look at Manhattan was a fan of them), so sparse long ones are left out.
             // A shape can also be dense through the city and one ruler jump out to the suburbs,
             // which the average hides (discussion #648: commuter rail drew straight lines out of
             // Manhattan). Cut it at every gap over CHORD_SPLIT_M and judge each run on its own.
-            // The spacing test is for trains, and for a metro stretch the service has no path
-            // for. The service answers one polyline per pair of stops, so straight metro track
-            // between two stations is two points, the same as a chord. Dropping it leaves a hole:
-            // the plain highlight is hidden for the whole kind while colored lines are in view.
-            val spacingTest = kind == Kind.TRAIN || rail.all { it.pathSource == PATH_NONE }
+            val spacingTest = kind == Kind.TRAIN || p.routeIndexes.all { routes.getOrNull(it) == null || reply.routes[it].pathSource == PATH_NONE }
+            val tol = if (tier == Tier.RAIL) RAIL_SIMPLIFY_M else LINE_SIMPLIFY_M
             var run = ArrayList<LatLng>()
             fun flush() {
-                if (run.size >= 2) {
-                    if (!spacingTest || lengthM(run) / (run.size - 1) <= CHORD_MAX_M) {
-                        out += MapLine(simplify(run, LINE_SIMPLIFY_M), colors, kind, labels, refs, pairs, pieceM, repair)
+                if (run.size >= 2 && (!spacingTest || lengthM(run) / (run.size - 1) <= CHORD_MAX_M)) {
+                    val segments = if (box == null) listOf(run) else TransitLineGeometry.clipToBox(
+                        run, box[0] - padLat, box[1] - padLng, box[2] + padLat, box[3] + padLng,
+                    )
+                    for (segment in segments) {
+                        out += MapLine(simplify(segment, tol), colors, kind, labels, refs, pairs, pieceM, repair, tier)
                     }
                 }
                 run = ArrayList()
@@ -294,17 +304,31 @@ object Transitous {
     private fun hexColor(raw: String?): String? =
         raw?.trim()?.lowercase()?.takeIf { c -> c.length == 6 && c.all { it in '0'..'9' || it in 'a'..'f' } }?.let { "#$it" }
 
-    private fun colorsOf(refs: List<LineRef>): List<String> = refs.mapNotNull { it.color }.distinct().take(MAX_LINE_COLORS)
+    private fun colorsOf(refs: List<LineRef>, tier: Tier, points: List<LatLng>): List<String> {
+        if (tier == Tier.RAIL) return emptyList() // One neutral color for all regional and intercity rail.
+        val colors = refs.mapNotNull { if (it.tier == tier) it.color else null }
+        if (tier == Tier.TRAM) {
+            val mid = points[points.size / 2]
+            val color = TransitLineGeometry.cityTramColor(mid.lat, mid.lng)
+                ?: colors.groupingBy { it }.eachCount().entries
+                    .minWithOrNull(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })?.key
+            return listOfNotNull(color)
+        }
+        val unique = colors.distinct()
+        return if (unique.size > MAX_LINE_COLORS) unique.sorted().take(MAX_LINE_COLORS) else unique
+    }
+
+    internal val labelOrder = compareBy<Pair<String, String>>({ it.first.toIntOrNull() == null }, { it.first.toIntOrNull() ?: 0 }, { it.first })
 
     // Line letters for the metro stretches (#648: same-color lines like the M and F could not be
     // told apart; shared colors are one strand, so only a name tells them apart).
     private fun labelsOf(refs: List<LineRef>): List<Pair<String, String>> =
-        refs.filter { it.metro && it.name.isNotEmpty() && it.name.length <= MAX_LABEL_CHARS }
+        refs.filter { it.tier == Tier.SUBWAY && it.name.isNotEmpty() && it.name.length <= MAX_LABEL_CHARS }
             .map { it.name to (it.color ?: "#9AA0A6") }
             .distinctBy { it.first }
             // An express variant ("6X", "FX") is the same line as its base: list the base once.
             .let { all -> val names = all.map { it.first }.toSet(); all.filterNot { it.first.length > 1 && it.first.endsWith("X") && it.first.dropLast(1) in names } }
-            .sortedWith(compareBy<Pair<String, String>>({ it.first.toIntOrNull() == null }, { it.first.toIntOrNull() ?: 0 }, { it.first }))
+            .sortedWith(labelOrder)
             .take(MAX_LABELS)
 
     /**
@@ -334,7 +358,10 @@ object Transitous {
             when (kept.size) {
                 0 -> Unit
                 l.refs.size -> out += l
-                else -> out += l.copy(refs = kept, colors = colorsOf(kept), labels = labelsOf(kept))
+                else -> {
+                    val tier = kept.minOf { it.tier }
+                    out += l.copy(refs = kept, tier = tier, kind = tier.kind, colors = colorsOf(kept, tier, l.points), labels = labelsOf(kept))
+                }
             }
         }
         return out
@@ -436,7 +463,8 @@ object Transitous {
     /** Line letters shown per stretch, and the longest short name that counts as a letter. */
     const val MAX_LABELS = 6
     private const val MAX_LABEL_CHARS = 3
-    private const val LINE_SIMPLIFY_M = 4.0
+    private const val LINE_SIMPLIFY_M = 6.0
+    private const val RAIL_SIMPLIFY_M = 12.0
     /** Average spacing of a shape's points above which it is a chord, not a drawn track. Applied
      *  to trains, and to a metro stretch whose routes all report [PATH_NONE]. */
     private const val CHORD_MAX_M = 700.0
@@ -911,6 +939,7 @@ object Transitous {
         radiusM: Double = PAIR_MERGE_M,
         nameMatch: Boolean = app.vela.core.data.OpenServiceDials.stationNameMatch(),
         osm: OsmStations.View? = OsmStations.around(stops),
+        sweepFrom: Int = SWEEP_FROM,
     ): List<Pair<List<MapStop>, OsmStations.Complex?>> {
         val use = if (stops.any { it.modes.isNotEmpty() }) stops.filter { it.modes.isNotEmpty() } else stops
         val n = use.size
@@ -961,9 +990,29 @@ object Transitous {
         fun d2(i: Int, j: Int): Double { val dx = xs[i] - xs[j]; val dy = ys[i] - ys[j]; return dx * dx + dy * dy }
         fun acrossFeeds(i: Int, j: Int) = feeds[i] != null && feeds[j] != null && feeds[i] != feeds[j]
         fun joinWithin(members: List<Int>, meters: Double, across: Boolean = false, oneFeedCrosses: Boolean = false, sameSpot: Boolean = false) {
-            for (a in members.indices) for (b in a + 1 until members.size) {
-                val i = members[a]; val j = members[b]
+            fun pair(i: Int, j: Int) {
                 if ((!across || acrossFeeds(i, j)) && d2(i, j) < meters * meters) join(i, j, oneFeedCrosses && feeds[i] != null && feeds[i] == feeds[j], sameSpot = sameSpot)
+            }
+            if (members.size < sweepFrom) {
+                for (a in members.indices) for (b in a + 1 until members.size) pair(members[a], members[b])
+                return
+            }
+            // A city's reply holds thousands of stops. In order of x, each looks only at the ones within
+            // reach along x. The pairs still come in the order of the plain walk above: a link made
+            // earlier decides whether a later one may be.
+            val byX = members.indices.sortedBy { xs[members[it]] }.toIntArray()
+            val at = IntArray(byX.size).also { for (k in byX.indices) it[byX[k]] = k }
+            var near = IntArray(64)
+            for (a in members.indices) {
+                val x = xs[members[a]]
+                var count = 0
+                fun look(b: Int) { if (b > a) { if (count == near.size) near = near.copyOf(count * 2); near[count++] = b } }
+                var k = at[a] - 1
+                while (k >= 0 && x - xs[members[byX[k]]] < meters) look(byX[k--])
+                k = at[a] + 1
+                while (k < byX.size && xs[members[byX[k]]] - x < meters) look(byX[k++])
+                near.sort(0, count)
+                for (o in 0 until count) pair(members[a], members[near[o]])
             }
         }
         val firstOfParent = HashMap<String, Int>()
@@ -1040,6 +1089,28 @@ object Transitous {
         }
     }
 
+    /** From this many stops on, the ones near each other are found by a sweep ([grouped]). */
+    private const val SWEEP_FROM = 24
+
+    /** What a stop's name comes out as, kept: the names of a city are cleaned up with a dozen patterns
+     *  each, and every new view asks for thousands of them again. Emptied when it is full. */
+    private class ByName<V : Any>(private val work: (String) -> V) {
+        private val known = java.util.concurrent.ConcurrentHashMap<String, V>()
+        fun of(name: String): V {
+            known[name]?.let { return it }
+            val made = work(name)
+            if (known.size >= NAMES_KEPT) known.clear()
+            known[name] = made
+            return made
+        }
+    }
+
+    private const val NAMES_KEPT = 8192
+    private val stopKeys = ByName(::stopKeyOf)
+    private val stationKeys = ByName(::stationKeyOf)
+    private val stationLabels = ByName(::stationLabelOf)
+    private val nameWords = ByName(::looseWordsOf)
+
     /** A stop where only long-distance, high-speed or night trains call, and perhaps coaches or
      *  buses: Amtrak, VIA Rail, SNCF's international stops. */
     internal fun intercityOnly(stop: MapStop): Boolean =
@@ -1108,7 +1179,9 @@ object Transitous {
      * "Liverpool Street Underground Station" is {liverpool, st}, "Shepherd's Bush (Central)
      * Underground Station" is {shepherds, bush}, "Bond Street (Elizabeth line)" is {bond, st}.
      */
-    internal fun looseWords(name: String): Set<String> {
+    internal fun looseWords(name: String): Set<String> = nameWords.of(name)
+
+    private fun looseWordsOf(name: String): Set<String> {
         val s = java.text.Normalizer.normalize(spelledOut(name), java.text.Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
             .replace(GARE_OF, "").replace(ELISION, "").replace(APOSTROPHES, "").replace(PLATFORM_SUFFIX, "").replace(ORDINAL, "$1")
         val tokens = LOOSE_TOKEN.findAll(s).map { it.value }.filter { it !in LOOSE_DROP }.toMutableList()
@@ -1123,7 +1196,9 @@ object Transitous {
 
     /** A station's name as its icon shows it: "King Station - Northbound Platform" is "King
      *  Station", "Union Square/Market St Station Southbound" is "Union Square/Market St Station". */
-    internal fun stationLabel(name: String): String =
+    internal fun stationLabel(name: String): String = stationLabels.of(name)
+
+    private fun stationLabelOf(name: String): String =
         name.replace(PLATFORM_SUFFIX, "").replace(TRAILING_DIRECTION, "").trim().ifEmpty { name }
 
     /** Two spellings of one name made one before any key: Taiwan's two forms of the first
@@ -1202,7 +1277,9 @@ object Transitous {
      * Street (Elizabeth line)" keeps "elizabeth". Keys match whole, never by prefix: "Shepherd's
      * Bush" and "Shepherd's Bush Market" are two stations.
      */
-    fun stationKey(name: String): String {
+    fun stationKey(name: String): String = stationKeys.of(name)
+
+    private fun stationKeyOf(name: String): String {
         var s = spelledOut(name.replace(APOSTROPHES, "")).replace(PLATFORM_SUFFIX, "").trim()
         TRAILING_PAREN.find(s)?.let { m ->
             val inner = m.groupValues[1].lowercase().split(WORD_SPLIT).filter { it.isNotEmpty() }
@@ -1259,7 +1336,9 @@ object Transitous {
      *  compass abbreviations, and the ORDER of the two cross streets all stop mattering, so
      *  "E 42nd St & Madison Ave" and "MADISON AV/E 42 ST" are one corner. Direction suffixes
      *  ("NB", "SB") are kept, so a directional pair with distinct names stays two stops. */
-    fun stopKey(name: String): String {
+    fun stopKey(name: String): String = stopKeys.of(name)
+
+    private fun stopKeyOf(name: String): String {
         var s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(MARKS, "").lowercase()
         s = s.replace(JOINERS, "/")
         s = s.replace(ORDINAL, "$1")

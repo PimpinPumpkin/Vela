@@ -39,7 +39,11 @@ interface MapDataSource {
     // `near` (the viewport), which stays the SEARCH AREA either way.
     /** [lang] (an `hl` code) asks the source for its answer in that language instead of the app's;
      *  the tap resolve uses it for a label written in another script. Null = the app's. */
-    suspend fun search(query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null): SearchResult
+    suspend fun search(
+        query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null,
+        // Called at most once, from any thread, with a preview. Later pages can change the ranking.
+        early: ((SearchResult) -> Unit)? = null,
+    ): SearchResult
 
     /** The open search: what [search] answers with Google off, and what the app asks while Google
      *  refuses search ([app.vela.core.data.google.SearchRefusal]). Empty when the source has none. */
@@ -130,6 +134,9 @@ interface MapDataSource {
      *  primary gallery source is the WebView page walk (which has category tags but
      *  NO dates), so this doubles as the DATE side of that join. Best-effort —
      *  empty (→ keep the preview) on failure. */
+    /** Google-tagged menu pages or visitor food photos, requested only from Menu. */
+    suspend fun menuGallery(featureId: String, dishes: Boolean): List<app.vela.core.model.Photo> = emptyList()
+
     suspend fun placePhotos(featureId: String): List<app.vela.core.model.Photo> = emptyList()
 
     /** One gallery page (10 photos) and the cursor for the next; [pageToken] "" = the first page. */
@@ -174,6 +181,10 @@ interface MapDataSource {
         // Filled with every route Google gave, before the look-alikes of a faster one go: a drive's
         // re-check reads the time of the road being driven from it.
         googleSaid: MutableList<Route>? = null,
+        // A planning fetch only: called at most once, on a worker thread, with routes that can be
+        // drawn and timed while their turns are still being put together ([Route.early]). The
+        // returned list replaces them. Never called once the fetch has returned.
+        early: ((List<Route>) -> Unit)? = null,
     ): List<Route>
 
     /** The open router's own routes from [origin] to [destination], best first, for a reroute's
@@ -187,6 +198,11 @@ interface MapDataSource {
         departBearingDeg: Double?,
         timeoutMs: Long,
     ): List<Route> = emptyList()
+
+    /** The first route Google gives with tolls avoided, its line and times only
+     *  ([Route.provisional]), or null when Google was not asked, did not answer or cannot be told
+     *  to avoid them. One request: enough to say whether the fastest route has tolls. */
+    suspend fun tollFreeLine(origin: LatLng, destination: LatLng, waypoints: List<LatLng>, avoidHighways: Boolean, avoidFerries: Boolean): Route? = null
 
     /** The time the chooser's Drive tab would show for a trip (the fastest route's, in traffic
      *  when known), for a travel-mode chip: one Google request when Google answers, the whole

@@ -43,8 +43,7 @@ class MaxspeedOverlayStore @Inject constructor(
         cached?.let { return it }
         val fetched = withContext(Dispatchers.IO) {
             runCatching {
-                val json = http.newCall(Request.Builder().url(manifestUrl).build()).execute()
-                    .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
+                val json = app.vela.core.net.Manifests.read(http, manifestUrl, mayBeOld = true).text
                 val arr = JSONObject(json).getJSONArray("regions")
                 (0 until arr.length()).map { i ->
                     val o = arr.getJSONObject(i)

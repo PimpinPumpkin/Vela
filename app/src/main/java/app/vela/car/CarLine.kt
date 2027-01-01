@@ -4,7 +4,7 @@ import app.vela.core.model.LatLng
 import app.vela.core.model.Route
 import app.vela.core.model.TrafficSpan
 import app.vela.core.nav.RouteProjection
-import app.vela.core.nav.RouteSmoothing
+import app.vela.core.nav.DrawnLines
 
 /**
  * A route's line as the car draws it, the phone's drawn line: [Route.drawPolyline] (the open map's
@@ -34,13 +34,7 @@ internal class CarLine private constructor(val route: Route, val poly: List<LatL
             a != null && a.polyline === b.polyline && a.drawPolyline === b.drawPolyline && a.legs === b.legs
 
         /** The line [route] is drawn along: the phone's drawn line, smoothed as the phone smooths it. */
-        fun drawn(route: Route): List<LatLng> {
-            val raw = route.drawPolyline?.takeIf { it.size >= 2 } ?: route.polyline
-            if (raw.size < 2) return raw
-            return runCatching {
-                RouteSmoothing.roundBends(RouteSmoothing.removeZigzags(RouteSmoothing.straightenCircles(raw)))
-            }.getOrNull()?.takeIf { it.size >= 2 } ?: raw
-        }
+        fun drawn(route: Route): List<LatLng> = DrawnLines.of(route)
 
         fun of(route: Route): CarLine {
             val poly = drawn(route)

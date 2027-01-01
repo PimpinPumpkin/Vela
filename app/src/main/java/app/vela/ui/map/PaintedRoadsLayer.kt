@@ -86,16 +86,16 @@ internal object PaintedRoadsLayer {
         })
         if (key != lastKey || style.getSource(SRC) == null) {
             clear(style)
-            style.addSource(GeoJsonSource(SRC, fc, GeoJsonOptions().withMaxZoom(18)))
+            style.addFedSource(SRC, GeoJsonOptions().withMaxZoom(18), fc)
             addLayers(style, SRC, null, dark)
-        } else style.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(fc)
+        } else style.feed(SRC, fc)
         lastMarks = marks; lastKey = key
     }
 
     private fun addLayers(style: Style, src: String, sourceLayer: String?, dark: Boolean) {
         ensureArrowImages(style, dark)
         val roadColor = (style.getLayer("road_trunk_primary") as? LineLayer)?.lineColor?.value as? String
-            ?: if (dark) "#476789" else "#AAB9C9"
+            ?: if (dark) "#485773" else "#ABBCD6"
         val paintWhite = if (dark) "#C9D2DC" else "#FFFFFF"
         val offset = PropertyFactory.lineOffset(meters(Expression.coalesce(Expression.get("off"), Expression.literal(0))))
         val width = meters(Expression.coalesce(Expression.get("w"), Expression.literal(0)))

@@ -205,6 +205,7 @@ private fun googleUsageLabel(kind: String): String = when {
     kind == "reviews" -> stringResource(R.string.google_usage_kind_reviews)
     kind == "images" -> stringResource(R.string.google_usage_kind_images)
     kind == "directions" -> stringResource(R.string.google_usage_kind_directions)
+    kind == "traffic" -> stringResource(R.string.google_usage_kind_traffic)
     kind == "suggestions" -> stringResource(R.string.google_usage_kind_suggestions)
     kind == "street view" -> stringResource(R.string.google_usage_kind_streetview)
     kind == "pin addresses" -> stringResource(R.string.google_usage_kind_pins)

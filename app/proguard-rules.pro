@@ -27,3 +27,10 @@
 -keepclassmembers class <1> {
     static <1>$Companion Companion;
 }
+
+# The optimized map startup cast Composer.Empty to Function2 in the puck effect.
+# Preserve sentinel identity and the cache check in this unusually large composable.
+-keep,allowobfuscation class androidx.compose.runtime.Composer$Companion$Empty$1 { *; }
+-keepclassmembers,allowobfuscation class app.vela.ui.map.VelaMapViewKt {
+    static *** VelaMapView(...);
+}

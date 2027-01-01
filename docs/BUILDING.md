@@ -8,7 +8,7 @@ from source.
 
 Standard Android toolchain (JDK 17; the Gradle wrapper fetches Gradle 9.8.0 and AGP 9.4.1).
 
-Three pieces are not in git and have to be fetched once before the first build, the same way
+Four pieces are not in git and have to be fetched once before the first build, the same way
 CI does it. They are prebuilt binaries with no Maven artifact, hosted on this repo's own
 infrastructure releases:
 
@@ -23,6 +23,10 @@ curl -fSL -o app/libs/sherpa-onnx-1.13.3.aar \
 v=$(sed -n 's/^vela.cronetVersion=//p' gradle.properties)
 curl -fSL -o "app/libs/cronet-$v.aar" \
   "https://github.com/PimpinPumpkin/Vela/releases/download/cronet-runtime/cronet-$v.aar"
+
+# the map engine, Vela's own build of MapLibre Native (about 15 MB); or run scripts/build-map-engine.sh,
+# which builds it from source. Without it the build ships MapLibre's own, slower library
+bash scripts/fetch-map-engine.sh
 
 # OsmAnd's router and obf reader, for offline routing
 mkdir -p core/libs

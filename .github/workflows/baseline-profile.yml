@@ -61,6 +61,9 @@ jobs:
           || bash scripts/build-cronet-aar.sh "$v" app/libs
           test "$(stat -c%s "$f")" -gt 10000000
 
+      - name: Fetch the map engine
+        run: bash scripts/fetch-map-engine.sh
+
       - name: Fetch the TTS runtime AAR
         # Same fetch as ci.yml: the sherpa-onnx AAR is gitignored and hosted on the tts-runtime
         # release, and :app does not build without it (the Aug 2026 cron failed exactly here).

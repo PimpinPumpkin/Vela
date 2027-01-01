@@ -38,7 +38,7 @@ object StreetViewParser {
     private const val BUCKET_DEG = 30.0
 
     fun parse(raw: String, lat: Double, lng: Double): StreetViewPano? {
-        val root = runCatching { json.parseToJsonElement(unwrap(raw)) }.getOrNull() ?: return null
+        val root = runCatching { app.vela.core.util.PlainJson.parse(unwrap(raw), json) }.getOrNull() ?: return null
         // Two endpoints, two nestings: SingleImageSearch (lat/lng lookup, cb() wrapper) puts the pano
         // node at root[1]; photometa/v1 (by-panoid, )]}' guard) wraps it one deeper at root[1][0].
         // Pick whichever actually carries the [1][1] pano id.

@@ -2,18 +2,22 @@ package app.vela.ui.map
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,34 +35,38 @@ import app.vela.ui.Units
  */
 @Composable
 fun ScaleBar(
-    metersPerPixel: Double,
+    metersPerPixel: State<Double>,
     dark: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (metersPerPixel <= 0.0 || metersPerPixel.isNaN() || metersPerPixel.isInfinite()) return
-    val density = LocalDensity.current
     val imperial = Units.imperial.value
-    // MapLibre's meters per pixel are per density-independent pixel, so the bar is sized in dp.
-    // Sized in physical pixels its label was too large by the screen's density: a bar marked
-    // 1000 ft covered 383 ft on a Pixel 4a.
+    // MapLibre reports meters per dp. Remeasure the bar as the camera moves, but only
+    // recompose when the round distance on its label changes.
     val (meters, label) = remember(metersPerPixel, imperial) {
-        niceScale(metersPerPixel * MAX_BAR_DP, imperial)
+        derivedStateOf(structuralEqualityPolicy()) {
+            val mpp = metersPerPixel.value
+            if (mpp > 0 && mpp.isFinite()) niceScale(mpp * MAX_BAR_DP, imperial) else null
+        }
+    }.value ?: return
+    val bar = modifier.layout { content, constraints ->
+        val width = constraints.constrainWidth((meters / metersPerPixel.value).toFloat().dp.roundToPx())
+        val child = content.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(child.width, child.height) { child.place(0, 0) }
     }
-    val barDp = (meters / metersPerPixel).toFloat().dp
     val ink = if (dark) Color(0xFFE8EAED) else Color(0xFF3C4043)
     val shadow = if (dark) Color(0xB3000000) else Color(0x80FFFFFF)
 
-    Column(modifier, horizontalAlignment = Alignment.Start) {
+    Column(bar, horizontalAlignment = Alignment.Start) {
         Text(
             text = label,
             color = ink,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(barDp).padding(bottom = 1.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 1.dp),
         )
-        Canvas(Modifier.width(barDp).height(7.dp)) {
-            val sw = with(density) { 2.dp.toPx() }
+        Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+            val sw = 2.dp.toPx()
             drawBracket(shadow, sw, 0.8f, 0.8f)
             drawBracket(ink, sw, 0f, 0f)
         }

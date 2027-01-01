@@ -312,6 +312,8 @@ abstract class PmtilesRegionStore(
         .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .build()
 
+    /** The memo came from the server and not from the copy an earlier run kept. */
+    @Volatile private var cachedChecked = false
     @Volatile private var cached: List<Region>? = null
     @Volatile private var cachedAtMs = 0L
     @Volatile private var lastMissMs = 0L
@@ -355,9 +357,9 @@ abstract class PmtilesRegionStore(
         // A missing or unreachable manifest is remembered for a while: this runs on every camera
         // idle, and without the memo each pan retried the fetch.
         if (SystemClock.elapsedRealtime() - lastMissMs < MISS_MEMO_MS) return emptyList()
-        val fetched = fetchManifest(manifestUrl, http).orEmpty()
-        if (fetched.isNotEmpty()) remember(fetched) else lastMissMs = SystemClock.elapsedRealtime()
-        return fetched
+        val fetched = fetchManifest(manifestUrl, http, mayBeOld = true)
+        if (!fetched?.regions.isNullOrEmpty()) remember(fetched) else lastMissMs = SystemClock.elapsedRealtime()
+        return fetched?.regions.orEmpty()
     }
 
     /**
@@ -367,24 +369,26 @@ abstract class PmtilesRegionStore(
      * download must not take for nothing published: it would call the region ready with no map.
      */
     suspend fun manifestOrNull(manifestUrl: String): List<Region>? {
-        cached?.let { if (SystemClock.elapsedRealtime() - cachedAtMs < MANIFEST_TTL_MS) return it }
-        val fetched = fetchManifest(manifestUrl, manifestHttp)
-            ?: run { kotlinx.coroutines.delay(MANIFEST_RETRY_MS); fetchManifest(manifestUrl, manifestHttp) }
-        if (!fetched.isNullOrEmpty()) remember(fetched)
-        return fetched
+        cached?.let { if (cachedChecked && SystemClock.elapsedRealtime() - cachedAtMs < MANIFEST_TTL_MS) return it }
+        val fetched = fetchManifest(manifestUrl, manifestHttp, mayBeOld = false)
+            ?: run { kotlinx.coroutines.delay(MANIFEST_RETRY_MS); fetchManifest(manifestUrl, manifestHttp, mayBeOld = false) }
+        if (!fetched?.regions.isNullOrEmpty()) remember(fetched)
+        return fetched?.regions
     }
 
-    private fun remember(regions: List<Region>) {
-        cached = regions
+    private fun remember(read: Catalog) {
+        cached = read.regions
+        cachedChecked = read.checked
         cachedAtMs = SystemClock.elapsedRealtime()
         lastMissMs = 0L
     }
 
-    private suspend fun fetchManifest(url: String, client: OkHttpClient): List<Region>? = withContext(Dispatchers.IO) {
+    private class Catalog(val regions: List<Region>, val checked: Boolean)
+
+    private suspend fun fetchManifest(url: String, client: OkHttpClient, mayBeOld: Boolean): Catalog? = withContext(Dispatchers.IO) {
         runCatching {
-            val json = client.newCall(Request.Builder().url(url).build()).execute()
-                .use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); r.body!!.string() }
-            parseManifest(json)
+            val read = app.vela.core.net.Manifests.read(client, url, mayBeOld)
+            Catalog(parseManifest(read.text), read.checked)
         }.getOrNull()
     }
 

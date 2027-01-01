@@ -315,6 +315,10 @@ data class Route(
     // placeholder — it gets NAMED (map-matched / snapped) only when you actually pick it to navigate,
     // so the picker loads fast and we don't snap routes you never drive. Primary route is never provisional.
     val provisional: Boolean = false,
+    /** Shown while the fetch that found it is still putting its turns together: the line and the
+     *  times are the answer's, the steps are not in. That fetch replaces it, so nothing names it
+     *  or starts a drive on it before then. Always [provisional] too. */
+    val early: Boolean = false,
     // Google's keyless fallback steps: the polyline is complete but the maneuvers are ABBREVIATED
     // for longer trips (a 6-mile route once carried 2 of ~10 turns) — the banner can't match the
     // drawn line. Set only on the OSRM-down fallback branches; NavSession's recheck silently
@@ -420,6 +424,10 @@ data class Route(
      *  (`GoogleKeepFill`). */
     val passLanes: List<PassLanes> = emptyList(),
 ) {
+    /** From the figures alone: equal routes have equal ones, and the line's thousands of points
+     *  are not read each time a screen that shows a route is looked up by it. */
+    override fun hashCode(): Int = (distanceMeters.hashCode() * 31 + durationSeconds.hashCode()) * 31 + polyline.size
+
     val hasLiveTraffic: Boolean get() = durationInTrafficSeconds != null
 
     /** The congestion stretches the car at [traveledM] along the line has not yet passed, the one
@@ -443,7 +451,9 @@ data class Route(
 
     /** Computed on the phone, no live traffic possible. */
     val isOffline: Boolean get() = offline || source == RouteSource.OBF || source == RouteSource.GRAPHHOPPER
-    val maneuvers: List<Maneuver> get() = legs.flatMap { it.maneuvers }
+
+    // Read on every fix. The legs belong to this route, so flatten only once, when needed.
+    val maneuvers: List<Maneuver> = legs.singleOrNull()?.maneuvers ?: legs.flatMap { it.maneuvers }
 
     /** Google's typical low→high spread, when present (and actually a spread, not a
      *  degenerate point) — drives the depart-time chooser's "usually X–Y" hint. */

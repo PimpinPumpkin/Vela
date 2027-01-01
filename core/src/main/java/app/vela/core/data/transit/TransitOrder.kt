@@ -16,12 +16,20 @@ object TransitOrder {
      *  may still have one (Niš's suburban lines are in its feed and not in Google's, #809). */
     fun walkOnly(trips: List<TransitItinerary>): Boolean = trips.isNotEmpty() && trips.all { !rides(it) }
 
+    /** The chooser sends a timestamp even for "last available". Only Google's page has that
+     *  flag. The open planner reads the same timestamp as an ordinary arrival deadline. */
+    fun preferPlannerFirst(timeMode: Int): Boolean = timeMode != 3
+
     /** The open planner's itineraries that ride something, ordered by [pref], ahead of Google's
      *  [walk]; [walk] alone when the planner has none. */
     fun ridesBeforeWalk(walk: List<TransitItinerary>, planned: List<TransitItinerary>, pref: Int): List<TransitItinerary> {
         val rides = planned.filter(::rides)
         return if (rides.isEmpty()) walk else byPreference(rides, pref) + walk
     }
+
+    /** The trip the chooser picks by itself: the first that rides something, in the order the trips
+     *  came (the source's own best first), or the first one when every trip is a walk. */
+    fun pick(trips: List<TransitItinerary>): TransitItinerary? = trips.firstOrNull(::rides) ?: trips.firstOrNull()
 
     private fun rides(t: TransitItinerary) = t.lines.isNotEmpty() || t.steps.any { it.mode != TransitMode.WALK }
 

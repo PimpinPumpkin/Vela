@@ -25,8 +25,11 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Pinch and turn in one gesture. A small turn goes back to north when you let go.
 - A pinch zooms at any speed. Tap, then touch again and drag to zoom with one finger: down zooms in.
   Both keep zooming after a quick flick, and a touch stops them.
+- Map tiles a zoom has asked for finish downloading while it goes on, so the map is complete sooner
+  when the fingers lift.
 - A flick on the map throws it on and slows like a list. A pinch thrown while moving pans and zooms as one.
   "Smooth zoom" off goes back to the older gestures.
+- The map moves at an even rate under your fingers, and the phone speeds up for it at once.
 - "Keep north up" stops the map turning: no two-finger rotation, and the map stays north-up while
   you drive, with or without a route, on the phone and in Android Auto.
 - A layers button opens a panel of picture tiles: the map type (the Vela, Bright, Positron, Fiord
@@ -35,6 +38,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   them. "Show layers button" hides it. It and the compass sit under the category chips, and move
   up under the search bar when the chips go. The live traffic overlay shows while browsing; during
   a drive the route line carries the traffic and the overlay is hidden.
+- Live traffic is drawn as lines on the map's own roads. They thin and widen smoothly as you zoom,
+  smaller streets fade in, and closures, crashes and roadwork have signs.
 - Satellite view is Esri World Imagery, with its capture year in the credit. Where Esri's imagery
   stops short, as it often does at zoom 17 to 19 outside towns, Google's imagery takes over as
   you zoom in; with Google off, Esri's last level is enlarged instead.
@@ -46,7 +51,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "House numbers" sets how far out numbers show. "Fill missing buildings" draws buildings the map
   lacks.
 - A blue dot with a heading cone, or a wide circle when the fix is approximate.
-- When the phone runs hot during a drive, the map draws at 30 frames a second to leave room for
+- When the phone runs warm during a drive, the map draws at 30 frames a second to leave room for
   the voice.
 - Driving with no route, the map turns heading-up and shows your speed and the limit. "Turn the
   map as you drive" off keeps it north-up, and two-finger rotation still works. The dot sits on
@@ -59,6 +64,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the local script instead where there is no English name, local names only, or local and
   English together.
 - A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
+- The map is complete on the first frame when Vela opens: it shows how it looked there last time
+  until the live map is drawn.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.
 
@@ -123,6 +130,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Include places opening soon" makes Open now also keep places that open in the next 30 minutes.
 - Filters for Open now, rating, price and Wheelchair accessible. Sort by relevance, rating or
   distance.
+- The first results show while the rest are still loading.
 - "Search this area" after a pan, and "More results" at the end of the list.
 - Closing a result returns the map to where the results were. Tapping a result's pin keeps your
   zoom and moves the map only if the pin would be hidden, as in Google Maps. "Zoom in on a tapped
@@ -139,7 +147,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   mic" hides it.
 - A spoken street name that was misheard is searched as the nearby street that sounds like it.
 - "Search your contacts" suggests a contact's saved addresses. Off by default.
-- With a route planned or a drive running, search looks along the route.
+- With a route planned or a drive running, search looks along the route. Swipe the list down
+  to compare the pins on the map. The arrow brings the list back.
+- During a drive each pin shows the minutes a stop adds. Tapping one draws the way through it
+  and shows the new arrival time. Only "Add stop" changes the drive.
 - On a long route that search covers the road ahead, about 200 km of it.
 - A brand or chain typed by name in that search ("Shell") shows only places with that name.
 - Each result of that search shows its road distance and the minutes it adds to the trip ("On the
@@ -164,12 +175,14 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - A turn on Google's route that OpenStreetMap bans, and both open routers refuse, is replaced by
   the legal way round when that costs under 1.5 km. A dearer one is kept with "This turn may not
   be allowed. Check the signs." on the turn card, and a reroute never sends you back to it.
+- The route's line and time are on the map as soon as Google answers. Its turns follow about a
+  second later.
 - Up to four routes with time, distance and traffic. Tap one on the map to switch.
 - "Google-style route picker" (the default) shows one route at a time. Off, a classic panel lists
   them all.
 - Add stops by search, from your lists, on the map or by long-press, and drag to reorder. A stop added from the
   "Stops" sheet comes back to it, so you can drag it into place and add the next. A stop added
-  during a drive goes last; open the sheet to move it.
+  during a drive goes where the road reaches it; open the sheet to move it.
 - "Back to start" in the "Stops" sheet makes a round trip: through your stops and back to where
   you planned it.
 - Avoid tolls, highways, ferries or cameras. Set Leave now, Depart at or Arrive by.
@@ -213,6 +226,10 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - "Written directions on the turn card" (on by default): off, the turn card keeps its arrow,
   distance, shields and lanes, and the "Then" tab its arrow, for more map. The voice still speaks
   every turn.
+- Pinching during a drive zooms the map about the arrow while it keeps following the car.
+- A drive's map is plain: roads, parks and water, without the shading for shops, schools and pitches.
+- The drive's map shows about a kilometer of road ahead in town and more on a fast road, and looks at
+  the junction from above as you near a turn.
 - With a large display size or large text the turn card stays within a third of the screen, the
   arrow stays clear of the bottom bar, and the map zooms out to keep the road ahead in view.
 - "Zoom to the next turn" zooms the map out until the next turn sits just under the turn card,
@@ -320,7 +337,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   during a drive, with the turn in large type on black; a tap or the power button brings back the
   map.
 - A notification, a picture-in-picture mini map and, on Android 16, a live update carry the drive in
-  the background. The mini map does not open while a car screen shows Vela, and one already open
+  the background. The mini map shows the same stretch of road ahead as the full screen. It does not
+  open while a car screen shows Vela, and one already open
   shows the next turn in place of its map.
 - "Turn card in the mini map" sets the mini map's layout.
 - If the app is closed mid-drive, the next launch offers to resume. The resumed drive keeps its
@@ -347,9 +365,17 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 
 - Trips with departure and arrival times, lines in agency colors, walks, a countdown and live
   delays.
-- Chips for Leave now, Depart at, Arrive by and Last available, preferred vehicles, fewer transfers
-  or less walking.
-- Expand a trip for each leg's stops, times, alerts and fare, drawn on the map along its real track.
+- The best trip is picked and drawn on the map along its real track as soon as the list is in. Tap
+  another to draw that one.
+- When several lines make the same ride, each shows in its own color behind the sign of its
+  network: the S-Bahn's S, the U-Bahn's U, the Underground's roundel, or the vehicle's icon.
+- Tap a trip to open its route detail view: a vertical timeline with dotted walks, colored bars for
+  each ride with its network badge, expandable stops along the bar, live departure times, alerts,
+  fare and a Start button at the bottom.
+- A trip on the map stands alone: its lines with their badges, the names of its stops and the place
+  you are going to, with places, other stops and cameras out of the way.
+- One menu for Leave now, Depart at, Arrive by and Last available, and one for preferred vehicles,
+  fewer transfers or less walking. The sheet rests low, with the trip in sight on the map above it.
 - A walk leg expands to turn-by-turn walking directions.
 - Start a trip for a leg-by-leg guide that speaks each leg and moves on at its end. It keeps going
   in a pocket, with the leg and the stops left in a notification and a heads-up at the stop before
@@ -631,7 +657,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 ## Updates and install
 
 - Vela needs no Google Play services. Location comes from the phone's own GPS.
-- Install from Vela's F-Droid repository, with Obtainium, or from the APK.
+- Install from Vela's F-Droid repository, with Obtainium, or from the APK. Android 16 compiles the
+  app's startup code while it installs.
 - The app checks for a release about once a day. "Check for updates on launch" turns that off.
 - "Update channel" is Stable (weekly), Nightly (daily) or Canary (development builds). On Canary
   a newer nightly is offered only once it has everything the canary build has.

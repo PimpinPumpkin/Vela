@@ -169,6 +169,10 @@ addresses and "checked on a drive to X" notes add up to where the developer live
 - The Gradle actions (setup and wrapper validation) stay on v5. From v6 their caching is closed
   source under Gradle's terms. Every action in every workflow is pinned to a commit SHA, and a
   new workflow declares `permissions:`.
+- `libmaplibre.so` is Vela's own build (`engine/patches`, SPEC 6, The map engine). A change to a patch or
+  to `scripts/build-map-engine.sh` raises the number in `vela.mapEngine`; push the branch and wait for
+  `map-engine.yml` before CI can build an app with it. A MapLibre upgrade starts with the patches: the
+  script stops at one that does not apply.
 - Library versions held for the build tools' sake (lint, the plugin classpath, the baseline
   profile module) are at the top and bottom of the root `build.gradle.kts`.
 
@@ -245,7 +249,7 @@ screen silently stops recomposing.
 ### The other releases are the download backend
 
 Every tag that does not start with `v0.` is file hosting: voices, speech models, the Cronet
-and sherpa builds, routing regions, place packs, the places and basemap archives, overlays,
+and sherpa builds, the map engine, routing regions, place packs, the places and basemap archives, overlays,
 map fonts, road features, cameras, grid cells, UK fuel prices. Those files exist nowhere else.
 
 - Anything that deletes or edits releases selects by the tag pattern `v0.*`. Never by
@@ -479,6 +483,12 @@ signed file the app fetches at launch (SPEC 11).
 - MapLibre holds every HTTP request, with no timeout, while its connectivity receiver says there
   is no network, a request an interceptor would answer included. `MapLibre.setConnected(true)`
   lifts the hold and `setConnected(null)` hands it back to the receiver.
+- MapLibre cancels every tile request it waits for when the zoom crosses a whole level, and past a
+  source's last level it then asks for the same address again. Tile requests go through
+  `TileKeeper`, which keeps the download. A new hook goes on its inner client, not in front of it.
+- MapLibre asks for a tile again only after an `InterruptedIOException`, a `SocketException` or
+  another connection error (`HttpRequestImpl.getFailureType`). An interceptor that throws a plain
+  `IOException` leaves a hole in the map.
 - A `MapSnapshotter` given a JSON style adds the style builder's sources inside its constructor,
   before its native object exists, and the add throws. Write the source into the JSON.
 - The pmtiles path never cold-fetches a tile two or more levels under the camera. A layer
@@ -506,6 +516,12 @@ signed file the app fetches at launch (SPEC 11).
   the GPS fix rate is main-thread work.
 - `dumpsys gfxinfo` cannot see the map, which draws on its own GL thread. Use
   `debug.vela.fps` (read at map creation) and `scripts/map-fps.sh`.
+- How long a wait is, app against app: `scripts/speed/race.py` (a cold start to a drawn map, a drive
+  opened from a link), read off a film of the screen.
+- How even a zoom is: `scripts/jitter/zoom_trace.sh out.pb [app id]` traces scripted pinches over a
+  fixture city, and `scripts/jitter/zoom_frames.py out.pb` prints the share of pictures that came on
+  the screen's next step, a step late or later, and the render thread's time for each. `scripts/jitter/phone_session.sh`
+  compares two test copies in turns with them and removes both after.
 - `debug.vela.hide "<prefix or type:symbol>"` hides layers for bisecting.
 - Check thread CPU first: `adb shell top -H -b -n 2 -d 5 -p <pid> -o TID,%CPU,CMD`.
   MapLibre's native threads inherit the name of the Java thread that started them.
@@ -516,14 +532,27 @@ signed file the app fetches at launch (SPEC 11).
   arm that always goes first looks worse. Compare total frames over identical gestures.
 - A `withFrameNanos` loop needs an idle exit, and every write in it is change-gated. A parked
   drive must draw nothing.
-- Anything that must sit still on screen while the map moves is a Compose overlay projected
-  from the camera, not a GeoJSON symbol updated per frame.
+- Anything that moves with the drive's camera is a location indicator layer (`DriveArrowLayer`): its
+  place is paint, and lands in the camera's own frame. A GeoJSON symbol updated per frame lands late
+  at random. A Compose overlay projected from the camera is on another surface and can be a frame
+  apart from the map; it is for what the map cannot draw.
+- A map source costs CPU on every frame and at every zoom level crossed, empty or not. Make a GeoJSON
+  source with `Style.addFedSource` and feed it with `Style.feed`, which take an empty one out of the
+  frame; fed any other way it stays out with its data in it. One that holds little gets
+  `SPARSE_MAX_ZOOM`. A new source needs a reason not to share one.
+- A map drawn less often than the screen refreshes needs `MapDrawGate`. While the camera moves MapLibre
+  asks itself for every display frame, however rarely the app moves it.
+- A layer painted on every drive step calls `Layer.paintAtOnce` when it is made. Without it each paint
+  stacks a 300 ms ease of all the layer's properties on the ones still running.
 - Route geometry is never moved per frame. The moving cut is a paint change on a short piece.
 - An `alpha` below 1 on a `graphicsLayer` renders offscreen. Use
   `CompositingStrategy.ModulateAlpha`.
 - Read fast-moving values in the layout or draw phase. Give composition threshold booleans.
 - No blocking IPC or file IO in a composable body. Use `produceState` on `Dispatchers.IO`.
 - A new large or native allocation registers a releaser with `MemoryPressure`.
+- `AnimatedContent` hashes its target state some eight times for every change. A target that holds
+  `MapUiState` or a route is hashed through their own `hashCode`, which reads a few small fields:
+  keep it that way.
 - Do not unbound the nearby-places fan-out (four parses at a time). Unbounded, it filled the
   heap and stalled every allocation.
 
@@ -682,9 +711,11 @@ signed file the app fetches at launch (SPEC 11).
   zoom once a second (`VelaFps`), which is how to tell whether a pinch zoomed.
 - Log tags worth knowing: `VelaDirections`, `VelaSteps`, `VelaCapture` and `VelaSpeak` (set to
   DEBUG; `VelaSpeak` prints every spoken line and every line prepared ahead (`prepare:`), names
-  included, so only on a test phone), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
+  included, so only on a test phone), `VelaTiles` (set to DEBUG: every tile download with its level,
+  size and time), `VelaTraffic` (set to DEBUG: every traffic tile made, with its level and times), `VelaNet` (set to
+  DEBUG: every request's time and where it went, no address), `VelaTap`, `VelaSearch`, `VelaTransit`, `VelaDelta`,
   `VelaUpdate`, `VelaWeb`, `VelaSession`,
-  `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
+  `VelaFps`, `VelaCar`, `VelaSim`, `VelaPassAlert`, `VelaStart` (the start picture: read, and why it went), `VelaDot` (`setprop debug.vela.tune.dotLog 1`),
   `VelaCookies` (`setprop debug.vela.tune.cookieLog 1`: each Google request's cookies by count,
   bytes and name, never a value),
   `VelaNavTrace` (`setprop debug.vela.tune.navTraceLog 1`: the arrow's progress and headings per

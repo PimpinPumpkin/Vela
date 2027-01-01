@@ -187,8 +187,8 @@ class TransitousPiecesTest {
 
     // --- picking ----------------------------------------------------------------------------
 
-    private val red = Transitous.LineRef("A", "#d82233", true)
-    private val blue = Transitous.LineRef("B", "#0039a6", true)
+    private val red = Transitous.LineRef("A", "#d82233", Transitous.Tier.SUBWAY)
+    private val blue = Transitous.LineRef("B", "#0039a6", Transitous.Tier.SUBWAY)
     private fun stretch(refs: List<Transitous.LineRef>, pairs: List<String>, m: Double, repair: Int = Transitous.REPAIR_NONE) =
         Transitous.MapLine(listOf(a, east(m)), refs.mapNotNull { it.color }, Transitous.Kind.METRO, refs.map { it.name to it.color!! }, refs, pairs, m, repair)
 

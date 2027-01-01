@@ -706,8 +706,48 @@ Each says what a check would look at. Take one off the list when it has been see
 - "Only when it saves at least" under "Take faster routes automatically" (#1029): an offer that
   saves less goes at zero.
 
+#### Route loading
+
+- The route's line and time are drawn as Google answers, the turns follow, and the map frames the
+  trip's ends while it waits (SPEC 4.1, The early route, dial `earlyRoute`; 10.2, Framing a trip):
+  unit tests and an emulator. Check on a phone: one camera move per trip, a pick made among the
+  early routes kept, Start pressed before the turns are in, and a trip with Avoid tolls on.
+
+#### Opening the app and waiting less
+
+All of this has been seen on an emulator with software graphics and in unit tests only.
+
+- The start picture (SPEC 10.2, dial `startPicture`): check on a phone that the hand-over to the live
+  map does not show, light and dark, with wallpaper colors and with a downloaded region, that
+  the location dot does not double under it, and that no picture shows after a change of theme.
+- The splash screen's removal without its exit animation (SPEC 10.2).
+- The startup profile inside the APK (SPEC 13): Android 16 compiles from it at install on the
+  emulator (`dumpsys package dexopt` says `speed-profile`, `install`). Check a phone, and the first
+  start after an update from the in-app updater.
+- The kept manifests (`Manifests`, SPEC 7): a region built after the copy was kept is offered
+  within the hour.
+- On the first search page (SPEC 5.6, dial `earlySearch`), check that an open place stays open
+  as more pages arrive. The camera should hold when the leading pins stay the same. More branches
+  of a chain can move ahead of other places.
+- A place or search link over planned directions closes them (SPEC 5.6), and a place's Street View
+  picture comes with its first details, not seconds later (SPEC 10.7).
+- Hidden Google pages without pictures, map tiles and fonts, and the reviews reader that starts with
+  its page (SPEC 3.7, dial `leanPages`): seen on an emulator with a session in the limited view.
+  Check on a phone with the full view that a place's ten reviews come with their photos.
+
 #### Trips with stops
 
+- The stop search over the map (SPEC 4.11): seen on a phone on a standing drive in Davis, with the
+  bubbles and their minutes readable over the route, and panning the map at 59 to 68 pictures a
+  second while they show. Check on a drive that it stays smooth in moving traffic, and that the
+  minutes hold up against the arrival after Add stop.
+- The arrow stays above the bar and the stop search before the car is on the route (SPEC 4.7, the
+  pre-engage camera): seen on a phone on a standing drive. Start a real one on a parking lot, open the
+  search, close it, drive off.
+- A drive's map that has left the car and stands still is drawn at the drive's pace (SPEC 4.7, Frame
+  rate, dial `driveRest`): seen on an emulator only. On a phone, compare the pictures a second
+  (`debug.vela.fps`) and the processor time with the dial at 0 and 1, with the places up and on a map
+  panned away, and check that a pan or a pinch from rest starts at once.
 - A drive resumed after its process died keeps its stops, its saved route's points and its place
   destination (SPEC 4.4, `ResumeStops`): start a trip with a stop, kill the process, resume.
 - A stop offered by a tap while driving goes when the drive ends (SPEC 4.11), and the offer
@@ -748,6 +788,11 @@ Each says what a check would look at. Take one off the list when it has been see
   3.7, 4.7; issue #1536): a mock drive in Munich on an emulator that missed its exit three times. Not
   yet seen on a drive: turn the view on, leave the route on purpose, and look for the car, the new
   route and the destination all in view.
+- MapLibre 13.8.1 in place of 13.6.1: unit tests, and light, dark and tilted views and 3D buildings on
+  an emulator whose software graphics draw no map text. On a phone, names, shields and place icons
+  were sharp at z13, z15 and z17, with a few other names chosen than before: look again once the map
+  has settled. Check a drive with the arrow, satellite, a downloaded region with the
+  phone offline, and the car screen's map (`MapSnapshotter`).
 - The timed-prompt pills (SPEC 10.2, `TimedPromptButton`): the shade across Dismiss or Switch.
   Seen on the heads-up card, a forced faster-route offer and a forced stop offer on an Android 14
   emulator, light and dark, with the missing-voice card staying until answered. Check on a phone
@@ -772,8 +817,16 @@ Each says what a check would look at. Take one off the list when it has been see
   the `waterNamesClear` dial): seen on a Pixel 4a in simulated drives over the American River in
   Sacramento. Check that a name does not blink as the road's edge nears it. The
   car screen still draws them under the roads.
-- The houses fading over zoom 16 to 15.5, and the footprint overlay fading when its gate flips
-  (SPEC 4.7b, 6.4).
+- The browse map's fades in place of hard zoom edges (SPEC 6.3, `ZoomFades`) and the stepped sort
+  keys (SPEC 5.3, `SymbolSort`): draw calls counted on an emulator. On a phone: a slow pinch from
+  z18 to z12 in a dense city with nothing coming or going in one frame, and the frame rate there
+  before and after.
+- The drive camera's three fixed views and the picture-in-picture framing (SPEC 4.7, Nav camera and
+  Framing, dial `driveWide`): unit tests and simulated Davis drives on an emulator. Check on a drive
+  that the change into and out of the turn view reads well at town speed, that the fast-road view
+  comes on once on a ramp, and that the mini map shows the next turn in time.
+- The houses fading over zoom 16.6 to 17.1 under a pinch, and the footprint overlay fading when its
+  gate flips (SPEC 4.7b, 6.4).
 - The gray cross-street bubbles keep their side and move only when the zoom settles
   (`XLabelPick`, `XLabelScale`), and the turn bubble beside a light moves 32 dp on screen at stop
   zoom (seen on an emulator). With `lightInBubble` off, a bubble flipped at the screen's edge is
@@ -783,8 +836,22 @@ Each says what a check would look at. Take one off the list when it has been see
   on a phone and the car screen.
 - In a turn the turn arrows keep their heads, and on Fiord and Black the drive hides the
   basemap's road names (SPEC 4.7b, 6.3).
-- The zoom gestures and their fling during a drive (`MapZoomGestures`): checked on the browse map
-  only.
+- The zoom gestures and their fling during a drive (`MapZoomGestures`), and the map zooming about the
+  arrow while the camera follows (`pinchFollows`, dial `pinchFollow`): seen on an emulator. Check on a
+  phone that a pinch feels tied to the fingers.
+- The even rate of a pinch, a drag and a fling on the browsed map, and the clock speed asked for
+  them (`GesturePace`, dials `gestureFps`, `gestureShowMs`, `gestureBoostMs`): unit tests and an
+  emulator, and one warm Pixel 8 Pro with all of them at 0 and at their defaults. Check each dial by
+  itself, a cool phone (a heat limit held the clocks down in all runs but one), and that the map
+  does not lag the fingers.
+- The arrow drawn by the map (`DriveArrowLayer`, dial `arrowInMap`) and the camera's frame rate
+  (`DriveFramePacer`, `MapDrawGate`, dials `driveFps`, `driveFpsSlow`, `driveGate`, `driveShowMs`,
+  `driveScreenHz`, `pinchFps`): unit tests and simulated drives on an emulator and a Pixel 8 Pro. Check
+  on a drive that the change between 60 and 30 steps a second cannot be seen, that the screen's change
+  of rate does not show, and that the arrow keeps its look through a change of map look.
+- Map sources with nothing in them taken out of the frame (`IdleSources`, dial `idleSources`): seen
+  on an emulator. Check on a phone that search pins, saved places, drawings, transit lines, cameras
+  and the route all show when they should.
 - Zoom to the next turn heading-up (#1122): a far turn off to the side kept inside the screen's
   sides (`NavFraming.withSide`), checked in unit tests and a simulated drive on an emulator. Check
   on a drive with a far exit round a curve, and on the car screen. "Turn toward the next turn"
@@ -820,6 +887,14 @@ Each says what a check would look at. Take one off the list when it has been see
 - Written directions on the turn card off (#1008): on a phone drive, the card with the arrow, distance,
   shields and lanes alone, the "Then" tab with its arrow alone, an arrival, a roundabout, and
   TalkBack reading each arrow.
+
+#### The map engine
+
+- The map draws with Vela's own build of MapLibre (SPEC 6, The map engine). On a Pixel 8 Pro the labels,
+  road shields, place icons and traffic colors match Maven's library at three zooms, and pinching
+  draws 70 to 76 pictures a second against 52 to 55. Check on a drive that it stays that smooth and
+  that nothing blinks while labels are placed over several pictures. The app's memory on a phone,
+  the car map (drawn with `MapSnapshotter`) and phones with 32-bit processors have not been tried.
 
 #### Position and the dot
 
@@ -936,6 +1011,13 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Transit
 
+- The best transit trip picked and drawn by itself (SPEC 8, `TransitOrder.pick`): seen on an
+  emulator in San Francisco. On a phone, and with D-pad focus on the folded card's Start button.
+- A transit trip alone on the map with its stop names and line badges (SPEC 8,
+  `vela-transit-prev-names`): seen on an emulator in San Francisco. On a phone, on the satellite
+  map, and a trip with a change between a train and a bus.
+- The transit sheet's resting height and its two menus (SPEC 8, `TRANSIT_REST_SHARE`): seen on an
+  emulator. On a phone, with large fonts, on a small screen and with a D-pad in both menus.
 - One row per run on a station board that two feeds list (dial `departureTwins`, on; SPEC 8,
   Stops and boards): Prague's main station listed each train twice ("S9 (Os 9129)" and "S9"),
   Vienna's "EC 203" and "IC 203 Danubius". Unit tests. Not yet seen on a phone: Prague's and
@@ -1182,6 +1264,13 @@ Each says what a check would look at. Take one off the list when it has been see
   Checked on an emulator over eight long plans from Davis. To check on a phone: sheets slide in
   and out with their content, a back swipe on a sheet, and the Java heap after several long
   plans.
+- Traffic lines (SPEC 6.3, dials `trafficLines`, `trafficTogetherMs`, `trafficFadeMs`): seen on an
+  emulator in light, dark and satellite over San Francisco, Los Angeles and other big cities. Look
+  on a phone at the frame rate of a zoom with Traffic on, at a country that drives on the left, and
+  at roads whose color is missing or sits on the wrong side.
+- Tile downloads that outlive a zoom (SPEC, Tile downloads during a zoom, dial `tileKeeper`): unit
+  tests and 23 pinches on an emulator with a slow network. Not yet seen on a phone with a weak
+  signal: look for the map filling in right after a pinch, and for data use that stays the same.
 - The places bake's one row per business (#742) and single-supplier rule (#914, SPEC 5.2) are in
   the archives baked in December: not looked at on a phone. The corrections list
   (`tools/places-corrections.csv`) is empty.

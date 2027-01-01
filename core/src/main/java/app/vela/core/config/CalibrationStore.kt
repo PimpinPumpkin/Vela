@@ -251,6 +251,8 @@ class CalibrationStore @Inject constructor(
                 searchReviewsPayload = template("searchReviewsPayload", d.searchReviewsPayload),
                 searchPopularTimesUrl = template("searchPopularTimesUrl", d.searchPopularTimesUrl),
                 trafficTileUrl = template("trafficTileUrl", d.trafficTileUrl),
+                trafficLineTileUrl = template("trafficLineTileUrl", d.trafficLineTileUrl),
+                trafficIncidentTileUrl = template("trafficIncidentTileUrl", d.trafficIncidentTileUrl),
                 satelliteTileUrl = template("satelliteTileUrl", d.satelliteTileUrl),
                 transitPageUrl = template("transitPageUrl", d.transitPageUrl),
                 placePageUrl = template("placePageUrl", d.placePageUrl),

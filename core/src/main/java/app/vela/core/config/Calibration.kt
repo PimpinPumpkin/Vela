@@ -68,6 +68,10 @@ data class Calibration(
     // Raster tiles MapLibre fills itself ({z} {x} {y}): the live traffic overlay (phone and car
     // map) and the satellite close-ups past Esri's last level.
     val trafficTileUrl: String = DEFAULT_TRAFFIC_TILES,
+    // What the traffic lines are made from: the pictures without icons, always the light ones, and
+    // the list of incidents (`!4e3`).
+    val trafficLineTileUrl: String = DEFAULT_TRAFFIC_LINE_TILES,
+    val trafficIncidentTileUrl: String = DEFAULT_TRAFFIC_INCIDENT_TILES,
     val satelliteTileUrl: String = DEFAULT_SATELLITE_TILES,
     // Pages the hidden WebViews load. [transitPageUrl]: Google's transit directions ({ORIGIN} and
     // {DESTINATION} as "lat,lng", {DATA} the `!4m` block, {HL}). [placePageUrl]: a place's own page
@@ -235,7 +239,7 @@ data class Calibration(
         get() = listOf(
             searchEndpoint, directionsEndpoint, reviewsEndpoint, photosEndpoint, sessionWarmUrl, suggestEndpoint,
             reviewFeedEndpoint, searchReviewsUrl, searchPopularTimesUrl, streetViewSearchUrl, streetViewPanoUrl,
-            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
+            streetViewTileUrl, streetViewThumbUrl, trafficTileUrl, trafficLineTileUrl, trafficIncidentTileUrl, satelliteTileUrl, transitPageUrl, placePageUrl,
             cidPageUrl, homeWarmUrl, photoWarmUrl, myMapsKmlUrl, myMapsViewerUrl, revealEndpoint,
         )
 
@@ -246,6 +250,13 @@ data class Calibration(
 
     fun streetViewThumb(panoId: String, yawDeg: Double): String =
         streetViewThumbUrl.replace("{YAW}", yawDeg.toString()).replace("{PANOID}", panoId)
+
+    fun trafficLineTile(z: Int, x: Int, y: Int): String = tile(trafficLineTileUrl, z, x, y)
+    /** One request for the incidents of several tiles at zoom [z], each an x and a y. */
+    fun trafficIncidentTiles(z: Int, tiles: List<Pair<Int, Int>>): String =
+        trafficIncidentTileUrl.replace("{TILES}", tiles.joinToString("") { (x, y) -> "!1m4!1m3!1i$z!2i$x!3i$y" })
+    private fun tile(url: String, z: Int, x: Int, y: Int) =
+        url.replace("{z}", z.toString()).replace("{x}", x.toString()).replace("{y}", y.toString())
 
     /** [origin] and [destination] as "lat,lng"; [data] the `!4m` block. */
     fun transitPage(origin: String, destination: String, data: String, hl: String): String =
@@ -307,10 +318,17 @@ data class Calibration(
                 "[\"{FID}\"],null,null,null,null,[1,1,null,[[3],[4],[5],[6],[7]]],null,null,{TOKEN},null,null,null,0]]]"
         const val DEFAULT_SEARCH_POPULAR_TIMES_URL = "https://www.google.com/search?q={QUERY}&hl={HL}&gl={GL}"
         // The web map's own `/maps/vt` traffic tile, trimmed: no map version epoch, so it does not
-        // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile.
+        // rot. `!2straffic` the traffic layer, `!1e2` overlay, `!1i{z}!2i{x}!3i{y}` the tile,
+        // `!5m2!1e0!5f2` native 2x (512x512) PNG so strokes stay crisp on high-DPI displays.
         const val DEFAULT_TRAFFIC_TILES =
             "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m9!1e2!2straffic!3i999999" +
-                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m1!1e0"
+                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m2!1e0!5f2"
+        const val DEFAULT_TRAFFIC_LINE_TILES =
+            "https://www.google.com/maps/vt/pb=!1m4!1m3!1i{z}!2i{x}!3i{y}!2m3!1e2!2straffic!3i999999" +
+                "!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e0!5m2!1e0!5f2"
+        const val DEFAULT_TRAFFIC_INCIDENT_TILES =
+            "https://www.google.com/maps/vt/pb={TILES}!2m9!1e2!2straffic!3i999999" +
+                "!4m2!1sincidents!2s1!4m2!1sincidents_text!2s1!3m8!2sen!3sus!5e1105!12m4!1e68!2m2!1sset!2sRoadmap!4e3!5m2!1e0!5f2"
         const val DEFAULT_SATELLITE_TILES = "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
         const val DEFAULT_TRANSIT_PAGE = "https://www.google.com/maps/dir/{ORIGIN}/{DESTINATION}/data={DATA}?hl={HL}&gl=us"
         const val DEFAULT_PLACE_PAGE = "https://www.google.com/maps?cid={CID}&hl={HL}&gl=us"
@@ -331,6 +349,8 @@ data class Calibration(
             "streetViewTileUrl" to listOf("{PANOID}", "{X}", "{Y}", "{ZOOM}"),
             "streetViewThumbUrl" to listOf("{PANOID}", "{YAW}"),
             "trafficTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "trafficLineTileUrl" to listOf("{z}", "{x}", "{y}"),
+            "trafficIncidentTileUrl" to listOf("{TILES}"),
             "satelliteTileUrl" to listOf("{z}", "{x}", "{y}"),
             "transitPageUrl" to listOf("{ORIGIN}", "{DESTINATION}", "{DATA}", "{HL}"),
             "placePageUrl" to listOf("{CID}", "{HL}"),
