@@ -38,6 +38,14 @@ class LoopRampJumpTest {
         assertEquals(6.0, d, 0.5)
     }
 
+    @Test fun `a short kink in the far side is no way past the course`() {
+        // 0.7 m of sideways line where the far side passes the fix: it runs the far side's way.
+        val kinked = listOf(at(0.0, 0.0), at(120.0, 0.0), at(120.0, 60.0), at(60.0, 60.0), at(60.0, 12.0), at(60.7, 12.0), at(60.7, 12.0), at(61.0, 3.0), at(400.0, 3.0))
+        val (m, d) = NavEngine.projectAlong(kinked, NavEngine.cumulative(kinked), at(60.0, 12.0), 0.0, 600.0, anchorM = 55.0, courseDeg = 90.0)
+        assertEquals(60.0, m, 1.0)
+        assertEquals(12.0, d, 0.5)
+    }
+
     @Test fun `a far match the car's way still counts, a GPS gap catching up`() {
         // Heading south down the far leg after a gap: the course agrees, so it is taken.
         val (m, _) = NavEngine.projectAlong(line, cum, at(60.0, 30.0), 0.0, 600.0, anchorM = 55.0, courseDeg = 180.0)

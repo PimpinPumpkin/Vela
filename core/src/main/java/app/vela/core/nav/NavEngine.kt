@@ -82,6 +82,7 @@ object NavEngine {
      *  (projectAlong): a fix moves progress 40 m at most at highway speed. */
     private const val JUMP_COURSE_M = 80.0
     private const val JUMP_COURSE_DEG = 60.0
+    private const val SHORT_PIECE_M = 2.0 // a piece of the line shorter than this takes its direction from the line around it
     private const val ANCHOR_PENALTY = 0.02 // meters of perpendicular distance per meter of along-route distance from the anchor
     /** A pass of the line running more than this against the car's course is the other way of a
      *  road the route drives twice ([projectAlong], [AGAINST_PASS_M]). */
@@ -2970,11 +2971,12 @@ object NavEngine {
             val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, tMax(cum, i, capM))
             val d = hypot(ax + t * dx, ay + t * dy)
             val along = cum[i] + t * (cum[i + 1] - cum[i])
-            fun offOf(c: Double?) = if (c != null && len2 >= 4.0) {
-                val segDeg = (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
-                kotlin.math.abs(((c - segDeg + 540.0) % 360.0) - 180.0)
-            } else 0.0
-            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && len2 >= 4.0 && offOf(courseDeg) > JUMP_COURSE_DEG) continue
+            fun offOf(c: Double?): Double {
+                if (c == null) return 0.0
+                val segDeg = if (len2 >= SHORT_PIECE_M * SHORT_PIECE_M) Math.toDegrees(kotlin.math.atan2(dx, dy)) else bearingAround(path, i) ?: return 0.0
+                return kotlin.math.abs(((c - segDeg + 540.0) % 360.0) - 180.0)
+            }
+            if (courseDeg != null && anchorM != null && along - anchorM > JUMP_COURSE_M && offOf(courseDeg) > JUMP_COURSE_DEG) continue
             // With an anchor, a pass farther along has to be that much nearer to win (2 cm per
             // meter, the re-acquire's own rule): the window alone reaches 600 m ahead, and a
             // route that goes round a roundabout and comes BACK down the road it arrived on
@@ -2988,6 +2990,22 @@ object NavEngine {
             }
         }
         return bestAlong to bestD
+    }
+
+    /** The way the line runs around segment [i], for one under [SHORT_PIECE_M] long: its own two
+     *  points are too close to say. Taken between the nearest points either side that far apart;
+     *  null where the line has no such two. */
+    private fun bearingAround(path: List<LatLng>, i: Int): Double? {
+        var lo = i
+        var hi = i + 1
+        while (true) {
+            val dy = (path[hi].lat - path[lo].lat) * 111_320.0
+            val dx = (path[hi].lng - path[lo].lng) * 111_320.0 * cos(Math.toRadians(path[lo].lat))
+            if (hypot(dx, dy) >= SHORT_PIECE_M) return Math.toDegrees(kotlin.math.atan2(dx, dy))
+            if (lo == 0 && hi == path.lastIndex) return null
+            if (lo > 0) lo--
+            if (hi < path.lastIndex) hi++
+        }
     }
 
     /** [AGAINST_PASS_FIXES], dial `againstPassFixes`: 1 to 5. */

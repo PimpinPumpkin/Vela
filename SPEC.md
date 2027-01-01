@@ -3208,8 +3208,9 @@ Moving with a bearing to trust (at `headingMinMps` or faster, a fix rated `HEADI
 `JUMP_COURSE_M` (80 m) ahead must run within `JUMP_COURSE_DEG` (60 degrees) of the car's course.
 A loop ramp passes back beside its own entrance: without this its far side, 3 m from the fix
 while the ramp the car is on is 10 m off, scores better, progress jumps 346 m, and the car reads
-as driving against the route and is rerouted on the ramp it was told to take. A far match the
-car's way, as after a GPS gap, is still taken. On a drive at `HEADING_MIN_MPS` (5 m/s) or more,
+as driving against the route and is rerouted on the ramp it was told to take. A piece of the line
+under `SHORT_PIECE_M` (2 m) takes its direction from the line around it, between the nearest
+points that far apart. A far match the car's way, as after a GPS gap, is still taken. On a drive at `HEADING_MIN_MPS` (5 m/s) or more,
 a window match on a pass of the line running more than `AGAINST_PASS_DEG` (120 degrees) against
 the car's course scores `AGAINST_PASS_M` (20 m) worse (`projectAlong`), so on a route that drives
 a road twice (a U-turn ahead and back, as a reroute out of a lot can give) a car going the way of
