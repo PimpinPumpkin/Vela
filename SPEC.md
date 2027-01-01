@@ -12515,14 +12515,18 @@ The map:
   with the distance to it in a pill under it, `UPCOMING_W` (72 px) times the glance scale wide.
   The road pill's reserve for the speed corner grows by the same width while it shows.
 - During a drive, with "Road ahead bar on the car screen" (`RouteBarPref.carOn`, off by default,
-  apart from the phone's switch) on and the overview off, the road-ahead bar (10.2) runs along
-  the corner area's left edge (`drawRouteBar`), on
-  the snapshots and over the live map: the phone's `RouteBar.build` model, from the route's lights,
-  stop signs and cameras as the corridor draws them, the bundled plate cameras and the controller's
-  limit drops (`CarBridge.limitDrops`). Its sizes are written for 160 dpi and follow the overlay
-  scale over `CarScale.UNIT`. It is centered in the corner area's height
-  (`CarFraming.routeBarBounds`), beside the host's cards, where no card covers it: the band
-  between a turn card and an ETA card along the surface's left wall changes with the cards' heights.
+  apart from the phone's switch) on and the overview off, the road-ahead bar (10.2) is drawn on
+  the snapshots and over the live map (`drawRouteBar`): the phone's `RouteBar.build` model, from
+  the route's lights, stop signs and cameras as the corridor draws them, the bundled plate cameras
+  and the controller's limit drops (`CarBridge.limitDrops`). Its sizes are written for 160 dpi and
+  follow the overlay scale over `CarScale.UNIT`. When the host reserves a left card column
+  (`vis.left > 0`) and at least `LEFT_SLOT_MIN_H_DP` (72 dp) scaled by `k` remains within the
+  full surface height between the turn card clearance (`TURN_CARD_BASE_DP` 140 dp, plus
+  `TURN_CARD_LANES_DP` 36 dp with lanes and `TURN_CARD_THEN_DP` 36 dp with a "Then" step) and
+  `ETA_CARD_CLEARANCE_DP` (92 dp), `CarFraming.routeBarPlacement` puts the bar along the left
+  wall between the turn and arrival cards, shrinking gently down to 0.75× when the slot is below
+  `LEFT_SLOT_FULL_SCALE_H_DP` (140 dp); otherwise it falls back to `routeBarBounds` along
+  `vis.left` inside the corner area.
 
 
 ### 10.7 Street View

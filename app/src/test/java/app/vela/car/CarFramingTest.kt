@@ -102,6 +102,61 @@ class CarFramingTest {
         assertEquals(null, CarFraming.routeBarBounds(200f, 250f, 0.65f))
     }
 
+    @Test fun `route bar sits on the left wall between turn and ETA cards when room allows`() {
+        for ((surfaceH, k) in listOf(480f to 1f, 720f to 1.5f)) {
+            val compact = CarFraming.routeBarPlacement(
+                visLeft = 360f * k, visTop = 20f * k, visBottom = surfaceH - 20f * k,
+                surfaceH = surfaceH, k = k, hasLanes = false, hasThen = false,
+            )!!
+            val full = CarFraming.routeBarPlacement(
+                visLeft = 360f * k, visTop = 20f * k, visBottom = surfaceH - 20f * k,
+                surfaceH = surfaceH, k = k, hasLanes = true, hasThen = true,
+            )!!
+            val fullTurnDp = CarFraming.TURN_CARD_BASE_DP + CarFraming.TURN_CARD_LANES_DP + CarFraming.TURN_CARD_THEN_DP
+            for (p in listOf(compact, full)) {
+                assertEquals("h=$surfaceH leftX", 12f * k, p.leftX, 0f)
+                assertEquals("h=$surfaceH pillMinX", 4f * k, p.pillMinX, 0f)
+                assertTrue("h=$surfaceH botY=${p.botY}", p.botY <= surfaceH - CarFraming.ETA_CARD_CLEARANCE_DP * k)
+                assertTrue("h=$surfaceH barH=${p.botY - p.topY}", p.botY - p.topY >= CarFraming.LEFT_SLOT_MIN_H_DP * k)
+            }
+            assertTrue("h=$surfaceH compact topY=${compact.topY}", compact.topY >= CarFraming.TURN_CARD_BASE_DP * k)
+            assertTrue("h=$surfaceH full topY=${full.topY}", full.topY >= fullTurnDp * k)
+            assertTrue("compact bar should sit higher", compact.topY < full.topY)
+            assertTrue("compact bar should be taller", (compact.botY - compact.topY) > (full.botY - full.topY))
+        }
+    }
+
+    @Test fun `route bar scales in a tight slot and falls back when too short or without a left card column`() {
+        val tight = CarFraming.routeBarPlacement(
+            visLeft = 280f, visTop = 0f, visBottom = 390f,
+            surfaceH = 390f, k = 1f, hasLanes = true, hasThen = true,
+        )!!
+        assertEquals(12f, tight.leftX, 0f)
+        assertTrue("tight scale=${tight.scale}", tight.scale in 0.75f..<1f)
+
+        val short = CarFraming.routeBarPlacement(
+            visLeft = 280f, visTop = 0f, visBottom = 300f,
+            surfaceH = 300f, k = 1f, hasLanes = true, hasThen = true,
+        )!!
+        assertEquals(292f, short.leftX, 0f)
+        assertEquals(284f, short.pillMinX, 0f)
+        assertEquals(1f, short.scale, 0f)
+        val (fbTop, fbBot) = CarFraming.routeBarBounds(0f, 300f, 1f)!!
+        assertEquals(fbTop, short.topY, 0f)
+        assertEquals(fbBot, short.botY, 0f)
+
+        val noCard = CarFraming.routeBarPlacement(
+            visLeft = 0f, visTop = 0f, visBottom = 720f,
+            surfaceH = 720f, k = 1f,
+        )!!
+        assertEquals(12f, noCard.leftX, 0f)
+        assertEquals(4f, noCard.pillMinX, 0f)
+        assertEquals(1f, noCard.scale, 0f)
+        val (ncTop, ncBot) = CarFraming.routeBarBounds(0f, 720f, 1f)!!
+        assertEquals(ncTop, noCard.topY, 0f)
+        assertEquals(ncBot, noCard.botY, 0f)
+    }
+
     @Test fun `bridge corridor lists match active route and reject stale reroute lists`() {
         val routeA = listOf(LatLng(38.5449, -121.7405), LatLng(38.5600, -121.7000))
         val routeB = listOf(LatLng(38.5449, -121.7405), LatLng(38.5816, -121.4944))

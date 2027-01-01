@@ -200,6 +200,11 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
             if (s.paused) androidx.car.app.navigation.model.MessageInfo.Builder(carContext.appString(app.vela.R.string.car_paused)).build()
             else if (off != null) offLineInfo(off, s.nav.backToRoute)
             else ManeuverMapper.routingInfo(next, then, toNextM, imperial, variants, narrow, thenGap, laneShow)
+        val activeCard = !s.paused && off == null && next != null
+        deps.mapRenderer(carContext).setTurnCardExtras(
+            lanes = activeCard && toNextM <= laneShow && app.vela.ui.CarLanes.on.value && next.lanes.isNotEmpty(),
+            then = activeCard && then != null && ManeuverMapper.thenShown(thenGap, toNextM, laneShow),
+        )
         // What the car's card shows, for the recorded drive (TripLog `C`), when it changes.
         if (next != null && !toTrack) app.vela.diag.CardLog.car(s.route, s.nav.stepIndex, next, then, toNextM, narrow, app.vela.ui.CarLanes.on.value, s.paused, thenGap, laneShow)
         // The grade of the trip ahead, as the phone's bar takes it (TripTraffic).
