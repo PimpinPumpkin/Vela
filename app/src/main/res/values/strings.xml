@@ -189,6 +189,22 @@
     <string name="settings_show_reviews_hint">Off = place pages show no reviews, and Vela never fetches them.</string>
     <string name="settings_load_photos">Load photos</string>
     <string name="settings_load_photos_hint">Off = place pages show no photos, and nothing gets downloaded for them. Saves data.</string>
+    <string name="settings_airport_wait">Airport security wait times</string>
+    <string name="settings_airport_wait_hint">Shows the security line at an airport on its page, a short line under its name on the map, and the wait beside your arrival time when you go there. Asks the airport\'s own site, or FlightQueue and Lufthaven where the airport publishes none, once per airport every 3 minutes while shown. Off while offline or with Use less data on.</string>
+    <string name="place_airport_wait_title">Security wait times</string>
+    <string name="place_airport_wait_live">LIVE</string>
+    <string name="place_airport_wait_estimate">ESTIMATE</string>
+    <string name="place_airport_wait_no_data">No data</string>
+    <string name="place_airport_wait_closed">Closed</string>
+    <string name="place_airport_wait_passport">Passport control</string>
+    <string name="place_airport_wait_hours">Open %1$s</string> <!-- format: the checkpoint's hours as the source prints them -->
+    <string name="place_airport_wait_updated_now">Updated just now</string>
+    <string name="place_airport_wait_updated">Updated %1$s</string> <!-- format: a relative time, "2 min. ago" -->
+    <string name="place_airport_wait_footer">%1$s · %2$s</string> <!-- format: "Updated 2 min. ago", source name -->
+    <string name="place_airport_wait_source_link">Source</string>
+    <string name="airport_security_short">Security ~%1$d min</string>
+    <string name="airport_security_short_open">Security %1$d+ min</string>
+    <string name="place_arrive_security">Arrive %1$s · %2$s</string> <!-- format: a clock time, the security figure -->
     <string name="settings_hide_adult">Hide adult categories</string>
     <string name="settings_hide_adult_hint">On = hide bars, clubs, casinos, liquor stores and other adult / nightlife places from search and the map.</string>
     <string name="settings_hide_external_links">Hide website &amp; external links</string>

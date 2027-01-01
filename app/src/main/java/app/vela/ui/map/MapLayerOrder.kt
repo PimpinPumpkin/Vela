@@ -164,7 +164,7 @@ object MapLayerOrder {
         ),
         Group("shields", 115, BASEMAP_SHIELDS.toSet()),
         Group("exit numbers", 115, setOf(EXIT_SHIELD)),
-        Group("place labels", 120, setOf("airport"), listOf("label_", "place_")),
+        Group("place labels", 120, setOf("airport"), listOf("label_", "place_", "vela-airport-wait-")),
         // MapLibre's own, for the annotation API Vela does not use; added with the style.
         Group("MapLibre annotations", 125, prefixes = listOf("org.maplibre.annotations.")),
         Group("house numbers", 130, setOf("vela-housenumber"), listOf("vela-addr-")),
@@ -351,6 +351,12 @@ object MapLayerOrder {
 
     /** Beside the search results: route stop numbers, a GPX track's start. */
     fun besideResults(stack: LayerStack): Slot = stack.firstOf(MARKERS)?.let { Slot.Above(it) } ?: Slot.Top
+
+    /** The security wait under an airport's name: right over the basemap's airport label, or over its other place labels on a look without one. */
+    fun airportWaits(stack: LayerStack): Slot =
+        (stack.firstOf("airport") ?: stack.topIn(setOf("place labels")))?.let { Slot.Above(it) }
+            ?: firstLabel(stack)?.let { Slot.Below(it) }
+            ?: Slot.Top
 
     fun bikeShare(stack: LayerStack, below: String?): Slot =
         below?.takeIf { stack.has(it) }?.let { Slot.Below(it) } ?: Slot.Top
