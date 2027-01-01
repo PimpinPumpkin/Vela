@@ -858,12 +858,6 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             _state.map { it.navStarved }.distinctUntilChanged().collect { app.vela.diag.TripNote.add(if (it) "gps: no usable fix" else "gps: fixes back") }
         }
-        if (android.os.Build.VERSION.SDK_INT >= 29) runCatching {
-            (appContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).addThermalStatusListener { st ->
-                app.vela.diag.TripNote.add("heat: " + listOf("normal", "light", "moderate", "severe", "critical", "emergency", "shutdown").getOrElse(st) { "$st" })
-                app.vela.ui.map.HeatCap.hot.value = st >= android.os.PowerManager.THERMAL_STATUS_SEVERE
-            }
-        }
         viewModelScope.launch {
             var beat = 0
             while (true) {

@@ -10,10 +10,10 @@ import org.maplibre.android.MapLibre
  * does. With neither, the receiver decides again.
  */
 object EngineOnline {
-    private val holders = HashSet<String>()
+    private val holders = HashSet<Any>()
 
     @Synchronized
-    fun hold(owner: String, on: Boolean) {
+    fun hold(owner: Any, on: Boolean) {
         val before = holders.isNotEmpty()
         if (on) holders += owner else holders -= owner
         val after = holders.isNotEmpty()

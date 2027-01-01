@@ -313,7 +313,7 @@
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
-                <!-- Render turn-by-turn on the instrument cluster too (fed by NavigationManager.updateTrip). -->
+                <!-- A map on the instrument cluster too (car/ClusterSession). -->
                 <category android:name="androidx.car.app.category.FEATURE_CLUSTER" />
             </intent-filter>
             <!-- Accept a navigation intent (assistant "navigate to X" / another app's geo: URI) and go

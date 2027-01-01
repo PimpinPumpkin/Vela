@@ -8,6 +8,7 @@ import app.vela.core.nav.RouteProjection
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -102,6 +103,22 @@ class CarLiveMathTest {
         assertEquals(CarLiveMath.FRAME_CAP_MIN, CarLiveMath.capFor(60f, 5.0))
         assertEquals(60, CarLiveMath.capFor(60f, -1.0))
         assertEquals(60, CarLiveMath.capFor(60f, Double.NaN))
+    }
+
+    private fun labelAt(x: Float, y: Float, puck: FloatArray? = floatArrayOf(830f, 390f, 890f, 450f)) =
+        CarLiveMath.turnLabelAt(x, y, 200f, 40f, 10f, floatArrayOf(500f, 100f, 1200f, 500f), puck)
+
+    @Test fun `the turn label sits up and right of the turn, and left of it at the right edge`() {
+        assertArrayEquals(floatArrayOf(870f, 200f), labelAt(860f, 250f), 0f)
+        assertArrayEquals(floatArrayOf(940f, 200f), labelAt(1150f, 250f), 0f)
+        assertArrayEquals(floatArrayOf(870f, 100f), labelAt(860f, 110f), 0f)
+    }
+
+    @Test fun `the turn label clears the arrow, and a turn out of view has none`() {
+        assertArrayEquals(floatArrayOf(870f, 340f), labelAt(860f, 420f), 0f)
+        assertArrayEquals(floatArrayOf(870f, 370f), labelAt(860f, 420f, puck = null), 0f)
+        assertNull(labelAt(860f, 50f))
+        assertNull(labelAt(1300f, 250f))
     }
 
     @Test fun `the piece holds while the cut is on it and moves on near its end`() {

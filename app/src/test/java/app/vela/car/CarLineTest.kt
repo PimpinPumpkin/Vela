@@ -58,4 +58,15 @@ class CarLineTest {
         assertFalse(CarLine.sameGeometry(first, route(null)))
         assertFalse(CarLine.sameGeometry(null, first))
     }
+
+    @Test fun `both of the car's maps get one line per route, and new traffic keeps it`() {
+        val shared = CarRouteLine()
+        val first = route(road)
+        val line = shared.of(first)
+        assertSame(line, shared.of(first))
+        val traffic = shared.of(first.copy(trafficSpans = listOf(TrafficSpan(3, 100.0, 50.0))))
+        assertSame(line.poly, traffic.poly)
+        assertEquals(3, traffic.spans.single().level)
+        assertEquals(google, shared.of(route(null)).poly)
+    }
 }

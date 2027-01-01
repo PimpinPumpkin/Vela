@@ -3,6 +3,7 @@ package app.vela.offline
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -29,10 +30,27 @@ class LocalBasemapTilesTest {
         assertEquals(204, get(tiles, 15, 1, 1).first)
     }
 
+    @Test fun `the cached map holds until each of the car's maps lets go`() {
+        val main = Any()
+        val cluster = Any()
+        try {
+            LocalBasemapTiles.holdCacheOnly(main, true)
+            LocalBasemapTiles.holdCacheOnly(main, true)
+            LocalBasemapTiles.holdCacheOnly(cluster, true)
+            LocalBasemapTiles.holdCacheOnly(cluster, false)
+            assertTrue(LocalBasemapTiles.cacheOnly)
+            LocalBasemapTiles.holdCacheOnly(main, false)
+            assertFalse(LocalBasemapTiles.cacheOnly)
+        } finally {
+            LocalBasemapTiles.holdCacheOnly(main, false)
+            LocalBasemapTiles.holdCacheOnly(cluster, false)
+        }
+    }
+
     @Test fun `for the car's cached map the hook settles what the cache could not, with no network`() {
         LocalBasemapTiles.refresh(emptyMap(), "world", 14)
         val tile = "https://tiles.openfreemap.org/planet/20260101_001001_pt/15/5000/12000.pbf"
-        LocalBasemapTiles.cacheOnly = true
+        LocalBasemapTiles.holdCacheOnly("car", true)
         try {
             // A tile the cache lacks: empty, and stored as unusable.
             client.newCall(Request.Builder().url(tile).build()).execute().use { r ->
@@ -44,7 +62,7 @@ class LocalBasemapTilesTest {
                 assertEquals(304, r.code)
             }
         } finally {
-            LocalBasemapTiles.cacheOnly = false
+            LocalBasemapTiles.holdCacheOnly("car", false)
         }
     }
 

@@ -2,6 +2,7 @@ package app.vela.car.screen
 
 import androidx.car.app.CarContext
 import app.vela.car.CarMapRenderer
+import app.vela.car.CarRouteLine
 import app.vela.core.data.MapDataSource
 import app.vela.core.data.PlaceShortcutStore
 import app.vela.core.data.RecentPlaceStore
@@ -31,6 +32,8 @@ data class CarDeps(
     val piperSynth: app.vela.voice.PiperSynth,
     // The places archives (downloaded or streamed), which a search Google refused reads (CarOpenSearch).
     val placesStore: app.vela.offline.PlacesTileStore,
+    // The drive's drawn line, shared with the cluster's map.
+    val routeLine: CarRouteLine,
 ) {
     /** For a streamed places archive: bounded, as the phone's, so a stalled range never holds a
      *  search up for long. */
@@ -42,6 +45,6 @@ data class CarDeps(
     // (set as the callback in each onStart) and just switch its mode (browse / preview / nav).
     private var sharedRenderer: CarMapRenderer? = null
     fun mapRenderer(ctx: CarContext): CarMapRenderer =
-        sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, basemapStore, http, voiceGuide).also { sharedRenderer = it }
+        sharedRenderer ?: CarMapRenderer(ctx, locationProvider, navSession, basemapStore, http, voiceGuide, routeLine = routeLine).also { sharedRenderer = it }
     fun stopMapRenderer() { sharedRenderer?.stop() }
 }
