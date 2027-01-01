@@ -1,13 +1,19 @@
 package app.vela.ui.map
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import app.vela.core.util.VisibleArea
@@ -45,6 +51,12 @@ internal object MapCover {
         return VisibleArea.center(m, if (alone) emptyList() else covers.values.toList())
     }
 
+    /** Whether a panel lies under or over any part of [b] (left, top, right, bottom in window
+     *  pixels). The search bar alone is not one. Reads snapshot state. */
+    fun overlaps(b: FloatArray): Boolean = covers.any { (owner, c) ->
+        onlyWithOthers[owner] != true && c[0] < b[2] && b[0] < c[2] && c[1] < b[3] && b[1] < c[3]
+    }
+
     internal fun set(owner: Any, bounds: FloatArray?, withOthersOnly: Boolean = false) {
         if (bounds == null) {
             covers.remove(owner)
@@ -73,6 +85,25 @@ internal object MapCover {
  *  the crosshair stays in the middle of the screen, where the D-pad map target draws its own. */
 internal fun Modifier.coversMap(withOthersOnly: Boolean = false): Modifier =
     this then if (withOthersOnly) CoversMapElement.WITH_OTHERS else CoversMapElement.ALWAYS
+
+/** For a card drawn over the map that belongs to no panel (a download's progress): it shows only
+ *  where the map is bare, and fades out, out of reach of a tap, while a panel lies where it is
+ *  ([MapCover.overlaps]). Over an open place page raised to the top it hid the place's name. It
+ *  keeps its place, so it comes back as the panel goes down. */
+@Composable
+internal fun Modifier.onBareMap(): Modifier {
+    val mine = remember { mutableStateOf<FloatArray?>(null) }
+    val covered by remember { derivedStateOf { mine.value?.let(MapCover::overlaps) == true } }
+    val shown = animateFloatAsState(if (covered) 0f else 1f, label = "cardOnBareMap")
+    return this
+        .onGloballyPositioned { c -> MapCover.bounds(c).let { b -> if (!b.contentEquals(mine.value)) mine.value = b } }
+        .layout { measurable, constraints ->
+            val card = measurable.measure(constraints)
+            layout(card.width, card.height) {
+                if (shown.value > 0f) card.placeWithLayer(0, 0) { alpha = shown.value }
+            }
+        }
+}
 
 /** For an opaque page that covers the whole map while it is composed and [on]: the search page,
  *  search along the route in portrait, the photo viewer, the reviews page at rest, a transit

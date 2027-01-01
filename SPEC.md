@@ -8942,7 +8942,12 @@ Gate state is composable-scoped, because `getMapAsync` can register listeners tw
 
 ### 7.1 What a region download contains
 
-`MapViewModel.downloadRoutingGraph` pulls a region as one flow under one progress card:
+`MapViewModel.downloadRoutingGraph` pulls a region as one flow under one progress card. The card
+sits at the top of the map, as the voice's and a saved area's do, and shows only where no panel lies
+(`Modifier.onBareMap`, `MapCover.overlaps`): it fades out, with its Cancel, while a place page or a
+list is up that high, and comes back as the panel goes down. The download's notification stays.
+
+A region's download holds:
 
 1. The routing file, `obf/<id>.obf`.
 2. The region's place pack, `poipacks/<id>.db` (rules below).
@@ -10223,7 +10228,7 @@ is on screen (`nonTransitRouteUp` in `MapSurface`): orange and red lines read as
 - A run's stop list (`RouteDetailSheet`) fills the screen. Its title beside the line pill is the
   headsign; the line name stays in the pill only (`routeDetailHeader`). `MapScreen` draws it after the map's
   floating pieces (the Street View preview, the locate, parking and layers buttons), so none of
-  them shows over it; only the status and download cards are drawn above it. A map link opened
+  them shows over it; only the status card is drawn above it. A map link opened
   while it is up closes it (`openDeepLink`), so the place or Street View the link opens is not
   under it.
 - `TransitStopCache`: each successful viewport fetch overwrites its area in a 24-area on-disk

@@ -5701,7 +5701,7 @@ internal object StatusHold {
 @Composable
 private fun VoiceDownloadCard(installing: Boolean, pct: Float, onCancel: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Card(
-        modifier.clearOfSideNavBar().fillMaxWidth(),
+        modifier.onBareMap().clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -5736,7 +5736,7 @@ private fun VoiceDownloadCard(installing: Boolean, pct: Float, onCancel: (() -> 
 @Composable
 private fun RegionDownloadCard(name: String, places: Boolean, pct: Int, area: Boolean = false, stage: Int = 0, fileStep: Int? = null, onCancel: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Card(
-        modifier.clearOfSideNavBar().fillMaxWidth(),
+        modifier.onBareMap().clearOfSideNavBar().fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = app.vela.ui.theme.mapCardContainer(),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

@@ -49,6 +49,8 @@ fun VelaProgressBarOf(
             // ends round without fighting the M3 version's stop-indicator behavior.
             strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
             color = MaterialTheme.colorScheme.primary,
+            // No dot at the far end: on a bar just begun it was the only mark there.
+            drawStopIndicator = {},
         )
     }
 }
