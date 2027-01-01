@@ -34,6 +34,7 @@ data class TransitStopTime(
     val location: LatLng? = null,       // stop position (for drawing / walk-leg routing)
     val canceled: Boolean = false,     // this call is canceled (GTFS-Realtime; Google data never sets it)
     val delayMin: Int? = null,          // realtime minus timetable, minutes; negative = running early
+    val realtime: Boolean = false,      // the feed has a live time for this call, so "on time" is known
 )
 
 /**
@@ -70,6 +71,24 @@ data class TransitStep(
     // A bike-share leg's bike. The leg reads like a ride: [line] is the system, [boardStop] the
     // station the bike is taken from and [alightStop] the one it is returned to.
     val rental: TransitRental? = null,
+    // A ride's trip id at the open planner, the key that finds its vehicle in the agency's live feed.
+    val tripId: String? = null,
+)
+
+/** How full a vehicle is, in Google's three words. */
+enum class TransitCrowding { NOT_CROWDED, SOME, CROWDED }
+
+/** One service alert on a trip: its headline, the long text behind it and the agency's page about it. */
+data class TransitAlert(val header: String, val body: String? = null, val url: String? = null)
+
+/** What a trip's page shows beyond its timeline, from the open planner and the agencies' live feeds. A missing source
+ *  stays empty, nothing is guessed. */
+data class TransitExtras(
+    val fare: String? = null,                // "$2.00": one adult ride for the whole trip
+    val farePayWith: String? = null,         // the ways to pay the fare lists besides cash
+    val agencyUrl: String? = null,           // the agency's fare page, else its site
+    val alerts: List<TransitAlert> = emptyList(),
+    val crowding: List<TransitCrowding?> = emptyList(), // one for each ride, in order; null = nothing reported
 )
 
 /**
@@ -89,8 +108,10 @@ data class TransitItinerary(
     val agency: String? = null,        // "Amtrak Chartered Vehicle"
     val agencyPhone: String? = null,   // "1 (305) 891-3131" — dialable "Tickets and information"
     val alerts: List<String> = emptyList(), // service alerts ("Route 9 - Southbound Detour")
+    val alertDetails: List<TransitAlert> = emptyList(), // the same alerts with their long text
     val fare: String? = null,          // "$2.25" when the agency provides it (often absent)
     val frequencyText: String? = null, // "10 min": the trip's service runs this often (Google's trip[13])
     val lines: List<TransitLine> = emptyList(),
     val steps: List<TransitStep> = emptyList(),
+    val extras: TransitExtras? = null, // fare, alerts and crowding from the open planner, when known
 )
