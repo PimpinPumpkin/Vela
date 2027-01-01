@@ -72,6 +72,14 @@ object MapLayerOrder {
      *  snapshots draw them. */
     val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-dest-ring", "vela-car-dest-dot")
 
+    /** The Safety layer (`SafetyLayer`), bottom to top: its shading, placed by [shapes], and the
+     *  names and dots of the zoomed-out view, placed by [drawingLabels]. */
+    val SAFETY_SHADING = listOf(
+        "vela-safety-ov-back-fill", "vela-safety-ov-back-line", "vela-safety-ov-fill", "vela-safety-ov-line",
+        "vela-safety-ov-circ-fill", "vela-safety-ov-circ-line", "vela-safety-fill", "vela-safety-heat",
+    )
+    val SAFETY_NAMES = listOf("vela-safety-ov-dot", "vela-safety-ov-dot-label", "vela-safety-ov-label")
+
     /** Camera badges the street callouts yield to. */
     val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam")
 
@@ -145,6 +153,7 @@ object MapLayerOrder {
         Group("satellite imagery", 62, setOf(SATELLITE, "vela-sat-deep", SATELLITE_ROADS)),
         Group("traffic raster", 64, setOf(TRAFFIC)),
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
+        Group("safety shading", 64, SAFETY_SHADING.toSet()),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
         Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", CAR_ROUTE.first())),
@@ -178,6 +187,7 @@ object MapLayerOrder {
         Group("search results", 170, setOf(MARKERS, "vela-stopnums", "vela-gpx-start")),
         Group("pins", 175, setOf("vela-parking", "vela-saved", "vela-sv")),
         Group("drawing labels and points", 175, setOf("vela-shapes-label", "vela-shapes-area-label", "vela-shapes-dots")),
+        Group("safety names", 175, SAFETY_NAMES.toSet()),
         Group("stations", 180, setOf("vela-osm-stations", "vela-bikeshare", TRANSIT_STOPS)),
         Group("location", 185, setOf("vela-me-accuracy", "vela-me-accuracy-edge", "vela-me-arrow", "vela-me")),
         Group("on top", 190, setOf("vela-preview", "vela-route-bubbles", "vela-nav-exit", NAV_TURN, NAV_TURN_CARD, "vela-nav-roadlabels-fade")),
@@ -406,7 +416,7 @@ object MapLayerOrder {
             ?: firstLabel(stack)?.let { Slot.Below(it) }
             ?: Slot.Top
 
-    /** The first drawn-shape layer; each next one goes above the one before when this is
+    /** The first drawn-shape layer (or Safety shading layer); each next one goes above the one before when this is
      *  [Slot.Above], else under the same layer. On the imagery, else under the place dots. */
     fun shapes(stack: LayerStack): Slot =
         satelliteTop(stack)?.let { Slot.Above(it) }
