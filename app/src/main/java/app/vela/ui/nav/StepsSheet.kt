@@ -239,6 +239,7 @@ fun StepsSheet(
             // eats the fling instead of letting the list scroll run away with it.
             private var draggingSheet = false
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.Drag) return Offset.Zero
                 val atTop = listState.firstVisibleItemIndex == 0 &&
                     listState.firstVisibleItemScrollOffset == 0
                 // Downward drag with the list at its top pulls the sheet; an upward drag

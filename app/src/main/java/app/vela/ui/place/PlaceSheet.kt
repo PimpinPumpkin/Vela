@@ -554,6 +554,7 @@ fun PlaceSheet(
             // and eats the fling instead of letting the body scroll run away with it.
             private var draggingSheet = false
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.Drag) return Offset.Zero
                 // The classic bottom-sheet grammar, 1:1 with the finger: a downward drag with the
                 // body at its top SHRINKS the sheet; an upward drag GROWS it while it still has
                 // room (content only scrolls once the sheet is fully expanded) - Google's feel.
@@ -1131,7 +1132,7 @@ fun PlaceSheet(
                 if (!app.vela.ui.HideExternalLinks.on.value) {
                     place.website?.let { site ->
                         ActionPill(Sym.Language, stringResource(R.string.place_website)) {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.trim().let { if ("://" in it) it else "https://${it.removePrefix("//")}" }))) }
                         }
                     }
                 }
@@ -1319,7 +1320,7 @@ fun PlaceSheet(
                 InfoDivider(dim)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).copyOnLongPress(site, R.string.place_link_copied) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.trim().let { if ("://" in it) it else "https://${it.removePrefix("//")}" }))) }
                     }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1721,6 +1722,7 @@ fun DirectionsPanel(
         object : NestedScrollConnection {
             private var dragging = false
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.Drag) return Offset.Zero
                 if (available.y > 0f && dirBodyScroll.value == 0 && dirH.value > 0f) {
                     dragging = true; dragDirBy(available.y); return available
                 }

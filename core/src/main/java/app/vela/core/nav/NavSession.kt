@@ -760,6 +760,7 @@ class NavSession @Inject constructor(
                 passedStops = 0
                 planRoute = r
             }
+            recheckJob?.cancel()
             keepDriveEnd(r)
             lastSwapReason = swapReason
             lastRecheckMs = SystemClock.elapsedRealtime()
@@ -785,6 +786,7 @@ class NavSession @Inject constructor(
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
                     fasterRoute = null,
+                    fasterSavingSeconds = 0.0,
                     nextStop = seededNextStop(r, r.durationInTrafficSeconds ?: r.durationSeconds),
                 )
             }
@@ -2396,6 +2398,7 @@ class NavSession @Inject constructor(
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
                     fasterRoute = null,
+                    fasterSavingSeconds = 0.0,
                     nextStop = seededNextStop(r, r.durationInTrafficSeconds ?: r.durationSeconds),
                 )
             }
