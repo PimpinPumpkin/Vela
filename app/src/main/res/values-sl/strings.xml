@@ -288,7 +288,6 @@
     <string name="settings_places_source_open">Podatki Vela</string>
     <string name="settings_places_source_google">Google</string>
     <string name="settings_places_source_both">Oboje</string>
-    <string name="settings_places_source_open_hint">Ikone prihajajo iz podatkov Vela. Premikanje zemljevida ne pošilja zahtev Googlu, delujejo pa tudi brez povezave.</string>
     <string name="settings_places_source_google_hint">Ikone prihajajo iz Googla. Vsako premikanje zemljevida pošlje lokacijo prikaza Googlu, brez povezave pa ikone niso prikazane.</string>
     <string name="settings_places_source_both_hint">Prikaže ikone Vela in dodatne Googlove ikone, ko nehate premikati zemljevid.</string>
     <string name="settings_places_source_note">Iskanje ali dotik mesta še vedno pošlje zahtevo Googlu za odpiralni čas, ocene in fotografije, ne glede na izbrani vir.</string>
@@ -644,7 +643,6 @@
     <string name="welcome_google_intro">To lahko pozneje spremeniš v nastavitvah ali izklopiš samo posamezne možnosti.</string>
     <string name="welcome_google_on_title">Uporabi Google</string>
     <string name="welcome_google_on_gives">Ocene, fotografije, promet v živo in Street View.</string>
-    <string name="welcome_google_on_sends">Iskanja in poti se pošljejo Googlu brez računa.</string>
     <string name="welcome_google_off_title">Brez Googla</string>
     <string name="welcome_google_off_gives">Samo odprti podatki. Brez ocen, fotografij ali prometa v živo.</string>
     <string name="welcome_google_off_sends">Googlu se ne pošlje nič.</string>
