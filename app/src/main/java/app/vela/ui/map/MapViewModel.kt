@@ -5002,7 +5002,9 @@ class MapViewModel @Inject constructor(
         // 2026-09-23: the editorial blurb and owner description used to be required too, and most
         // businesses have no owner description, so this hidden page loaded on nearly every tap.
         // The search reply already carries both when Google has them.
-        val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2
+        // An airport or a mall with no directory yet: only the reply for one place has it.
+        val wantsDirectory = p.directory == null && (app.vela.core.model.PlaceDirectory.likelyHost(p.category) || app.vela.core.model.PlaceDirectory.likelyHost(p.name))
+        val complete = p.popularTimes != null && p.reviewCount != null && !p.address.isNullOrBlank() && p.hours.size >= 2 && !wantsDirectory
         if (complete) { if (p.isListing()) app.vela.ui.PopularTimesHint.answered(true); thumbPano(p); return }
         _state.update { if (it.selected?.id == p.id) it.copy(loadingDetails = true) else it }
         viewModelScope.launch {
@@ -5022,7 +5024,7 @@ class MapViewModel @Inject constructor(
             // A reply can carry the count and still lack popular times the place has (seen on the 4a).
             // With `searchPopularTimes` off that retries whenever popular times are missing; on, the
             // Search page fills them in, so only a stripped reply (no count) is retried.
-            fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null)
+            fun complete(f: app.vela.core.model.PlaceDetails?) = f != null && (f.popularTimes != null || f.reviewCount != null) && (!wantsDirectory || f.directory != null)
             val fidKey = p.featureId
             val cachedDetails = fidKey?.let { placeCacheGet(detailsCache, it, PlaceCacheDials.detailsMs()) }
             // Each reply is shown as it lands; only popular times wait on the retries.
@@ -5124,6 +5126,7 @@ class MapViewModel @Inject constructor(
                     about = sel.about.ifEmpty { d.about },
                     featuredReview = sel.featuredReview ?: d.featuredReview,
                     updates = sel.updates.ifEmpty { d.updates },
+                    directory = sel.directory ?: d.directory,
                     // The pano and its heading travel together, so the yaw is never another view's.
                     svPanoId = sel.svPanoId ?: d.svPanoId,
                     svYawDeg = if (sel.svPanoId != null) sel.svYawDeg else d.svYawDeg,
@@ -5399,6 +5402,15 @@ class MapViewModel @Inject constructor(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PlaceCacheEntry<T>>?) = size > 80
     }
     private val photoCache = lru<app.vela.core.data.google.parse.PhotoPage>()
+
+    // A tile of the Directory tab asks through the same cache, so a tile seen makes the tap on that place free.
+    init {
+        ResultPhotos.fetch = { fid ->
+            val page = placeCacheGet(photoCache, fid, PlaceCacheDials.photosMs())
+                ?: dataSource.placePhotoPage(fid)?.also { if (it.photos.isNotEmpty()) placeCachePut(photoCache, fid, it) }
+            page?.photos.orEmpty().map { it.url }
+        }
+    }
     private val feedCache = lru<app.vela.core.data.google.parse.ReviewFeed>()
     private val detailsCache = lru<app.vela.core.model.PlaceDetails>()
     private fun <T> placeCacheGet(m: LinkedHashMap<String, PlaceCacheEntry<T>>, key: String, ttlMs: Long): T? = synchronized(m) {

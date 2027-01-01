@@ -1164,6 +1164,7 @@ fun PlaceSheet(
                 onTabs = { tabKeys = it }, onTabRowY = { tabRowY = it },
                 photosLoading = photosLoading, morePhotos = morePhotos, onMorePhotos = onMorePhotos, onPhotoCategories = onPhotoCategories,
                 photosHeld = onShowPhotos != null,
+                onOpenInside = onOpenSimilar,
                 overviewTail = {
             // Other Google listings at the same spot (a co-branded shop's duplicate
             // profile, or a different unit at the address), like Google's "Also at
@@ -4083,6 +4084,7 @@ private fun PlaceTabs(
     onMorePhotos: () -> Unit = {},
     onPhotoCategories: (() -> Unit)? = null,
     photosHeld: Boolean = false,
+    onOpenInside: (app.vela.core.model.SimilarPlace) -> Unit = {},
     overviewTail: @Composable () -> Unit = {},
     overview: @Composable () -> Unit = {},
 ) {
@@ -4118,6 +4120,7 @@ private fun PlaceTabs(
     // that arrives late never swaps the open one.
     val tabs = buildList {
         add("Overview")
+        if (!resolving && place.directory != null) add("Directory")
         if (!resolving && hasReviews) add("Reviews")
         // Decided from the first reply (a rated or reviewed place will have a gallery), so the tab
         // row never re-spaces itself when the photos land.
@@ -4217,6 +4220,7 @@ private fun PlaceTabs(
                         ) { photoStart = null }
                     }
                 }
+                "Directory" -> place.directory?.let { DirectoryTab(place, it, ink, dim, onOpenInside) }
                 "Updates" -> UpdatesSection(place.updates, ink, dim, title = false)
                 "Menu" -> {
                     var menuStart by remember(place.id) { mutableStateOf<Int?>(null) }
@@ -5161,6 +5165,7 @@ private fun PlaceTabRow(
                 "Overview" -> stringResource(R.string.place_tab_overview)
                 "Reviews" -> stringResource(R.string.place_tab_reviews)
                 "Photos" -> stringResource(R.string.place_tab_photos)
+                "Directory" -> stringResource(R.string.place_tab_directory)
                 "Updates" -> stringResource(R.string.place_updates)
                 "Menu" -> menuTabName ?: stringResource(R.string.place_tab_menu)
                 else -> key
