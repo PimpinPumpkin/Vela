@@ -1,0 +1,34 @@
+[
+ {
+  "nick": "cchd01234",
+  "inspectionID": "K1",
+  "inspectionDate": "2026-11-12T00:00:00.000Z",
+  "score": 94,
+  "InspectionType": "Routine",
+  "comments": "INVENTED COMMENT, call 303-555-0100",
+  "establishmentName": "Maple Fork Kitchen",
+  "addressLine1": "100 W Jackson St",
+  "city": "Ozark",
+  "state": "MO",
+  "zip": "65721",
+  "permitID": "R1",
+  "programName": "Food",
+  "scoreDisplay": ""
+ },
+ {
+  "nick": "cchd01234",
+  "inspectionID": "K2",
+  "inspectionDate": "2026-04-09T00:00:00.000Z",
+  "score": 87,
+  "InspectionType": "Routine",
+  "comments": "INVENTED COMMENT, call 303-555-0100",
+  "establishmentName": "Maple Fork Kitchen",
+  "addressLine1": "100 W Jackson St",
+  "city": "Ozark",
+  "state": "MO",
+  "zip": "65721",
+  "permitID": "R1",
+  "programName": "Food",
+  "scoreDisplay": ""
+ }
+]

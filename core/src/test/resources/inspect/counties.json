@@ -1,0 +1,153 @@
+{
+"search": [
+{
+"FacilityId": "FA0002357",
+"FacilityName": "SUBWAY #1698",
+"Address": "305 SE EVERETT MALL WAY 11 STE ",
+"CityStateZip": "EVERETT WA 98208-3250 ",
+"LastScore": 30.0,
+"attachmentId": "2fb70320-e6c0-4047-9320-b52400e34e04"
+},
+{
+"FacilityId": "FA0002879",
+"FacilityName": "SUBWAY #42976",
+"Address": "3943 116TH ST 106 STE ",
+"CityStateZip": "MARYSVILLE WA 98271-8448 ",
+"LastScore": 5.0,
+"attachmentId": "c4a506cc-6e86-431d-a36c-b35c0095f766"
+},
+{
+"FacilityId": "FA0002031",
+"FacilityName": "SUBWAY #20521",
+"Address": "3414 132ND ST 305 STE ",
+"CityStateZip": "BOTHELL WA 98012-4627 ",
+"LastScore": 10.0,
+"attachmentId": "8d94f3c6-e9a8-4b4c-b1d2-b4a400efd2f7"
+},
+{
+"FacilityId": "FA0001717",
+"FacilityName": "SUBWAY MARTHA LAKE #5867",
+"Address": "1233 164TH ST Q STE ",
+"CityStateZip": "LYNNWOOD WA 98087-8193 ",
+"LastScore": 0.0,
+"attachmentId": "05ec0dd3-4d38-4066-877d-b4f2010e5f49"
+}
+],
+"programs": [
+{
+"ProgramId": "PR0002233",
+"ProgramIdentifier": null,
+"ProgramCategory": "FOOD",
+"PE_DESCRIPTION": "SEATING 0-50 - MEDIUM RISK",
+"LastScore": 30.0,
+"attachmentId": "2fb70320-e6c0-4047-9320-b52400e34e04"
+}
+],
+"inspections": [
+{
+"activity_date": "2026-12-18T00:00:00",
+"service": "ROUTINE INSPECTION",
+"score": 30.0,
+"violations": [
+{
+"violation_text": "Proper hot holding temperatures  (5pts. if 130  degrees F to 134 degrees F)",
+"violation_description": "17 - Proper hot holding temperatures (5 points if 130F to 134F)"
+},
+{
+"violation_text": "Food-contact surfaces maintained, cleaned, sanitized",
+"violation_description": "42 - Food-contact surfaces maintained, cleaned, sanitized"
+}
+]
+},
+{
+"activity_date": "2026-07-09T00:00:00",
+"service": "ROUTINE INSPECTION",
+"score": 10.0,
+"violations": [
+{
+"violation_text": "Proper cold holding temperatures (5pts. if 42 degrees F to 45 degrees F)",
+"violation_description": "21 - Proper cold holding temperatures (5 points if 42F to 45F)"
+}
+]
+},
+{
+"activity_date": "2025-12-05T00:00:00",
+"service": "ROUTINE INSPECTION",
+"score": 0.0,
+"violations": []
+},
+{
+"activity_date": "2025-03-28T00:00:00",
+"service": "ROUTINE INSPECTION",
+"score": 5.0,
+"violations": [
+{
+"violation_text": "PIC certified by accredited program, or compliance with Code, or correct answers",
+"violation_description": "01 - PIC present, demonstrates knowledge and performs duties to maintain AMC. Certified manager on staff"
+}
+]
+}
+],
+"mi_places": [
+{
+"Name": "MCDONALDS",
+"Address": "1212 E WEST MAPLE RD",
+"City": "Walled Lake",
+"ZipCode": "48390",
+"License": "241927",
+"HeaderID": "738360"
+},
+{
+"Name": "RED OLIVE",
+"Address": "1212 W 14 MILE RD",
+"City": "Clawson",
+"ZipCode": "48017",
+"License": "062210",
+"HeaderID": "717334"
+}
+],
+"mi_visits": [
+{
+"HeaderID": "885129",
+"IncidentDate": "2026-12-09 00:00:00",
+"IncidentType": "Routine"
+},
+{
+"HeaderID": "866204",
+"IncidentDate": "2025-12-01 00:00:00",
+"IncidentType": "Routine"
+},
+{
+"HeaderID": "846168",
+"IncidentDate": "2025-06-09 00:00:00",
+"IncidentType": "Routine"
+},
+{
+"HeaderID": "831589",
+"IncidentDate": "2025-03-05 00:00:00",
+"IncidentType": "Complaint"
+},
+{
+"HeaderID": "822065",
+"IncidentDate": "2024-12-12 00:00:00",
+"IncidentType": "Enforcement Follow Up"
+}
+],
+"mi_details": [
+{
+"Violation": "3-501.16(A)(2)(B-C)",
+"Critical": "1",
+"ViolationCategory": "3-501.16(A)(2)(B-C) - Cold Holding"
+},
+{
+"Violation": "5-205.11",
+"Critical": "1",
+"ViolationCategory": "5-205.11 - Using a Handwashing Sink."
+},
+{
+"Violation": "3-305.11",
+"Critical": "1",
+"ViolationCategory": "3-305.11 - Food Storage."
+}
+]
+}
