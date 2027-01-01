@@ -236,6 +236,8 @@ class VelaApp : Application(), coil.ImageLoaderFactory {
         app.vela.ui.MapColors.init(this)
         app.vela.ui.MapButtonShape.init(this) // round or square map buttons (issue #797)
         app.vela.ui.TurnArrows.init(this) // arrows on the route at the turns ahead (issue #804)
+        app.vela.ui.DriveView3d.init(this)
+        app.vela.ui.map.ScanIntroPref.init(this)
         app.vela.ui.RouteBarPref.init(this) // road-ahead bar on/off, phone and car each
         app.vela.ui.TurnInstructionText.init(this)
         app.vela.ui.CarSpeed.init(this) // the car's speed badge, off by default
