@@ -243,6 +243,7 @@ import coil.compose.AsyncImage
 import app.vela.ui.RatingStars
 import app.vela.ui.SheetPalette
 import app.vela.ui.formatDistance
+import app.vela.ui.transitDistanceText
 import app.vela.ui.formatDuration
 import app.vela.ui.map.TransitNavState
 import kotlin.math.roundToInt
@@ -1995,10 +1996,7 @@ fun DirectionsPanel(
                 if (currentMode == TravelMode.BICYCLE) BikeShareSection(ink, dim, dark)
                 Spacer(Modifier.height(12.dp))
                 if (routes.isEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.place_finding_route), style = MaterialTheme.typography.bodyMedium, color = dim)
-                    }
+                    RouteWaitRow(dim)
                 } else {
                     // Fastest ETA across the alternates (list is sorted fastest-first, but take the min
                     // so the "+N min" deltas are robust even if two tie) → each slower route shows how much
@@ -2670,7 +2668,7 @@ private fun TransitRow(t: TransitItinerary, nowSec: Long, ink: Color, dim: Color
                     if (t.lines.size > 4) Text("+${t.lines.size - 4}", style = MaterialTheme.typography.labelMedium, color = dim)
                 }
             }
-            val sub = listOfNotNull(t.frequencyText?.let { stringResource(R.string.place_every, it) }, t.distanceText, t.agency).joinToString("  ·  ")
+            val sub = listOfNotNull(t.frequencyText?.let { stringResource(R.string.place_every, it) }, t.distanceText?.let(::transitDistanceText), t.agency).joinToString("  ·  ")
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = dim)
             BikeShareTripSummary(t, dim)
         }
@@ -2750,7 +2748,7 @@ private fun TransitStepRow(s: TransitStep, ink: Color, dim: Color, onWalkDirecti
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.place_walk), style = MaterialTheme.typography.bodyMedium, color = ink)
-                        val sub = listOfNotNull(s.durationText, s.distanceText).joinToString("  ·  ")
+                        val sub = listOfNotNull(s.durationText, s.distanceText?.let(::transitDistanceText)).joinToString("  ·  ")
                         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = dim)
                     }
                     if (canExpand) Icon(

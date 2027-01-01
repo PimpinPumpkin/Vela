@@ -414,7 +414,6 @@
     <string name="mapvm_none_found_along_route">Nenhum \"%1$s\" encontrado ao longo do seu trajeto</string>
     <string name="mapvm_search_failed">Falha na pesquisa</string>
     <string name="mapvm_dropped_pin">Marcador colocado</string>
-    <string name="mapvm_no_mode_route_found">Nenhum trajeto de %1$s encontrado</string>
     <string name="mapvm_directions_need_recalibration">As direções precisam de recalibração: %1$s</string>
     <string name="mapvm_routing_failed_reason">Falha ao traçar a rota: %1$s</string>
     <string name="mapvm_no_transit_routes">Nenhum trajeto de transporte público encontrado</string>

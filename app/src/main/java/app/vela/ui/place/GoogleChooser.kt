@@ -303,10 +303,7 @@ fun GoogleStyleDirectionsPanel(
                         Spacer(Modifier.height(10.dp))
                     }
                     if (route == null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(stringResource(R.string.place_finding_route), style = MaterialTheme.typography.bodyMedium, color = dim)
-                        }
+                        RouteWaitRow(dim)
                     } else {
                         val eta = route.durationInTrafficSeconds ?: route.durationSeconds
                         val fastest = routes.minOfOrNull { it.durationInTrafficSeconds ?: it.durationSeconds } ?: eta
@@ -764,4 +761,34 @@ internal fun AvoidChipsRow(
         AvoidChip(R.string.place_avoid_short_ferries, ferries, onFerries)
         AvoidChip(R.string.place_avoid_short_cameras, cameras, onCameras)
     }
+}
+
+/** The empty route sheet: the spinner while a fetch is out, the reason once it has ended (one state at a time). */
+@Composable
+internal fun RouteWaitRow(dim: androidx.compose.ui.graphics.Color) {
+    val note = ChooserUi.routeNote.value
+    if (note != null) {
+        // No way there at all: a pin over one bold line. An offline or failed fetch keeps the plain line.
+        if (note == stringResource(R.string.place_route_no_way)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Sym.Place, contentDescription = null, tint = dim, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.height(12.dp))
+                Text(note, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+            }
+            return
+        }
+        Text(note, style = MaterialTheme.typography.bodyMedium, color = dim)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(stringResource(R.string.place_finding_route), style = MaterialTheme.typography.bodyMedium, color = dim)
+    }
+}
+
+/** Signals from the route sheets to the screen. */
+object ChooserUi {
+    /** Why the route sheet has nothing to show once a fetch has ended (null while one is in flight, or
+     *  while routes are showing): the sheet draws this instead of the spinner. */
+    val routeNote = androidx.compose.runtime.mutableStateOf<String?>(null)
 }

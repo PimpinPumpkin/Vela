@@ -430,7 +430,6 @@
     <!-- format -->
     <string name="mapvm_search_failed">搜尋失敗</string>
     <string name="mapvm_dropped_pin">已標註的地點</string>
-    <string name="mapvm_no_mode_route_found">找不到%1$s路線</string>
     <!-- format -->
     <string name="mapvm_directions_need_recalibration">路線功能需要重新校準：%1$s</string>
     <!-- format -->

@@ -430,7 +430,6 @@
     <!-- format -->
     <string name="mapvm_search_failed">検索に失敗しました</string>
     <string name="mapvm_dropped_pin">指定した地点</string>
-    <string name="mapvm_no_mode_route_found">%1$sのルートが見つかりません</string>
     <!-- format -->
     <string name="mapvm_directions_need_recalibration">経路の再調整が必要です：%1$s</string>
     <!-- format -->
