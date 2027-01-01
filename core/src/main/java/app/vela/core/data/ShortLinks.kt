@@ -14,7 +14,9 @@ import java.net.URLDecoder
  * on (the default): the alternative is not being able to view a link someone sent at all.
  */
 object ShortLinks {
-    private val SHORTENER_HOSTS = setOf("maps.app.goo.gl", "goo.gl", "g.co")
+    // share.google is the link Google Maps' Share button makes now: a place sent from a phone
+    // arrives as one, and nothing else would open it.
+    private val SHORTENER_HOSTS = setOf("maps.app.goo.gl", "goo.gl", "g.co", "share.google")
 
     fun isShortener(url: String): Boolean = hostOf(url) in SHORTENER_HOSTS
 
