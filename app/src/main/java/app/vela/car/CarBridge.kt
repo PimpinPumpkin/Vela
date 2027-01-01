@@ -1,6 +1,7 @@
 package app.vela.car
 
 import app.vela.core.data.TrafficControl
+import app.vela.core.data.WazePoliceAlert
 import app.vela.core.model.LatLng
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,8 @@ object CarBridge {
     val speedCameras = MutableStateFlow<Pair<List<LatLng>?, List<LatLng>>>(null to emptyList())
     /** Sharp speed limit drops along the driven route, paired with the polyline they belong to. */
     val limitDrops = MutableStateFlow<Pair<List<LatLng>?, List<app.vela.core.nav.LimitDrops.Drop>>>(null to emptyList())
+    /** Waze alerts along the driven route. */
+    val wazePolice = MutableStateFlow<List<WazePoliceAlert>>(emptyList())
 
     /** Return the bridged items when they belong to [poly], or null when absent or from another route. */
     internal fun <T> matchRouteData(paired: Pair<List<LatLng>?, List<T>>, poly: List<LatLng>): List<T>? {
@@ -92,5 +95,6 @@ object CarBridge {
         speedCameras.value = null to emptyList()
         limitDrops.value = null to emptyList()
         upcomingSpeedLimit.value = null
+        wazePolice.value = emptyList()
     }
 }

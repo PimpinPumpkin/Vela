@@ -69,6 +69,7 @@ GrapheneOS and other ROMs with no GMS. License GPLv3. Distribution is F-Droid an
 | Traffic controls (lights, stops, crossings, humps) | Per-region road-features bake, Overpass only where no region exists | No | Yes |
 | Posted speed limits | Downloaded `.obf` routing region offline, or streamed `maxspeed-overlays` PMTiles online (`StreamedSpeedLimit`) | No | With a downloaded `.obf` region |
 | Surveillance and speed cameras | Bundled and hosted DeFlock dataset; OSM speed cameras | No | Yes |
+| Road alerts (police, accidents, hazards, closures, jams) | Waze Insights tile gRPC (`InsightsServingExternal/getInsightsTile` via automatic guest session), map display on by default | No | No |
 | Fuel prices on gas stations | US: Google's search reply. UK: the government's Fuel Finder, trimmed and hosted on the `fuel-gb` release (5.8) | US: in the search. UK: no | UK: the last file downloaded |
 | Bridge openings (Netherlands) | NDW open data, `planningsfeed_brugopeningen` | No | No |
 | Transit boards and stop icons | Transitous (open GTFS + GTFS-Realtime); a Google-listed stop Transitous does not cover falls back to the stop's Google page | Only as the fallback | Last board seen, cached areas |
@@ -131,6 +132,8 @@ written by `:app` into a plain flag there: `CategoryFilter.enabled`, `LowRamMode
   through the open sources.
 - A shared list is refused (`importList` returns null): its places exist only on Google's
   servers.
+- Waze crowd alerts (`WazePoliceAlerts`, `WazeInsightsClient`) and Evade police are disabled; no
+  requests are sent to Waze hosts.
 
 ### 2.2 Module tree
 
@@ -599,8 +602,9 @@ Not reachable without a key or a login. Each was probed and settled:
 - The `listentitiesreviews` RPC. It answers 404. Its template stays in calibration
   (`reviewsEndpoint`, `reviewsPb`) and nothing sends it.
 - Review "helpful" counts, which are zero for logged-out sessions.
-- EV charger detail beyond the type marker, the recently-opened badge, and live incidents
-  (Google serves binary vector tiles; Waze's feed is reCAPTCHA-gated).
+- EV charger detail beyond the type marker, the recently-opened badge, and Google's own live incidents
+  (Google serves binary vector tiles; live crowdsourced incidents instead come from Waze's
+  `InsightsServingExternal/getInsightsTile` gRPC feed via `WazeInsightsClient`).
 - A full session's review feed from a native request (3.7).
 
 ### 3.5 Shared-list import
@@ -2800,24 +2804,25 @@ Under the stops row the step sheet carries `DriveOptions` (`ui/nav/DriveOptions.
 its layout is in 10.2, Drive chrome). It reaches the view model through `DriveActions`, which
 `MapViewModel` fills, because MapScreen takes no new parameter.
 
-- The avoid chips are the route picker's row (`AvoidChipsRow`): Tolls, Highways, Ferries and
-  Cameras, showing what the drive's fetches use (`RoutingPrefs.avoidTollsNow`,
-  `avoidHighwaysNow`, `avoidFerriesNow`, and `tripCameras` over `FlockRouteAlert`). A tap calls
+- The avoid chips are the route picker's row (`AvoidChipsRow`): Tolls, Highways, Ferries,
+  Cameras, and Police (when Waze police reports are enabled), showing what the drive's fetches use
+  (`RoutingPrefs.avoidTollsNow`, `avoidHighwaysNow`, `avoidFerriesNow`, `tripCameras` over
+  `FlockRouteAlert`, and `tripEvadePolice` over `WazeAlertsPrefs.evadePoliceEffective`). A tap calls
   `setDriveAvoid`, which asks one replan from the car at once (`NavSession.replanForOptions`):
   the stops edit's user-ordered replan (`setStops`, swap reason `options-changed`) through the
   stops still ahead. That fetch and every reroute and recheck after it read the new flags, so a
   recheck never offers back what the drive now avoids.
 - "Remember for next time" (`DriveRemember`, pref `drive_options_remember`, off by default).
   Off, a chip sets this drive's own choice (`RoutingPrefs.tripTolls`, `tripHighways`,
-  `tripFerries`, `tripCameras`), which wins over the saved toggle either way, over "Avoid tolls
-  this trip" too, and ends with the drive (`RoutingPrefs.clearTrip` in `NavSession.stop`). On, a
+  `tripFerries`, `tripCameras`, `tripEvadePolice`), which wins over the saved toggle either way,
+  over "Avoid tolls this trip" too, and ends with the drive (`RoutingPrefs.clearTrip` in `NavSession.stop`). On, a
   chip saves as the route picker's does (`avoid_tolls`, `avoid_highways`, `avoid_ferries`,
-  `FlockRouteAlert`), and turning the switch on saves the drive's four as they stand, with no
+  `FlockRouteAlert`, `WazeAlertsPrefs.setEvadePolice`), and turning the switch on saves the drive's choices as they stand, with no
   replan. Google's help sends a driver to the drive's Settings to avoid toll roads and does not
   say whether the change outlasts the trip, so a change holds for the trip unless the switch is
   on. A drive resumed after its process died follows the saved toggles.
-- With Avoid cameras on for the drive, the replan's answers are ordered by `DriveCameraRank`
-  before the first drivable one is taken. It is the route picker's rule (`CameraDetour.choose`,
+- With Avoid cameras or Evade police on for the drive, the replan's answers are ordered by
+  `DriveCameraRank` / `DrivePoliceRank` before the first drivable one is taken. It is the route picker's rule (`CameraDetour.choose`,
   4.9): the answer past the fewest mapped cameras leads when it adds at most the lesser of
   `driveCameraShare` (0.25) of the fastest answer's time and `driveCameraMaxS` (600 s), ties to
   the faster. Dial `driveCameraRank` turns it off. The silent camera-detour vias still ahead are
@@ -5849,6 +5854,45 @@ since a cluster's centroid sits in the junction's middle. The corridor fetch is 
   is ignored: the feed keeps some that were never closed. The alert is the card for 6 s, the voice
   (a chime in Alerts only, like the camera alerts) and a car toast. A recorded-trip replay asks
   nothing.
+- Crowdsourced road alerts (`WazePoliceAlerts` + `WazeInsightsClient`, on by default, pref `waze_alerts_master_on`):
+  viewport queries resolve the regional Waze gRPC gateway (`wig-am.waze.com`, `wig-il.waze.com`, or
+  `wig-row.waze.com`) via `ConfigurationDiscoveryService/GetEnvironmentDiscovery` on `mobile.wazeapis.com`
+  using the midpoint lat/lng (`* 1e6`) cached per `2°` bucket, then call
+  `waze.insightsserving.InsightsServingExternal/getInsightsTile` by S2 level-10 cell token with
+  `Authorization: Waze <token>` from `com.waze.auth.AuthService/getToken`. Every gRPC and `rt.waze.com`
+  call carries a random app-generated `installId` UUID (`INSTALLATION-ID` / `ClientInfo` field 17,
+  persisted in `vela_waze_auth` and kept across `clear()` until app data is cleared) and a per-process
+  `sessionUuid` (field 26); no GPS breadcrumbs, driving speed, search queries, or report submissions
+  are sent. Vela provisions a local guest account on `https://rt.waze.com/rtserver/distrib/command`
+  (`Register` element `2219`, `isGuest = true`) automatically, with no user login (30 s per-cell cache,
+  credentials kept in `vela_waze_auth` and excluded from `SettingsBackup`). Alerts cover police
+  (splitting camera subtypes), accidents (`ACCIDENT` and `CRASH`), road hazards (including weather,
+  blocked lanes, animals, construction, and dedicated pothole matching), road closures, and traffic jams.
+  Disabled when `GoogleFree` is on. A zoom floor of `MIN_ZOOM` (z7.0 browsing, z6.0 with an active
+  route) keeps viewport cells bounded (`maxCells = 12`). `MapViewModel` polls every 45 s while foregrounded
+  or navigating and prunes expired reports (`isExpired`), `VelaMapView` declutters same-category
+  badges within 45 m (`MapDeclutter`) and gives rendered badges tap priority, and `WazePoliceAlerts.summarizeAlongRoute`
+  feeds per-category counts (`WazeRouteAlertCounts`) into the route chooser. With "Evade police"
+  on (off by default, `waze_evade_police_on`, under Settings > Waze crowd alerts, the driving
+  route chooser's Avoid chip row, and mid-drive Drive options), `MapViewModel.refreshPoliceOnRoute`
+  reuses `CameraDetour.choose` within `min(fastestEta * wazeEvadeShare, wazeEvadeMaxS)` (defaults
+  `0.25` and `600 s`) to lead with fewer police reports (`CameraRoutePlan.keepsSavedLead` applies
+  unless the Police chip was tapped). When probing side-street bypasses (`tryClusterDetour` with
+  `WazePoliceAlerts.policeAlongMeters` at `45 m` corridor and `200 m` endpoint margin), it tries
+  `150 m` left/right vias first and falls back to `CameraDetour.widerPair` (`320 m` offset shifted
+  `250 m` upstream) when `150 m` snaps back onto the same road, carrying winning waypoints in
+  `Route.detourPlan`. During an active drive, `NavController` refreshes the route corridor every
+  60 s (`ROUTE_POLICE_REFRESH_MS`), projects alerts onto `RouteBar`, forwards `CarBridge.wazePolice`
+  to `CarMapRenderer` (drawn from zoom 10+), speaks each category/subtype warning once per report
+  (`closuresWarnOn` default on; other voice toggles default off), and when Evade police is active
+  checks newly spotted reports `600 m` to `20 km` ahead (`LIVE_POLICE_EVADE_COOLDOWN_MS` 120 s,
+  up to `LIVE_POLICE_MAX_PROBES` 3 side-street probes, verified against the candidate's corridor),
+  offering any reachable bypass via `NavSession.offerPoliceBypass` on `FasterRouteCard`, voice, and
+  Android Auto.
+- Alert trigger distances (`AlertDistancePrefs`): navigation alert timing defaults to speed times 12 s
+  clamped to 150–600 m ("Dynamic"), or a user-selected fixed lead in meters (200, 300, 500, 750, 1000, 1500 m,
+  or custom 50–3000 m), with per-alert overrides for speed cameras, plate cameras, police, accidents, hazards,
+  closures and traffic jams.
 
 #### Street callouts
 
@@ -11330,9 +11374,11 @@ or last chip scrolls the row all the way to that end.
   Congestion is painted on the track by level; a light and a stop sign are the map's own
   bitmaps (`trafficLightBitmap`, `stopSignBitmap`) on the track, `MINI` (16 dp) tall; cameras,
   crossings and humps are `BADGE` (26 dp) discs beside it with their glyphs (issue #828). A
-  speed limit drop (`Mark.LIMIT_DROP`, the top merge priority) is the new limit's sign at badge
+  speed limit drop (`Mark.LIMIT_DROP`, priority 5) is the new limit's sign at badge
   size: a black-edged rectangle in the US, a red-ring disc elsewhere (4.7, the speed box), the
-  number sized in dp.
+  number sized in dp. Live Waze alerts within 60 m of the route render with their own Waze badges
+  and outrank static road furniture in cluster merges (`Mark.JAM` 6, `HAZARD` 7, `POLICE` 8,
+  `ACCIDENT` 9, `CLOSURE` 10).
 - Search along the route is a page (`NavSearchChips`): the whole screen in portrait, the left
   column over a dimmed map in landscape, where a tap on the dimmed part closes it. It has a
   search field, `QuickCategories.forDrive()` as tiles three to a row with fuel and charging
@@ -11856,10 +11902,17 @@ car does not gray Vela out while in gear.
   `RoutePreviewCarScreen` (`RoutePreviewNavigationTemplate`) to `ActiveNavCarScreen`
   (`NavigationTemplate`). The landing strip also opens `SavedCarScreen` (Home, Work and every
   saved place, capped at the host's list limit) and `CarSettingsScreen` (spoken directions, lane guidance, the tolls, highways and
-  ferries avoids, and the Traffic layer, written to the phone's `vela_settings` prefs,
-  `RoutingPrefs`, `CarLanes` and `Traffic`). That is six rows, the car library's default list
-  limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. The route preview passes
-  the `RoutingPrefs` avoids to `directions`.
+  ferries avoids, and "More settings" leading to `CarMoreSettingsScreen` for Traffic, Avoid cameras,
+  Waze crowd alerts, and Evade police). `CarSettingsScreen` stays at six rows, the car library's default list
+  limit (`CONTENT_LIMIT_TYPE_LIST`); a host drops rows past its limit. `RoutePreviewCarScreen` passes
+  the `RoutingPrefs` avoids to `directions`, fetches Waze route alerts via `PoliceRoutePlanner` (showing
+  route police counts, re-ranking and probing side-street bypasses when Evade police is on, and carrying
+  `detourPlan` silent stops into `NavSession.start`). `CarLiveLayers` (`vela-car-waze`) and
+  `CarMapRenderer` draw `CarBridge.wazePolice` badges on both route preview and active drive maps. When
+  no phone `NavController` is alive (`!CarBridge.phoneNav`), `VelaCarSession` polls Waze along the driven
+  corridor every 60 s, delivers spoken and `CarToast` Waze warnings, and runs live mid-drive
+  `PoliceRoutePlanner.findLiveBypass` offers via `NavSession.offerPoliceBypass` (with a `CarToast` and
+  an `Avoid police` action on `ActiveNavCarScreen`).
 - The route preview frames its routes on the map (`showSelected`) only while its screen is
   started. The host calls the route list's `OnSelectedListener` after the drive screen has
   replaced the preview; acting on it would hold the drive in the preview's framing, zoomed out
@@ -13256,6 +13309,9 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `walkStartPassM` | 100 | 20 to 300 | remote+adb | `WalkDials.kt` | how far along the walk its first fix is looked for, meters |
 | `walkStartPassMinM` | 5 | 0 to 30 | remote+adb | `WalkDials.kt` | a turn counts as passed only this far behind the first fix, meters |
 | `waterNamesClear` | 1 | switch | remote+adb | `VelaMapView.kt` | in a drive a creek's or river's name shows only where it clears the route (6.3, Symbol order); 0 lets the route cover it. Read when a drive starts |
+| `wazeEvadeMaxS` | 600 | 0 to 3600 | remote+adb | `MapViewModel.kt` | the most seconds an Evade police route pick or side-street detour may add over the fastest route (4.9) |
+| `wazeEvadePolice` | 1 | switch | remote+adb | `MapViewModel.kt` | Evade police re-ranks alternate routes and probes side streets around reported Waze police within budget (4.9); 0 turns both off |
+| `wazeEvadeShare` | 0.25 | 0 to 1 | remote+adb | `MapViewModel.kt` | the most an Evade police route pick or side-street detour may add, as a share of the fastest ETA; the lesser of this and `wazeEvadeMaxS` counts |
 | `webProxy` | 0 | switch | remote+adb | `WebProxy.kt` | 1 sends a hidden Google page's requests from the app (3.6) |
 | `webProxyBlockLogs` | -1 | below 0 follows Settings | remote+adb | `WebProxy.kt` | 1 blocks a page's telemetry, 0 lets it through; below 0 the Privacy setting decides |
 | `webProxyPosts` | 1 | switch | remote+adb | `WebProxy.kt` | the proxy also takes a page's POSTs |
@@ -13292,7 +13348,10 @@ Regressing one of these blocks a release.
 - The same page asks about saved drives (`TripChoices`): "Save my drives on this phone" writes
   `trip_recording_on` and "Delete drives after 30 days" writes `trip_auto_clear`
   (`MapViewModel.TRIP_AUTO_CLEAR`), both on, written on Continue; the second shows only while
-  the first is on. Installs from before it keep `trip_recording_on` as it was and read
+  the first is on.
+- While "Use Google" is selected on the same page, `WazeChoices` offers "Show live Waze alerts"
+  (on by default, written to `WazeAlertsPrefs.masterOn` on Continue; "No Google" disables Waze alerts
+  via `NoGoogle`). Installs from before it keep `trip_recording_on` as it was and read
   `trip_auto_clear` as off, so no saved drive is deleted on update. With it on,
   `TripStore.pruneExpired` deletes drives whose file was last written more than
   `TripRetention.KEEP_DAYS` (30) days ago, never the one recording, at launch

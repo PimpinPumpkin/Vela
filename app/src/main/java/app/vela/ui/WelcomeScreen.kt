@@ -73,11 +73,13 @@ fun WelcomeScreen(vm: app.vela.ui.map.MapViewModel, onGetStarted: () -> Unit) {
     // "Choose what Google is used for" does not lose them.
     var avoidCameras by rememberSaveable { mutableStateOf(FlockRouteAlert.on.value) }
     var warnCameras by rememberSaveable { mutableStateOf(FlockNavAlert.any) }
+    var useWaze by rememberSaveable { mutableStateOf(WazeAlertsPrefs.masterOn.value) }
     // Saved drives, on for a new install, with the old ones clearing themselves.
     var saveTrips by rememberSaveable { mutableStateOf(true) }
     var clearTrips by rememberSaveable { mutableStateOf(true) }
     fun finish(useGoogle: Boolean) {
         GoogleFree.set(context, !useGoogle)
+        if (useGoogle) WazeAlertsPrefs.setMaster(context, useWaze)
         FlockRouteAlert.set(context, avoidCameras)
         FlockNavAlert.setCard(context, warnCameras)
         FlockNavAlert.setVoice(context, warnCameras)
@@ -90,6 +92,8 @@ fun WelcomeScreen(vm: app.vela.ui.map.MapViewModel, onGetStarted: () -> Unit) {
         1 -> {
             androidx.activity.compose.BackHandler { step = 0 }
             GoogleChoice(
+                useWaze = useWaze,
+                onUseWaze = { useWaze = it },
                 avoidCameras = avoidCameras,
                 warnCameras = warnCameras,
                 onAvoidCameras = { avoidCameras = it },
@@ -193,6 +197,8 @@ private fun WelcomeIntro(onNext: () -> Unit) {
  */
 @Composable
 private fun GoogleChoice(
+    useWaze: Boolean,
+    onUseWaze: (Boolean) -> Unit,
     avoidCameras: Boolean,
     warnCameras: Boolean,
     onAvoidCameras: (Boolean) -> Unit,
@@ -249,6 +255,10 @@ private fun GoogleChoice(
                 onClick = { useGoogle = false },
             )
             Spacer(Modifier.height(20.dp)) // wider than between the two answers above: this is another question
+            if (useGoogle) {
+                WazeChoices(enabled = useWaze, onEnabled = onUseWaze)
+                Spacer(Modifier.height(12.dp))
+            }
             CameraChoices(avoidCameras, warnCameras, onAvoidCameras, onWarnCameras)
             Spacer(Modifier.height(12.dp))
             TripChoices(saveTrips, clearTrips, onSaveTrips, onClearTrips)
@@ -263,6 +273,43 @@ private fun GoogleChoice(
                 ) { Text(stringResource(R.string.welcome_google_customize)) }
             }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/**
+ * Optional first-run card for Waze crowd alerts while Google is enabled: toggles live alerts
+ * (`WazeAlertsPrefs.masterOn`).
+ */
+@Composable
+private fun WazeChoices(
+    enabled: Boolean,
+    onEnabled: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PoliceBadge()
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.welcome_waze_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(R.string.welcome_waze_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            CameraSwitch(stringResource(R.string.welcome_waze_enable), enabled, onEnabled)
         }
     }
 }

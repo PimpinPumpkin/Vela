@@ -73,6 +73,11 @@ object SettingsBackup {
         "keep_updating_done", "keep_updating_shown_ms", "update_handed_off_code",
         // where this phone keeps its downloads: set alone it moves where they are looked for, not the files
         "offline_storage",
+        // Waze account session/credentials (never export credentials or tokens)
+        "waze_username", "waze_password", "waze_refresh_token",
+        "waze_access_token", "waze_access_token_exp",
+        "waze_session_id", "waze_server_session_id", "waze_install_id",
+        "waze_is_guest",
     )
     private val SKIP_PREFIX = listOf("asr_load_strikes_", "asr_model_bad_")
 

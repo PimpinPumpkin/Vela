@@ -82,6 +82,25 @@ fun RouteBarStrip(model: RouteBar.Model, hideEmpty: Boolean, modifier: Modifier 
                     when (p.kind) {
                         // A light and a stop sign are the map's own glyphs on the track (issue #828),
                         // the light's housing and the sign's octagon; small, since a town has many of both.
+                        RouteBar.Mark.POLICE,
+                        RouteBar.Mark.ACCIDENT,
+                        RouteBar.Mark.HAZARD,
+                        RouteBar.Mark.CLOSURE,
+                        RouteBar.Mark.JAM -> Box(
+                            Modifier
+                                .size(BADGE.dp)
+                                .shadow(2.dp, CircleShape)
+                                .span(p.at, p.at, kind = ROLE_BADGE),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when (p.kind) {
+                                RouteBar.Mark.ACCIDENT -> app.vela.ui.AccidentBadge(modifier = Modifier.size(BADGE.dp))
+                                RouteBar.Mark.HAZARD -> app.vela.ui.HazardBadge(modifier = Modifier.size(BADGE.dp))
+                                RouteBar.Mark.CLOSURE -> app.vela.ui.ClosureBadge(modifier = Modifier.size(BADGE.dp))
+                                RouteBar.Mark.JAM -> app.vela.ui.JamBadge(modifier = Modifier.size(BADGE.dp))
+                                else -> app.vela.ui.PoliceBadge(modifier = Modifier.size(BADGE.dp))
+                            }
+                        }
                         RouteBar.Mark.SIGNAL -> androidx.compose.foundation.Image(
                             bitmap = lightImage, contentDescription = null,
                             modifier = Modifier.size(width = (MINI / 2).dp, height = MINI.dp).span(p.at, p.at, kind = ROLE_DOT),
@@ -211,6 +230,11 @@ private fun congestionColor(level: Int): Color = when {
 }
 
 private fun pinColor(kind: RouteBar.Mark): Color = when (kind) {
+    RouteBar.Mark.POLICE -> Color(0xFF1877F2)
+    RouteBar.Mark.ACCIDENT -> Color(0xFFE53935)
+    RouteBar.Mark.HAZARD -> Color(0xFFFF9800)
+    RouteBar.Mark.CLOSURE -> Color(0xFFD32F2F)
+    RouteBar.Mark.JAM -> Color(0xFFE65100)
     RouteBar.Mark.CAMERA -> Color(0xFF8E24AA)        // the purple the camera badge uses
     RouteBar.Mark.RAIL_CROSSING -> Color(0xFF37474F)
     RouteBar.Mark.SPEED_HUMP -> Color(0xFFFFA000)

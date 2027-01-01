@@ -1173,6 +1173,14 @@ fun MapScreen(
     // cameras wouldn't appear until the next pan). Clears the layer when turned off.
     LaunchedEffect(app.vela.ui.Flock.on.value) { vm.refreshFlockNow() }
     LaunchedEffect(app.vela.ui.SpeedCams.on.value) { vm.refreshSpeedCamsNow() }
+    LaunchedEffect(
+        app.vela.ui.WazeAlertsPrefs.masterOn.value,
+        app.vela.ui.WazeAlertsPrefs.policeOn.value,
+        app.vela.ui.WazeAlertsPrefs.accidentsOn.value,
+        app.vela.ui.WazeAlertsPrefs.hazardsOn.value,
+        app.vela.ui.WazeAlertsPrefs.closuresOn.value,
+        app.vela.ui.WazeAlertsPrefs.jamsOn.value,
+    ) { vm.refreshWazePoliceNow() }
     Box(Modifier.fillMaxSize()) {
         MapSurface(
             state = state,
@@ -1909,6 +1917,7 @@ fun MapScreen(
                     routes = state.routes,
                     activeRoute = state.activeRoute,
                     flockOnRoute = state.flockOnRoute,
+                    wazeOnRoute = state.wazeOnRoute,
                     modeEtas = state.modeEtas,
                     onModeSelected = vm::setTravelMode,
                     avoidTolls = state.avoidTolls,
@@ -2460,6 +2469,7 @@ fun MapScreen(
                         autoMs = 10_000L,
                         autoAccept = app.vela.ui.FasterRouteAuto.accept.value,
                         offerKey = state.fasterRoute ?: state.fasterSavingSeconds,
+                        policeAvoided = state.fasterPoliceAvoided,
                     )
                 }
                 state.status?.let { msg ->
@@ -4003,6 +4013,8 @@ private fun MapSurface(
         trafficControls = state.trafficControls,
         flockCameras = state.flockCameras,
         speedCameras = state.speedCameras,
+        wazePolice = state.wazePolice,
+        onPoliceAlertTap = vm::onWazeAlertTap,
         // Hide the tapped stop's own badge while it is selected - the red selected-place pin
         // drops at the same coordinate and the two bus glyphs stacked read as a glitch
         // (user 2026-07-13). Structural list equality keeps the identity gate quiet.
@@ -4061,6 +4073,7 @@ private fun BoxScope.ClassicDirectionsHost(
         routes = state.routes,
         activeRoute = state.activeRoute,
         flockOnRoute = state.flockOnRoute,
+        wazeOnRoute = state.wazeOnRoute,
         transit = state.transit,
         transitLoading = state.transitLoading,
         modeEtas = state.modeEtas,
@@ -5927,10 +5940,12 @@ private fun FasterRouteCard(
     // Identity of THIS offer, so a recomposition (the speedo ticking, the ETA moving) cannot give
     // the driver their ten seconds back, and a second offer restarts the clock.
     offerKey: Any = savingSeconds,
+    policeAvoided: Int = 0,
 ) {
     // Issue #1029: an offer below the minimum picked under the switch is dismissed at zero, judged
-    // on the saving this card prints.
-    val take = app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
+    // on the saving this card prints; a police bypass obeys autoAccept directly.
+    val isPolice = policeAvoided > 0
+    val take = if (isPolice) autoAccept else app.vela.ui.FasterRouteAuto.takes(autoAccept, savingSeconds, app.vela.ui.FasterRouteAuto.minSave.value)
     // REACHING FOR IT STOPS THE CLOCK (benwiley4000 on #594). The first cut gave key-driven phones
     // a longer window because reaching a button takes more presses, and he pointed out that this
     // is backwards: a longer window mostly means the interruption sits on the screen longer, since
@@ -5951,9 +5966,25 @@ private fun FasterRouteCard(
         ),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(stringResource(R.string.mapscreen_faster_route_title), fontWeight = FontWeight.SemiBold)
             Text(
-                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds)),
+                stringResource(if (isPolice) R.string.mapscreen_police_bypass_title else R.string.mapscreen_faster_route_title),
+                fontWeight = FontWeight.SemiBold,
+            )
+            val subtitle = if (!isPolice) {
+                stringResource(R.string.mapscreen_faster_route_saves, formatDuration(savingSeconds))
+            } else when {
+                savingSeconds >= 60.0 -> androidx.compose.ui.res.pluralStringResource(
+                    R.plurals.mapscreen_police_bypass_faster, policeAvoided, policeAvoided, formatDuration(savingSeconds),
+                )
+                savingSeconds <= -60.0 -> androidx.compose.ui.res.pluralStringResource(
+                    R.plurals.mapscreen_police_bypass_slower, policeAvoided, policeAvoided, formatDuration(-savingSeconds),
+                )
+                else -> androidx.compose.ui.res.pluralStringResource(
+                    R.plurals.mapscreen_police_bypass_same_time, policeAvoided, policeAvoided,
+                )
+            }
+            Text(
+                subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = SheetPalette.dim(dark),
             )

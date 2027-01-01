@@ -1,5 +1,6 @@
 package app.vela.car
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.car.app.CarContext
 
@@ -10,3 +11,6 @@ fun CarContext.appString(@StringRes id: Int, vararg args: Any?): String {
     val app = applicationContext
     return if (args.isEmpty()) app.getString(id) else app.getString(id, *args)
 }
+
+fun CarContext.appQuantityString(@PluralsRes id: Int, quantity: Int, vararg args: Any?): String =
+    applicationContext.resources.getQuantityString(id, quantity, *args)

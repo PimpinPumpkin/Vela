@@ -146,4 +146,27 @@ class RouteBarTest {
         assertTrue("the top of the bar is the destination", m.reachesDestination)
         assertEquals(0.5, m.bands[0].from, 0.001)
     }
+
+    @Test fun `waze incident categories keep distinct marks and prioritize closure and accident`() {
+        val marks = listOf(
+            RouteBar.Mark.JAM to 1_000.0,
+            RouteBar.Mark.HAZARD to 2_000.0,
+            RouteBar.Mark.POLICE to 3_000.0,
+            RouteBar.Mark.ACCIDENT to 4_000.0,
+            RouteBar.Mark.HAZARD to 4_020.0, // within 60 m of accident -> accident wins
+            RouteBar.Mark.CLOSURE to 4_500.0,
+            RouteBar.Mark.POLICE to 4_520.0, // within 60 m of closure -> closure wins
+        )
+        val m = RouteBar.build(route(10_000.0), traveledM = 0.0, markMeters = marks, windowM = 20_000.0)
+        assertEquals(
+            listOf(
+                RouteBar.Mark.JAM,
+                RouteBar.Mark.HAZARD,
+                RouteBar.Mark.POLICE,
+                RouteBar.Mark.ACCIDENT,
+                RouteBar.Mark.CLOSURE,
+            ),
+            m.pins.map { it.kind },
+        )
+    }
 }

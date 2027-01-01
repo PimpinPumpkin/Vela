@@ -1,8 +1,12 @@
 package app.vela.core.util
 
 import app.vela.core.model.LatLng
+import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The center of an S2 cell from its 64-bit id (the reference decoding: face, then the Hilbert
@@ -21,6 +25,7 @@ object S2Cell {
     private val POS_TO_IJ = arrayOf(intArrayOf(0, 1, 3, 2), intArrayOf(0, 2, 3, 1), intArrayOf(3, 2, 0, 1), intArrayOf(3, 1, 0, 2))
     private val POS_TO_ORIENTATION = intArrayOf(SWAP, 0, 0, INVERT or SWAP)
     private val lookupIj = IntArray(1 shl (2 * LOOKUP_BITS + 2))
+    private val lookupPos = IntArray(1 shl (2 * LOOKUP_BITS + 2))
 
     init {
         for (orientation in 0 until 4) initLookup(0, 0, 0, orientation, orientation, 0)
@@ -30,6 +35,7 @@ object S2Cell {
         if (level == LOOKUP_BITS) {
             val ij = (i shl LOOKUP_BITS) + j
             lookupIj[(pos shl 2) + origOrientation] = (ij shl 2) + orientation
+            lookupPos[(ij shl 2) + origOrientation] = (pos shl 2) + orientation
             return
         }
         val i2 = i shl 1; val j2 = j shl 1; val pos2 = pos shl 2
@@ -37,6 +43,80 @@ object S2Cell {
             val d = POS_TO_IJ[orientation][sub]
             initLookup(level + 1, i2 + (d shr 1), j2 + (d and 1), origOrientation, orientation xor POS_TO_ORIENTATION[sub], pos2 + sub)
         }
+    }
+
+    /** Computes the S2 cell id containing ([lat], [lng]) truncated to [level] (0..30). */
+    fun cellId(lat: Double, lng: Double, level: Int = MAX_LEVEL): Long {
+        val lvl = level.coerceIn(0, MAX_LEVEL)
+        val latR = Math.toRadians(lat.coerceIn(-90.0, 90.0))
+        val lngR = Math.toRadians(lng)
+        val cosLat = cos(latR)
+        val x = cosLat * cos(lngR)
+        val y = cosLat * sin(lngR)
+        val z = sin(latR)
+        val ax = abs(x); val ay = abs(y); val az = abs(z)
+        val face: Int
+        val u: Double
+        val v: Double
+        when {
+            ax >= ay && ax >= az -> if (x >= 0) { face = 0; u = y / x; v = z / x } else { face = 3; u = z / x; v = y / x }
+            ay >= ax && ay >= az -> if (y >= 0) { face = 1; u = -x / y; v = z / y } else { face = 4; u = z / y; v = -x / y }
+            else -> if (z >= 0) { face = 2; u = -x / z; v = -y / z } else { face = 5; u = -y / z; v = -x / z }
+        }
+        val i = (uvToSt(u) * MAX_SIZE).toLong().coerceIn(0L, MAX_SIZE - 1)
+        val j = (uvToSt(v) * MAX_SIZE).toLong().coerceIn(0L, MAX_SIZE - 1)
+        var bits = face and SWAP
+        var pos = 0L
+        for (k in 7 downTo 0) {
+            val mask = (1L shl LOOKUP_BITS) - 1
+            val shift = k * LOOKUP_BITS
+            val ii = ((i ushr shift) and mask).toInt()
+            val jj = ((j ushr shift) and mask).toInt()
+            bits = lookupPos[(((ii shl LOOKUP_BITS) or jj) shl 2) + bits]
+            pos = (pos shl (2 * LOOKUP_BITS)) or (bits ushr 2).toLong()
+            bits = bits and (SWAP or INVERT)
+        }
+        val leaf = (face.toLong() shl POS_BITS) or (pos shl 1) or 1L
+        val lsb = 1L shl (2 * (MAX_LEVEL - lvl))
+        return (leaf and -lsb) or lsb
+    }
+
+    /** Formats an S2 cell id as its canonical lowercase hex token with trailing zeros stripped. */
+    fun toToken(id: Long): String {
+        if (id == 0L) return "X"
+        val hex = String.format(java.util.Locale.US, "%016x", id)
+        return hex.trimEnd('0').ifEmpty { "0" }
+    }
+
+    /** Lists unique S2 tokens at [level] covering the given bounding box, capped at [maxCells]. */
+    fun cellsInBox(
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+        level: Int = 10,
+        maxCells: Int = 16,
+    ): List<String> {
+        val lvl = level.coerceIn(0, MAX_LEVEL)
+        // Average S2 cell edge in degrees at level L: ~90 deg / 2^L; sample at 0.55x edge so cells don't skip.
+        val stepLat = (90.0 / (1 shl lvl.coerceAtMost(20))) * 0.55
+        val midLat = ((south + north) * 0.5).coerceIn(-85.0, 85.0)
+        val stepLng = stepLat / cos(Math.toRadians(midLat)).coerceAtLeast(0.2)
+        val lngSpan = if (east >= west) east - west else (east + 360.0) - west
+        val out = LinkedHashSet<String>()
+        var lat = south
+        while (lat <= north + stepLat * 0.4 && out.size < maxCells) {
+            val cLat = lat.coerceAtMost(north)
+            var offset = 0.0
+            while (offset <= lngSpan + stepLng * 0.4 && out.size < maxCells) {
+                var lng = west + offset.coerceAtMost(lngSpan)
+                if (lng > 180.0) lng -= 360.0
+                out.add(toToken(cellId(cLat, lng, lvl)))
+                offset += stepLng
+            }
+            lat += stepLat
+        }
+        return out.toList()
     }
 
     /** The id's level: 30 for a leaf, lower for every trailing zero pair. */
@@ -79,4 +159,6 @@ object S2Cell {
     }
 
     private fun stToUv(s: Double): Double = if (s >= 0.5) (1.0 / 3) * (4 * s * s - 1) else (1.0 / 3) * (1 - 4 * (1 - s) * (1 - s))
+
+    private fun uvToSt(u: Double): Double = if (u >= 0.0) 0.5 * sqrt(1.0 + 3.0 * u) else 1.0 - 0.5 * sqrt(1.0 - 3.0 * u)
 }

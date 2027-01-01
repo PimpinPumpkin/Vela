@@ -64,6 +64,7 @@ logged-out browser's. They are not tied to an account.
 | **FOSSGIS Valhalla** | a driving route where Google's path and OSRM's differ; a drive with an Avoid switch on when Google gives no route and no downloaded region does; bike routes with "Bike routes prefer bike lanes and quiet streets" on (the default) and no downloaded region | your IP. For a drive, the coordinates along the stretches that differ, to get their street names, or the start and end of an avoiding drive, and two points either side of a turn OSRM finds banned. For a bike route, the start, end and stops. For a GPX track you open, the track's points, once per app session, to match it to the roads |
 | **NDW** (Dutch national road data) | a drive whose route enters the Netherlands, with "Bridge openings" on (the default), then every 5 minutes while a movable bridge is on the route | your IP. A plain file download, the same for everyone |
 | **Overpass** (OpenStreetMap) | only where no baked region file covers the spot: traffic lights and stop signs, the opt-in speed camera layer, and with "Lights and stop signs in directions" on the lights along a route when its drive starts; saving an area with "Download an area" where no place pack covers it; the license plate cameras for the few seconds at launch before the bundled list loads. When every server refuses, none is asked for a minute | your IP, a bounding box. For a saved area, its places, and its addresses and streets over about 20 km around it |
+| **Waze** (`mobile.wazeapis.com`, `wig-*.waze.com`, `rt.waze.com`) | while browsing from zoom 7 (zoom 6 with a route) and during route preview or navigation along your route corridor, while "Live Waze alerts" is on (the default) and "Use Vela without Google" is off | your IP, a random app-generated install UUID (`installId`, kept on the phone across restarts until app data is cleared), a per-run session UUID, an automatic local guest username and token, the `2°` box midpoint once per bucket to pick the regional server, and S2 level-10 cell tokens covering the viewed map box or route corridor |
 | **raw.githubusercontent.com, api.github.com, GitHub Pages** | at launch (settings file, map fonts), the settings file again every 15 minutes or so while Vela is on screen (for project notices), about once a day for the update check, once after an update for the What's new notes, and a tap on the offline globe, to check the connection | your IP. A plain file download |
 | **velamaps.org** (Cloudflare Pages) | when the settings file is asked for (above) and GitHub does not answer | your IP. A plain file download, the same for everyone |
 | **GitHub release files** | downloading regions, areas, speech models and app updates; streaming the place, building and house-number layers as you browse; streaming speed limits around you and on the road ahead while you drive, where no downloaded region holds the road; the road features file (traffic lights, stop signs, crossings, speed humps and speed cameras) of a region you view at street zoom or drive through, once, and again when it is rebuilt; the station table of a region whose transit stops you view, while its remote switch is on and no downloaded region has one there, once, and again when it is rebuilt; a low-detail world map with your first download | your IP, and which file or byte range is fetched, which implies your rough map area |
@@ -71,7 +72,7 @@ logged-out browser's. They are not tied to an account.
 | **GitHub release files** (sherpa-onnx project) | downloading a voice from the voice library | your IP, and which voice |
 | **GitHub release files** (UK fuel prices) | a gas station in the UK shows up in your results or on a place page without a price; at most every 3 hours after that | your IP. The file is the same one nationwide for everyone, so it says only that you looked at a UK gas station |
 
-None of these receives a Google account, a name, a device id or your contacts.
+None of these receives a Google account, a name, a hardware or advertising device id, or your contacts. The one service that gets a persistent app-generated identifier is Waze: its mobile endpoints expect an `INSTALLATION-ID` UUID (`installId`), so Vela generates one random UUID on first use, keeps it in `vela_waze_auth` (outside settings backups), and sends it until you clear app data. Waze crowd alerts use a local anonymous guest session automatically, with no user login.
 
 The remote settings (the signed settings file Vela reads at launch) can point the OSRM,
 Valhalla, Transitous and Overpass requests at another server, which then gets what the table
@@ -183,13 +184,28 @@ Vela sends to Google, today and over the last week, by purpose, including what t
 load. It is counted on your phone and sent nowhere. The only Google traffic it cannot see is
 map tiles the map draws itself (the traffic layer and some satellite imagery).
 
+## Waze crowd alerts, specifically
+
+Live police, accident, hazard, closure and jam alerts come from Waze's read-only mobile tile endpoints (`WazeInsightsClient`), on by default.
+
+What Waze receives while alerts are on:
+
+- Your IP address.
+- An app-generated random `installId` UUID (`INSTALLATION-ID` header and `ClientInfo`) created on first use and kept locally in `vela_waze_auth` across launches until app data is cleared, plus a per-launch random `sessionUuid`.
+- A guest username and auth token created automatically on `rt.waze.com` (`Register`), with no user login.
+- The `2° x 2°` box midpoint once per bucket (`GetEnvironmentDiscovery` on `mobile.wazeapis.com`) to pick the regional server, and S2 level-10 cell tokens (`getInsightsTile`) covering the padded map viewport from zoom 7 (zoom 6 with a route) or the active route corridor.
+
+What Waze does not receive: Vela runs no Waze SDK and sends no background location pings, GPS trace, driving speed, search text, destination addresses, report submissions, or hardware/advertising device IDs.
+
+**How to stop all Waze requests:** turn off **Live Waze alerts** (Settings > Waze crowd alerts, first-run setup, or Android Auto settings) or turn on **Use Vela without Google** (Settings > Privacy, since Google owns Waze). When either is off, zero requests go to Waze hosts. Fixed surveillance cameras (DeFlock/OSM) and speed cameras (OSM/Overpass) do not use Waze and continue to work.
+
 ## What stays on your phone
 
 Stored locally and never transmitted:
 
 - Saved places, Home and Work, your lists, saved routes, recently viewed places, recent
   searches, parking history
-- Settings
+- Settings (and locally stored Waze session credentials/`installId` in `vela_waze_auth`, which are excluded from settings backups)
 - Downloaded regions and areas
 - Places you opened while online, kept so they open offline ("Keep viewed places for offline")
 - The addresses of spots you dropped a pin on or tapped in the last 30 days (2,000 at most), so

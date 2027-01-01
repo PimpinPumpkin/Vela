@@ -2267,7 +2267,7 @@ object RouteGeometry {
      * line within [SELF_GAP_M] behind each point is left out, where it is the same stretch of
      * road. A switchback's legs part too soon to count.
      */
-    internal fun doublesBack(poly: List<LatLng>, upToM: Double = Double.MAX_VALUE): Boolean {
+    fun doublesBack(poly: List<LatLng>, upToM: Double = Double.MAX_VALUE): Boolean {
         if (poly.size < 2) return false
         val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
         val end = minOf(cum.last(), SELF_LOOK_M, upToM)
@@ -2595,7 +2595,7 @@ object RouteGeometry {
     /** True if Google's traffic-aware route [google] takes a meaningfully DIFFERENT path than
      *  OSRM's free-flow [osrm] — i.e. Google rerouted around a jam. Samples points along Google's
      *  line and checks whether any strays > [thresholdM] from OSRM's line. */
-    internal fun divergent(osrm: Route, google: Route, thresholdM: Double = 700.0): Boolean {
+    fun divergent(osrm: Route, google: Route, thresholdM: Double = 700.0): Boolean {
         val a = osrm.polyline
         val b = google.polyline
         if (a.size < 2 || b.size < 2) return false

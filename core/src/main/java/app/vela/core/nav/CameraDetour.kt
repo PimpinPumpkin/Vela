@@ -25,6 +25,10 @@ object CameraDetour {
     /** How far off the road a candidate point sits. Far enough to reach the next street over in a
      *  city block, near enough that a rural road with nothing beside it snaps straight back. */
     const val OFFSET_M = 150.0
+    /** Secondary wider probe shifted upstream, used only when [OFFSET_M] snaps back to the same
+     *  arterial or highway (catches two-blocks-over parallels and preceding exits). */
+    const val WIDER_OFFSET_M = 320.0
+    const val UPSTREAM_M = 250.0
     const val MAX_CLUSTERS = 3
     const val MAX_REQUESTS = 6
     const val MAX_REQUESTS_PER_ROUTE = 4
@@ -81,6 +85,23 @@ object CameraDetour {
             val brg = RouteProjection.bearingAt(poly, cum, g.atM)
             Candidate(g.atM, g.count, offset(p, brg - 90.0, offsetM), offset(p, brg + 90.0, offsetM), p)
         }
+    }
+
+    /** Wider, upstream-shifted left/right points for a cluster where [OFFSET_M] snapped back onto the
+     *  same road. Placed [upstreamM] before [atM] (when room allows) so highway exits or grid cross
+     *  streets before the spot are reachable. */
+    fun widerPair(
+        poly: List<LatLng>,
+        cum: DoubleArray,
+        atM: Double,
+        offsetM: Double = WIDER_OFFSET_M,
+        upstreamM: Double = UPSTREAM_M,
+    ): Pair<LatLng, LatLng>? {
+        if (poly.size < 2 || cum.size != poly.size) return null
+        val probeAt = if (atM > upstreamM + 100.0) atM - upstreamM else atM
+        val p = RouteProjection.pointAt(poly, cum, probeAt)
+        val brg = RouteProjection.bearingAt(poly, cum, probeAt)
+        return offset(p, brg - 90.0, offsetM) to offset(p, brg + 90.0, offsetM)
     }
 
     /** [p] moved [meters] along compass [bearingDeg]. Planar; exact to centimeters at this range. */

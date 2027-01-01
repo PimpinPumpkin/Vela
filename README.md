@@ -181,6 +181,14 @@ repository are published as a searchable site at
   detour is small. Two more switches give a card or a spoken "License plate
   camera ahead" as you approach one. The dataset lives on the phone and updates
   weekly.
+- **Road alerts and speed cameras.** Fixed speed cameras from OpenStreetMap,
+  surveillance cameras (Flock ALPR), and live crowdsourced alerts from Waze
+  (police, accidents, road hazards and potholes, closures, and traffic jams with
+  severity-colored road lines) across the map, route picker, road-ahead bar, and
+  Android Auto, with spoken heads-up warnings and customizable trigger distances
+  in meters (dynamic speed-scaled, 200–1500 m, or custom) in Settings → Waze
+  crowd alerts (map display on by default; closure voice warnings on by default,
+  other spoken categories off by default).
 - **Vela Voice.** Spoken directions from a neural voice that runs on the phone,
   and a mic that transcribes your search on the phone too. Nothing you say goes
   to a speech service.

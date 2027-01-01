@@ -141,6 +141,104 @@
     <string name="nav_flock_camera_ahead">License plate camera ahead</string>
     <string name="nav_flock_cameras_ahead">License plate cameras ahead</string>
     <string name="settings_speed_cams_hint">Shows fixed radar and speed cameras mapped in OpenStreetMap. Fixed installations only; coverage follows the map, strongest in Europe. Off by default.</string>
+    <string name="settings_waze_alerts_title">Waze crowd alerts</string>
+    <string name="settings_waze_alerts_subtitle">Police, accidents, road hazards and traffic</string>
+    <string name="settings_waze_alerts_master">Live Waze alerts</string>
+    <string name="settings_waze_alerts_master_hint">Crowdsourced reports from Waze drivers. Fetches viewed map and route S2 grid tiles using an automatic guest session and persistent random install ID, with no GPS trail or driving telemetry. Turn off to stop all Waze requests. On by default.</string>
+    <string name="settings_waze_categories_group">Alert categories to display</string>
+    <string name="settings_waze_police">Police reports</string>
+    <string name="settings_waze_police_hint">Live police presence and speed traps reported by drivers on Waze.</string>
+    <string name="settings_waze_evade_police">Evade police</string>
+    <string name="settings_waze_evade_police_hint">Prefer alternate routes or nearby side streets with fewer reported police stops when the detour is small. Uses a few extra route requests per trip. Off by default.</string>
+    <string name="settings_waze_police_warn">Warn me of police</string>
+    <string name="settings_waze_police_warn_hint">Says \"Police reported ahead\" as you approach one while navigating. Follows your spoken-directions setting.</string>
+    <string name="settings_waze_accidents">Accidents</string>
+    <string name="settings_waze_accidents_hint">Major and minor collisions reported on your route.</string>
+    <string name="settings_waze_hazards">Road hazards &amp; weather</string>
+    <string name="settings_waze_hazards_hint">Potholes, objects on road, disabled vehicles, fog, and ice.</string>
+    <string name="settings_waze_closures">Road closures</string>
+    <string name="settings_waze_closures_hint">Blocked roads and closed lanes.</string>
+    <string name="settings_waze_jams">Traffic jams</string>
+    <string name="settings_waze_jams_hint">Heavy congestion and standstill traffic.</string>
+    <string name="settings_waze_voice_group">Spoken navigation warnings</string>
+    <string name="settings_waze_warn_accidents">Warn me of accidents</string>
+    <string name="settings_waze_warn_accidents_hint">Says \"Accident reported ahead\" during navigation.</string>
+    <string name="settings_waze_warn_hazards">Warn me of road hazards</string>
+    <string name="settings_waze_warn_hazards_hint">Says \"Road hazard reported ahead\" during navigation.</string>
+    <string name="settings_waze_warn_closures">Warn me of road closures</string>
+    <string name="settings_waze_warn_closures_hint">Says \"Road closure reported ahead\" during navigation.</string>
+    <string name="settings_waze_warn_jams">Warn me of traffic jams</string>
+    <string name="settings_waze_warn_jams_hint">Says \"Traffic jam ahead\" during navigation.</string>
+    <string name="settings_alert_distance_title">Alert trigger distances</string>
+    <string name="settings_alert_distance_subtitle">Distance in meters when warnings trigger</string>
+    <string name="settings_alert_distance_intro">Configure how far ahead (in meters) navigation alerts trigger. Choose a default distance or customize per alert category.</string>
+    <string name="settings_alert_distance_default_group">Default warning distance</string>
+    <string name="settings_alert_distance_categories_group">Category distance overrides</string>
+    <string name="settings_alert_distance_cameras_group">Cameras &amp; radars</string>
+    <string name="settings_alert_distance_police_group">Police &amp; speed traps</string>
+    <string name="settings_alert_distance_accidents_group">Accidents &amp; crashes</string>
+    <string name="settings_alert_distance_hazards_group">Road hazards</string>
+    <string name="settings_alert_distance_traffic_group">Traffic &amp; road closures</string>
+    <string name="settings_alert_distance_dynamic">Dynamic (~150–600 m, speed-scaled)</string>
+    <string name="settings_alert_distance_dynamic_short">Dynamic</string>
+    <string name="settings_alert_distance_use_default">Use default</string>
+    <string name="settings_alert_distance_speed_cam">Speed cameras</string>
+    <string name="settings_alert_distance_flock">Plate cameras (Flock)</string>
+    <string name="settings_alert_distance_police">Police (General / Visible)</string>
+    <string name="settings_alert_distance_police_hidden">Police (Hidden)</string>
+    <string name="settings_alert_distance_police_camera">Police (Speed Trap)</string>
+    <string name="settings_alert_distance_accidents">Accidents (Major / General)</string>
+    <string name="settings_alert_distance_accidents_minor">Minor accidents</string>
+    <string name="settings_alert_distance_hazards">Road hazards (General)</string>
+    <string name="settings_alert_distance_construction">Construction &amp; roadworks</string>
+    <string name="settings_alert_distance_pothole">Potholes &amp; road debris</string>
+    <string name="settings_alert_distance_shoulder">Vehicle on shoulder</string>
+    <string name="settings_alert_distance_weather">Weather hazards</string>
+    <string name="settings_alert_distance_closure">Road closures</string>
+    <string name="settings_alert_distance_jam">Traffic jams</string>
+    <string name="settings_alert_distance_custom">Custom distance…</string>
+    <string name="settings_alert_distance_custom_prompt">Distance in meters (50–3000):</string>
+    <string name="settings_alert_distance_meters">%d m</string>
+    <string name="nav_jam_ahead">Traffic jam reported ahead</string>
+    <string name="nav_construction_ahead">Construction reported ahead</string>
+    <string name="nav_police_ahead">Police reported ahead</string>
+    <string name="nav_accident_ahead">Accident reported ahead</string>
+    <string name="nav_hazard_ahead">Road hazard reported ahead</string>
+    <string name="nav_pothole_ahead">Pothole reported ahead</string>
+    <string name="nav_closure_ahead">Road closure reported ahead</string>
+    <string name="camera_badge_police">Police report marker</string>
+    <string name="waze_badge_accident">Accident marker</string>
+    <string name="waze_badge_hazard">Road hazard marker</string>
+    <string name="waze_badge_closure">Road closure marker</string>
+    <string name="waze_badge_jam">Traffic jam marker</string>
+    <string name="map_waze_alerts_toggle">Waze alerts</string>
+    <string name="police_title">Police</string>
+    <string name="police_title_hidden">Police (Hidden)</string>
+    <string name="police_title_camera">Police (Speed Trap)</string>
+    <string name="police_title_other_side">Police (Other Side)</string>
+    <string name="police_category">Waze police report</string>
+    <string name="accident_title">Accident</string>
+    <string name="accident_title_major">Major Accident</string>
+    <string name="accident_title_minor">Minor Accident</string>
+    <string name="accident_category">Waze accident report</string>
+    <string name="hazard_title">Road Hazard</string>
+    <string name="hazard_title_pothole">Pothole on Road</string>
+    <string name="hazard_title_object">Object on Road</string>
+    <string name="hazard_title_shoulder">Vehicle on Shoulder</string>
+    <string name="hazard_title_weather">Weather Hazard</string>
+    <string name="hazard_title_construction">Construction</string>
+    <string name="hazard_category">Waze road hazard</string>
+    <string name="closure_title">Road Closed</string>
+    <string name="closure_category">Waze road closure</string>
+    <string name="jam_title">Traffic Jam</string>
+    <string name="jam_category">Waze traffic jam</string>
+    <string name="police_users_reported_one">Reported by 1 user</string>
+    <string name="police_users_reported_many">Reported by %d users</string>
+    <string name="police_just_now">Just now</string>
+    <string name="police_min_ago">%d min ago</string>
+    <string name="police_hours_ago">%d hr ago</string>
+    <string name="police_note_confirmed">Reported %1$s on Waze. Confirmed by %2$d other driver(s).</string>
+    <string name="police_note_unconfirmed">Reported %1$s on Waze. First report from a driver.</string>
     <string name="exp_chooser_fastest">Fastest route now</string>
     <string name="exp_chooser_slower">%1$s slower than the fastest route</string>
     <string name="exp_chooser_via">via %1$s</string>
@@ -160,9 +258,33 @@
         <item quantity="one">Passes %1$d fewer camera than the fastest route</item>
         <item quantity="other">Passes %1$d fewer cameras than the fastest route</item>
     </plurals>
+    <plurals name="dir_police_avoided">
+        <item quantity="one">Avoids %1$d police report vs. fastest route</item>
+        <item quantity="other">Avoids %1$d police reports vs. fastest route</item>
+    </plurals>
     <plurals name="dir_cameras_on_route">
         <item quantity="one">%1$d camera on this route</item>
         <item quantity="other">%1$d cameras on this route</item>
+    </plurals>
+    <plurals name="dir_waze_police_short">
+        <item quantity="one">%1$d police</item>
+        <item quantity="other">%1$d police</item>
+    </plurals>
+    <plurals name="dir_waze_accidents_short">
+        <item quantity="one">%1$d accident</item>
+        <item quantity="other">%1$d accidents</item>
+    </plurals>
+    <plurals name="dir_waze_hazards_short">
+        <item quantity="one">%1$d hazard</item>
+        <item quantity="other">%1$d hazards</item>
+    </plurals>
+    <plurals name="dir_waze_closures_short">
+        <item quantity="one">%1$d closure</item>
+        <item quantity="other">%1$d closures</item>
+    </plurals>
+    <plurals name="dir_waze_jams_short">
+        <item quantity="one">%1$d jam</item>
+        <item quantity="other">%1$d jams</item>
     </plurals>
 
     <string name="settings_read_all_reviews">“Read all reviews” button</string>
@@ -436,7 +558,7 @@
     <string name="settings_clear_history_done">History cleared</string>
     <string name="settings_privacy_button">What data Google receives</string>
     <string name="settings_google_free">Use Vela without Google</string>
-    <string name="settings_google_free_hint">Nothing is sent to Google. Search uses OpenStreetMap and your downloaded regions, places on the map come from Vela\'s own data, and routes come from the open router with no live traffic. You lose reviews, photos, Google\'s opening hours, live arrival times, Street View and the satellite close-ups. Transit directions come from the open planner. Downloaded regions still work fully offline.</string>
+    <string name="settings_google_free_hint">Nothing is sent to Google or Waze. Search uses OpenStreetMap and your downloaded regions, places on the map come from Vela\'s own data, and routes come from the open router with no live traffic. You lose reviews, photos, Google\'s opening hours, live arrival times, live Waze crowd alerts, Street View and the satellite close-ups. Transit directions come from the open planner. Downloaded regions still work fully offline.</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_diagnostics_hint">Off by default. When on, Vela keeps a short local log you can export and hand to a developer. Nothing is uploaded, and turning it off wipes the log.</string>
     <string name="settings_share_diagnostics">Share diagnostics</string>
@@ -773,6 +895,24 @@
     <string name="mapscreen_learn_more">Learn more</string>
     <string name="mapscreen_faster_route_title">Faster route</string>
     <string name="mapscreen_faster_route_saves">Saves about %1$s in current traffic</string> <!-- format -->
+    <string name="mapscreen_police_bypass_title">Police reported ahead</string>
+    <plurals name="mapscreen_police_bypass_same_time">
+        <item quantity="one">Avoids %1$d police report · Same time</item>
+        <item quantity="other">Avoids %1$d police reports · Same time</item>
+    </plurals>
+    <plurals name="mapscreen_police_bypass_faster">
+        <item quantity="one">Avoids %1$d police report · %2$s faster</item>
+        <item quantity="other">Avoids %1$d police reports · %2$s faster</item>
+    </plurals>
+    <plurals name="mapscreen_police_bypass_slower">
+        <item quantity="one">Avoids %1$d police report · +%2$s</item>
+        <item quantity="other">Avoids %1$d police reports · +%2$s</item>
+    </plurals>
+    <plurals name="nav_police_bypass_voice_offer">
+        <item quantity="one">Police reported ahead. Alternate route available avoiding %1$d report.</item>
+        <item quantity="other">Police reported ahead. Alternate route available avoiding %1$d reports.</item>
+    </plurals>
+    <string name="nav_police_bypass_voice_accept">Taking the alternate route.</string>
     <string name="mapscreen_no">No</string>
     <string name="mapscreen_switch">Switch</string>
     <string name="mapscreen_resume_nav">Resume navigation to %1$s?</string> <!-- format -->
@@ -846,6 +986,9 @@
     <string name="welcome_google_off_title">No Google</string>
     <string name="welcome_google_off_gives">Open data only. No reviews, photos or live traffic.</string>
     <string name="welcome_google_off_sends">Nothing is sent to Google.</string>
+    <string name="welcome_waze_title">Waze crowd alerts</string>
+    <string name="welcome_waze_intro">Police, accidents, hazards and traffic reported by Waze drivers. Requests viewed map grid areas using an automatic guest session and random install ID (no GPS trail or telemetry). Turn off to stop all Waze requests.</string>
+    <string name="welcome_waze_enable">Show live Waze alerts</string>
     <string name="whatsnew_title">What\'s new in %1$s</string> <!-- format -->
     <string name="whatsnew_got_it">Got it</string>
     <string name="whatsnew_full_notes">Full notes</string>
@@ -948,6 +1091,7 @@
     <string name="navservice_notif_text_remaining">%1$s · %2$s</string> <!-- format -->
     <string name="navservice_notif_text_faster_saving"> · %1$s faster available</string> <!-- format -->
     <string name="navservice_notif_text_faster_available"> · faster route available</string>
+    <string name="navservice_notif_text_police_bypass"> · police bypass available</string>
     <string name="navservice_notif_action_pause">Pause</string>
     <string name="navservice_notif_action_resume">Resume</string>
     <string name="navservice_notif_action_end">End</string>
@@ -1052,6 +1196,16 @@
     <string name="car_mute">Mute</string>
     <string name="car_unmute">Unmute</string>
     <string name="car_faster_route">Faster −%1$d min</string>
+    <string name="car_police_bypass">Avoid police</string>
+    <string name="car_police_bypass_toast">Police ahead. Tap Avoid police for alternate route.</string>
+    <plurals name="car_route_police_count">
+        <item quantity="one">%1$d police</item>
+        <item quantity="other">%1$d police</item>
+    </plurals>
+    <plurals name="car_route_police_avoided">
+        <item quantity="one">Avoids %1$d police</item>
+        <item quantity="other">Avoids %1$d police</item>
+    </plurals>
     <string name="car_pause">Pause</string>
     <string name="car_resume">Resume</string>
     <string name="car_paused">Paused</string>
@@ -1075,6 +1229,10 @@
     <string name="car_setting_avoid_ferries">Avoid ferries</string>
     <string name="car_setting_traffic">Traffic</string>
     <string name="car_setting_lanes">Lane guidance</string>
+    <string name="car_setting_more">More settings</string>
+    <string name="car_setting_avoid_cameras">Avoid surveillance cameras</string>
+    <string name="car_setting_waze_alerts">Waze crowd alerts</string>
+    <string name="car_setting_evade_police">Evade police</string>
     <string name="car_location_title">Allow location</string>
     <string name="car_location_body">Vela needs it to show where you are and give directions</string>
     <string name="car_all_time_row_title">Location all the time</string>
@@ -1684,6 +1842,7 @@
     </plurals>
     <string name="exp_chooser_alts_same">About the same time</string>
     <string name="exp_chooser_fewest_cams">fewest cameras</string>
+    <string name="exp_chooser_fewest_police">fewest police</string>
     <string name="route_toll_about">Toll about %1$s</string> <!-- format: %1$s is an amount -->
     <string name="route_toll_about_fee">Toll about %1$s + %2$s fee</string> <!-- format: %1$s and %2$s are amounts -->
     <string name="route_toll_range">Toll about %1$s to %2$s</string> <!-- format: %1$s and %2$s are amounts -->
@@ -1823,6 +1982,7 @@
     <string name="place_avoid_short_highways">Highways</string>
     <string name="place_avoid_short_ferries">Ferries</string>
     <string name="place_avoid_short_cameras">Cameras</string>
+    <string name="place_avoid_short_police">Police</string>
     <string name="drive_options_title">Drive options</string>
     <string name="drive_options_remember">Remember for next time</string>
     <string name="drive_options_avoiding">Avoiding: %1$s</string>

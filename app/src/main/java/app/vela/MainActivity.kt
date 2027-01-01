@@ -288,10 +288,6 @@ class MainActivity : ComponentActivity() {
         }.getOrDefault(false)
     }
 
-    private companion object {
-        val HANDOFF_SCHEMES = setOf("http", "https", "geo", "google.navigation")
-    }
-
     private fun handleIntent(intent: Intent?) {
         // A GPX file opened or shared with Vela: ride its track (TrackRide).
         gpxUri(intent)?.let { vm.openGpxFile(it); return }
@@ -316,5 +312,9 @@ class MainActivity : ComponentActivity() {
                 vm.openSharedText(text)
             }
         }
+    }
+
+    companion object {
+        private val HANDOFF_SCHEMES = setOf("http", "https", "geo", "google.navigation")
     }
 }

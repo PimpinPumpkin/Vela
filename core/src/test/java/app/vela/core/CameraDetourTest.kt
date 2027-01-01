@@ -112,4 +112,13 @@ class CameraDetourTest {
         assertEquals(listOf(4000.0), left.map { it.atM })
         assertEquals(2, CameraDetour.untried(cands, emptyList()).size)
     }
+
+    @Test fun `widerPair shifts upstream and offsets 320 m left and right`() {
+        val cum = app.vela.core.nav.RouteProjection.cumulative(north)
+        val (wl, wr) = CameraDetour.widerPair(north, cum, 3000.0)!!
+        val upstream = LatLng(38.5 + 2750.0 / 111_320.0, -121.7)
+        assertTrue(wl.lng < -121.7 && wr.lng > -121.7)
+        assertEquals(CameraDetour.WIDER_OFFSET_M, upstream.distanceTo(wl), 3.0)
+        assertEquals(CameraDetour.WIDER_OFFSET_M, upstream.distanceTo(wr), 3.0)
+    }
 }

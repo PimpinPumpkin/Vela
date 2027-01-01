@@ -16,6 +16,11 @@ Settings > Navigation > Cameras has the switches. All but the first are off by d
   cameras builds routes on the streets beside the cameras.
 - Plate camera heads-up shows a card. Say when a plate camera is ahead says "License plate
   camera ahead", or "cameras" for a group.
+- Waze crowd alerts (Settings > Waze crowd alerts, map display on by default): live badges for
+  police (and camera subtypes), accidents, road hazards (with dedicated pothole icon), road closures,
+  and traffic jams (plus severity-colored jam polylines on the map), per-category summaries on candidate
+  routes, matching badges on the road-ahead bar and Android Auto, and per-category spoken warnings
+  (road closures on by default; police, accidents, hazards, and jams off by default).
 
 A route that leads for its count says "Passes 2 fewer cameras than the fastest route", and the
 alternates pane tags the route with the fewest. The Cameras chip in the route pickers' Avoid row
@@ -55,6 +60,18 @@ through `OverpassEndpoints`, which tries the public servers in order; when every
 or a 5xx), none is asked for a minute, so a refusing server is not asked again on every pan. The
 remote settings can replace the servers, change that minute or turn Overpass off
 ([SPEC 11](../../SPEC.md#community-services)).
+
+Waze crowd alerts come from Waze's regional mobile gRPC `InsightsServingExternal/getInsightsTile`
+endpoints (`WazeInsightsClient`, discovered per `2°` bucket via `GetEnvironmentDiscovery` using the
+box midpoint) using an automatic guest session with no user login (toggled on first-run setup under
+"Use Google" and in Settings > Waze crowd alerts), covering
+police, accidents, hazards, closures, and jams in the view (polled every 45 s while visible or
+navigating) or along the active route corridor (refreshed every 60 s). The browse map draws from zoom 7
+(zoom 6 when a route is active) and declutters same-category badges within 45 m. Requests carry a
+persistent random `installId` UUID (`vela_waze_auth`, retained across `clear()` until app data is
+cleared), a per-process `sessionUuid`, and S2 level-10 cell tokens, with no GPS breadcrumbs, driving
+speed, or report submissions; turning off Live Waze alerts or enabling Use Vela without Google stops
+all Waze requests while keeping offline plate and speed cameras working.
 
 Plate camera counts and alerts make no request. Each try of the side-street pass is a full
 directions request to the open router and to Google, so it is off by default and capped at six
@@ -130,13 +147,32 @@ fresher route keeps the detour. A reroute drops them and takes you on from where
 that route is not checked for cameras. They are never spoken or listed, and a stops edit keeps
 them.
 
+### Evading Waze police
+
+The opt-in Evade police option (Settings > Waze crowd alerts, the driving route chooser's Police
+chip, and in-drive Drive options, off by default, preference `waze_evade_police_on`) applies the
+same `CameraDetour.choose` budget (`min(25% of fastest ETA, 600 s)`, tunable via `wazeEvadeShare`
+and `wazeEvadeMaxS`, with kill switch `wazeEvadePolice`). `WazePoliceAlerts.policeAlongMeters`
+matches police reports within `45 m` of the route while skipping the first and last `200 m`. When
+`150 m` side-street probes snap back onto the same road, `tryClusterDetour` falls back to
+`CameraDetour.widerPair` (`320 m` offset shifted `250 m` upstream) and rejects immediate U-turns.
+During an active drive, `NavController.fetchAndProjectRoutePolice` watches for newly reported
+police `600 m` to `20 km` ahead (`120 s` cooldown, up to 3 probes), verifies diverging candidates
+against Waze along their own corridor, and offers reachable bypasses through `FasterRouteCard`,
+voice, and Android Auto while preserving any winning waypoints as silent stops in `Route.detourPlan`.
+
 ### The warnings
 
-The card and both voices share `CameraAlerts.due`. The lead distance is speed times
+The card and both voices share `CameraAlerts.due`. The default lead distance is speed times
 `LEAD_SECONDS` (12), clamped to `MIN_LEAD_M` (150) and `MAX_LEAD_M` (600), because 200 m is
 ample in town and two seconds on a freeway. Nothing fires below `MOVING_FLOOR_MPS` (2.0). An
 alert fires once per route, never for a camera behind you, and the nearest wins when two are
 due.
+
+"Alert trigger distances" under Settings allows overriding the dynamic calculation with fixed
+lead distances in meters (200 m, 300 m, 500 m, 750 m, 1000 m, 1500 m, or custom meters 50–3000 m),
+both as a global default and overridden per alert category (speed cameras, plate cameras, police,
+accidents, road hazards, closures, jams).
 
 Plate cameras are projected onto each driven route once, from memory, and heads within 40 m
 along it become one alert in the plural. The projection is keyed on the route's ends and length,
@@ -185,7 +221,8 @@ remaining thresholds.
 ## Limits
 
 - Coverage is what volunteers have mapped. A removed camera stays until someone edits OSM. Speed
-  cameras are fixed installations only, since no keyless source has mobile traps.
+  cameras are fixed installations from OSM; live police traps and patrols come from Waze's
+  community alerts.
 - A camera with no direction tag counts on every pass, which over-counts. A node tagged with
   several directions keeps only the first (`norm_direction` in the bake script).
 - Neither Google's directions nor OSRM accepts an area to avoid, so the avoid rule picks among

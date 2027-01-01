@@ -215,10 +215,11 @@ object SavedActions {
     @Volatile var rename: ((place: app.vela.core.model.Place, name: String) -> Unit)? = null
 }
 
-/** The route pickers' "Avoid cameras" chip flips [FlockRouteAlert] itself and asks for the routes
- *  again through here; a holder so MapScreen takes no new callback (it is at the method limit). */
+/** The route pickers' "Avoid cameras" / "Evade police" chips flip their switches and ask
+ *  for the routes again through here; a holder so MapScreen takes no new callback. */
 object RouteActions {
     @Volatile var camerasChanged: (() -> Unit)? = null
+    @Volatile var policeEvadeChanged: (() -> Unit)? = null
     /** The Bike tab's "Bike share" chip flipped [BikeShareTrips]: the bike-share trips are asked
      *  for again, the bike routes are not. */
     @Volatile var bikeShareChanged: (() -> Unit)? = null

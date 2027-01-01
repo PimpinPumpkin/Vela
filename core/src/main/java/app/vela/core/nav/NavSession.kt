@@ -64,6 +64,8 @@ class NavSession @Inject constructor(
         val remainingDuration: Double = 0.0,
         val fasterRoute: Route? = null,
         val fasterSavingSeconds: Double = 0.0,
+        /** Police reports avoided when [fasterRoute] is a live police-evasion bypass (0 for a plain faster route). */
+        val fasterPoliceAvoided: Int = 0,
         // Trip summary, populated on arrival (and carried for the arrival card).
         val destinationLabel: String = "",
         // The destination's address line, when it adds anything beyond [destinationLabel]
@@ -423,6 +425,7 @@ class NavSession @Inject constructor(
         trafficHold.reset(); slowNow = false
         dismissedFasterKey = 0L
         dismissedFasterSaving = 0.0
+        fasterAcceptedVoice = null
         etaScale = 1.0
         synchronized(stopLock) {
             this.stops = stops
@@ -785,6 +788,8 @@ class NavSession @Inject constructor(
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
                     fasterRoute = null,
+                    fasterSavingSeconds = 0.0,
+                    fasterPoliceAvoided = 0,
                     nextStop = seededNextStop(r, r.durationInTrafficSeconds ?: r.durationSeconds),
                 )
             }
@@ -1359,31 +1364,45 @@ class NavSession @Inject constructor(
     }
 
     fun acceptFasterRoute(by: FasterBy = FasterBy.TAP) {
-        val faster = _state.value.fasterRoute ?: return
+        val curState = _state.value
+        val faster = curState.fasterRoute ?: return
+        val wasPoliceBypass = curState.fasterPoliceAvoided > 0
         // Taken (a tap, or the countdown with "take faster routes" on) after the car passed the
         // road it turns onto: the car is off it at once, and "Rerouting" follows the line that
         // announced it.
-        if (turnOffCheckOn() && fasterPartAtM.isFinite() && _state.value.nav.traveledM >= fasterPartAtM) {
+        if (turnOffCheckOn() && fasterPartAtM.isFinite() && curState.nav.traveledM >= fasterPartAtM) {
             withdrawFasterRoute("the car passed its turn off this road; asked ${offerAnswer(by)}")
             return
         }
         val answer = offerAnswer(by)
-        lastSwapReason = "faster"
+        lastSwapReason = if (wasPoliceBypass) "police-bypass" else "faster"
         val first = faster.maneuvers.firstOrNull()?.instruction.orEmpty()
         // Spoken half of the same split as the opener: the card keeps the road name, the voice
         // drops it when the user asked for that (issue #596).
         val firstSpoken = faster.maneuvers.firstOrNull()?.spokenInstruction().orEmpty()
-        // The faster candidate was routed through the remaining stops (maybeRecheck rejects candidates
-        // that don't cover them) → adopt them + recompute marks, atomically with the plan-route swap.
-        val cued = cuedStop(_state.value.nav)
+        val cued = cuedStop(curState.nav)
         val (nextStops, nextMarks) = synchronized(stopLock) {
             val remainingStops = stops.drop(passedStops)
-            stops = remainingStops
-            stopMarks = NavEngine.stopMarks(faster, remainingStops.map { it.location })
+            val updatedStops = if (!wasPoliceBypass) {
+                remainingStops
+            } else {
+                val visible = remainingStops.filter { !it.silent }
+                if (faster.detourPlan.isEmpty()) visible
+                else {
+                    val matched = faster.detourPlan.map { pt ->
+                        visible.firstOrNull { it.location == pt } ?: NavStop(pt, "", silent = true)
+                    }
+                    if (visible.all { v -> matched.any { it.location == v.location } }) matched else visible
+                }
+            }
+            stops = updatedStops
+            stopMarks = NavEngine.stopMarks(faster, updatedStops.map { it.location })
             passedStops = 0
             planRoute = faster
             stops to stopMarks
         }
+        val acceptedVoice = fasterAcceptedVoice
+        fasterAcceptedVoice = null
         keepDriveEnd(faster)
         lastRecheckMs = SystemClock.elapsedRealtime()
         etaScale = 1.0 // the accepted route carries fresh traffic
@@ -1402,10 +1421,16 @@ class NavSession @Inject constructor(
                 fasterRoute = null,
                 nextStop = seededNextStop(faster, faster.durationInTrafficSeconds ?: faster.durationSeconds),
                 fasterSavingSeconds = 0.0,
+                fasterPoliceAvoided = 0,
             )
         }
-        voice.speak(fasterRouteLine(faster, firstSpoken), interrupt = true)
-        note("accepted faster route $answer")
+        val spokenLine = if (wasPoliceBypass && acceptedVoice != null) {
+            val step = faster.maneuvers.firstOrNull()
+            if (step == null || step.type == ManeuverType.DEPART || firstSpoken.isBlank()) acceptedVoice
+            else "$acceptedVoice $firstSpoken"
+        } else fasterRouteLine(faster, firstSpoken)
+        voice.speak(spokenLine, interrupt = true)
+        note(if (wasPoliceBypass) "accepted police bypass $answer" else "accepted faster route $answer")
     }
 
 
@@ -1416,11 +1441,13 @@ class NavSession @Inject constructor(
     /** Meters along the route being driven where the offer up leaves it ([partsAtM]); NaN when
      *  unknown. */
     @Volatile private var fasterPartAtM = Double.NaN
+    @Volatile private var fasterAcceptedVoice: String? = null
 
     /** The offer up goes without counting as a dismissal: the car is at or past the road it
      *  turns onto, so it can no longer be taken. */
     private fun withdrawFasterRoute(why: String) {
-        _state.update { it.copy(fasterRoute = null, fasterSavingSeconds = 0.0) }
+        fasterAcceptedVoice = null
+        _state.update { it.copy(fasterRoute = null, fasterSavingSeconds = 0.0, fasterPoliceAvoided = 0) }
         fasterPartAtM = Double.NaN
         note("faster route offer withdrawn: $why")
     }
@@ -1443,8 +1470,58 @@ class NavSession @Inject constructor(
             dismissedFasterKey = routeKey(it)
             dismissedFasterSaving = _state.value.fasterSavingSeconds
         }
-        _state.update { it.copy(fasterRoute = null, fasterSavingSeconds = 0.0) }
+        fasterAcceptedVoice = null
+        _state.update { it.copy(fasterRoute = null, fasterSavingSeconds = 0.0, fasterPoliceAvoided = 0) }
         note("dismissed faster route $answer")
+    }
+
+    /** Current driving position, destination, and travel heading when a live police bypass probe is allowed. */
+    fun bypassContext(): Triple<LatLng, LatLng, Double?>? {
+        val s = _state.value
+        if (!s.navigating || s.paused || replayMode || !liveRechecks || mode != TravelMode.DRIVE) return null
+        if (s.fasterRoute != null || s.nav.offRoute || rerouteJob?.isActive == true) return null
+        val dest = destination ?: return null
+        val car = lastTrustedFix?.takeIf { SystemClock.elapsedRealtime() - lastTrustedFixMs <= TRUSTED_FIX_MAX_AGE_MS } ?: lastLoc ?: return null
+        return Triple(car, dest, lastBearing ?: heldCourse(car))
+    }
+
+    /** Present [candidate] as a mid-drive bypass around [avoidedPolice] police alert(s) ahead on [fromRoute]. */
+    fun offerPoliceBypass(
+        fromRoute: Route,
+        candidate: Route,
+        avoidedPolice: Int,
+        deltaSeconds: Double,
+        car: LatLng,
+        offerVoice: String,
+        acceptVoice: String,
+    ): Boolean {
+        val s = _state.value
+        val dest = destination ?: return false
+        if (!s.navigating || s.paused || replayMode || mode != TravelMode.DRIVE) return false
+        if (s.route !== fromRoute || s.fasterRoute != null || s.nav.offRoute || rerouteJob?.isActive == true) return false
+        if (avoidedPolice <= 0 || !candidate.drivable || !candidate.reaches(dest)) return false
+        if (!startsAtCar(candidate.polyline, car)) return false
+        val h = lastBearing ?: movingCourse
+        if (h != null && (app.vela.core.data.RouteGeometry.startsAgainst(candidate.polyline, h) ||
+                app.vela.core.data.RouteGeometry.startsBehind(candidate.polyline, h))
+        ) return false
+        val firstLegM = candidate.legs.firstOrNull()?.distanceMeters ?: 1500.0
+        if (app.vela.core.data.RouteGeometry.doublesBack(candidate.polyline, minOf(firstLegM, 1500.0))) return false
+        if (routeKey(candidate) == dismissedFasterKey) return false
+        val partAt = partsAtM(fromRoute, candidate, 0.0)
+        val nowAt = s.nav.traveledM
+        if (turnOffCheckOn() && turnOffTooClose(partAt, nowAt, lastTrustedSpeedMps, turnOffLeadS(), turnOffMinM())) return false
+        fasterPartAtM = partAt ?: Double.NaN
+        fasterOfferedAtMs = SystemClock.elapsedRealtime()
+        fasterAcceptedVoice = acceptVoice
+        _state.update { it.copy(fasterRoute = candidate, fasterSavingSeconds = deltaSeconds, fasterPoliceAvoided = avoidedPolice) }
+        note("police bypass offered: avoids $avoidedPolice police, delta=${deltaSeconds.toInt()} s, turn off ${partAt?.let { "${(it - nowAt).toInt()} m ahead" } ?: "unknown"}")
+        scope.launch {
+            voice.fasterRouteChime()
+            kotlinx.coroutines.delay(FASTER_CHIME_LEAD_MS)
+            voice.speak(offerVoice)
+        }
+        return true
     }
 
     // --- live re-check ------------------------------------------------------
@@ -1568,6 +1645,8 @@ class NavSession @Inject constructor(
                 remainingDistance = candidate.distanceMeters,
                 remainingDuration = candidateEta,
                 fasterRoute = null,
+                fasterSavingSeconds = 0.0,
+                fasterPoliceAvoided = 0,
                 nextStop = seededNextStop(candidate, candidateEta),
             )
         }
@@ -1992,6 +2071,8 @@ class NavSession @Inject constructor(
                 remainingDistance = r.distanceMeters,
                 remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
                 fasterRoute = null,
+                fasterSavingSeconds = 0.0,
+                fasterPoliceAvoided = 0,
                 nextStop = seededNextStop(r, r.durationInTrafficSeconds ?: r.durationSeconds),
             )
         }
@@ -2396,6 +2477,8 @@ class NavSession @Inject constructor(
                     remainingDistance = r.distanceMeters,
                     remainingDuration = r.durationInTrafficSeconds ?: r.durationSeconds,
                     fasterRoute = null,
+                    fasterSavingSeconds = 0.0,
+                    fasterPoliceAvoided = 0,
                     nextStop = seededNextStop(r, r.durationInTrafficSeconds ?: r.durationSeconds),
                 )
             }
@@ -2700,6 +2783,10 @@ class NavSession @Inject constructor(
     // Public for destinationDisplay (callers build the arrive-step lines before start());
     // the tuning constants stay implementation detail by convention.
     companion object {
+        /** Does [route] actually end near [dest] (or near where Google's line of the drive ends). */
+        fun reaches(route: Route, dest: LatLng): Boolean =
+            endsAt(route.polyline.lastOrNull(), dest)
+
         /** Whether a route to [dest] ends at [last]: near it, or near where Google's line of the
          *  drive ends at the place ([app.vela.core.data.DestinationPlaces.driveEnd]). */
         internal fun endsAt(last: LatLng?, dest: LatLng): Boolean = last != null &&

@@ -151,4 +151,55 @@ class FasterTurnOffTest {
         assertSame(offer, s.state.value.route)
         s.stop()
     }
+
+    /** Parallel bypass leaving Covell Blvd at [turnAtM], going 300 m north to a via, then back to (2000, 0). */
+    private fun bypassCandidate(turnAtM: Double, detourPlan: List<LatLng> = emptyList()): Route {
+        val east1 = (0..(turnAtM / 10).toInt()).map { at(it * 10.0, 0.0) }
+        val north = (1..30).map { at(turnAtM, it * 10.0) }
+        val parallel = (1..((2000.0 - turnAtM) / 10).toInt()).map { at(turnAtM + it * 10.0, 300.0) }
+        val south = (29 downTo 0).map { at(2000.0, it * 10.0) }
+        val poly = east1 + north + parallel + south
+        val ms = listOf(
+            Maneuver(ManeuverType.DEPART, "Head east on Covell Boulevard", poly.first(), turnAtM, turnAtM / 10, road = "Covell Boulevard"),
+            Maneuver(ManeuverType.TURN_LEFT, "Turn left onto F Street", at(turnAtM, 0.0), 300.0, 30.0, road = "F Street"),
+            Maneuver(ManeuverType.ARRIVE, "Arrive", poly.last(), 0.0, 0.0),
+        )
+        return Route(poly, listOf(RouteLeg(2600.0, 260.0, null, ms)), 2600.0, 260.0, null, detourPlan = detourPlan)
+    }
+
+    @Test fun `offerPoliceBypass preserves silent detour vias and drops stale ones when direct`() {
+        NavStringsRegistry.setLocale(Locale.ENGLISH)
+        val s = session()
+        val dest = at(2000.0, 0.0)
+        val visibleStop = NavSession.NavStop(at(100.0, 0.0), "Coffee", silent = false)
+        val oldSilent = NavSession.NavStop(at(1200.0, 150.0), "", silent = true)
+        s.start(current(), dest, "Davis Depot", stops = listOf(visibleStop, oldSilent))
+
+        val tooClose = bypassCandidate(50.0)
+        assertFalse(s.offerPoliceBypass(current(), tooClose, 1, -60.0, at(0.0, 0.0), "Police", "Bypass"))
+
+        val newVia = at(600.0, 300.0)
+        val withVia = bypassCandidate(600.0, detourPlan = listOf(visibleStop.location, newVia))
+        val cur = s.state.value.route!!
+        assertTrue(s.offerPoliceBypass(cur, withVia, 2, -60.0, at(0.0, 0.0), "Police ahead", "Taking bypass"))
+        assertEquals(2, s.state.value.fasterPoliceAvoided)
+        assertEquals(-60.0, s.state.value.fasterSavingSeconds, 0.1)
+
+        s.acceptFasterRoute(NavSession.FasterBy.TAP)
+        assertSame(withVia, s.state.value.route)
+        assertEquals(0, s.state.value.fasterPoliceAvoided)
+        val stopsAfter = s.stopsAhead()
+        assertEquals(2, stopsAfter.size)
+        assertFalse(stopsAfter[0].silent)
+        assertEquals("Coffee", stopsAfter[0].label)
+        assertTrue(stopsAfter[1].silent)
+        assertEquals(newVia, stopsAfter[1].location)
+
+        val direct = bypassCandidate(800.0, detourPlan = emptyList())
+        assertTrue(s.offerPoliceBypass(withVia, direct, 1, 30.0, at(0.0, 0.0), "Police ahead", "Taking bypass"))
+        s.acceptFasterRoute(NavSession.FasterBy.COUNTDOWN)
+        assertEquals(1, s.stopsAhead().size)
+        assertFalse(s.stopsAhead()[0].silent)
+        s.stop()
+    }
 }

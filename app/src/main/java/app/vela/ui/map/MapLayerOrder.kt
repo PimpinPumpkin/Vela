@@ -70,10 +70,10 @@ object MapLayerOrder {
 
     /** The car map's corridor marks and destination, bottom to top, over everything, where the
      *  snapshots draw them. */
-    val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-dest-ring", "vela-car-dest-dot")
+    val CAR_MARKS = listOf("vela-car-corridor-dots", "vela-car-stops", "vela-car-lights", "vela-car-waze", "vela-car-dest-ring", "vela-car-dest-dot")
 
     /** Camera badges the street callouts yield to. */
-    val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam")
+    val CAMERA_BADGES = setOf(FLOCK, "vela-flock-cluster", "vela-speedcam", "vela-waze-police", "vela-waze-dots")
 
     /** Water names, under Liberty's ids (Bright and Positron share them) and Fiord's and Black's. */
     val WATER_LABELS = setOf("waterway_line_label", "water_name_point_label", "water_name_line_label", "water_name")
@@ -147,6 +147,7 @@ object MapLayerOrder {
         Group("drawn shapes", 64, setOf("vela-shapes-fill", "vela-shapes-draft-fill", "vela-shapes-line", "vela-shapes-draft-line")),
         // Under every label, so a label's halo covers its dot, and under the route.
         Group("place dots", 68, setOf(AMBIENT_DOTS), listOf("vela-places-dots-")),
+        Group("waze jams", 69, setOf("vela-waze-jams-casing", "vela-waze-jams")),
         Group("alternate routes", 70, setOf(ALT_ROUTE, "vela-alt-route-edge", CAR_ROUTE.first())),
         Group("route outlines", 72, ROUTE_PIECES.map { it + "-ol" }.toSet()),
         Group(

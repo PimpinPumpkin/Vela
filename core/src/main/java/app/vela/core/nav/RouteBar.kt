@@ -7,11 +7,9 @@ import app.vela.core.model.Route
  * The model behind the route bar (issue #228) - a strip showing the road AHEAD of you at a glance:
  * where the traffic is, and what is coming up on it.
  *
- * TomTom's version of this also carries live hazards. Vela's cannot: every keyless live-incident
- * source has been probed and is dead (Google serves binary vector tiles, Waze is reCAPTCHA-gated).
- * So this shows only what Vela genuinely knows - the congestion spans Google gives us for the
- * route, and the static road furniture already fetched along the corridor for the map. Showing a
- * confident bar with nothing real behind it would be worse than not having one.
+ * Shows the congestion spans Google gives us for the route, static road furniture along the
+ * corridor (lights, stop signs, rail crossings, humps, speed/plate cameras), and live Waze
+ * incident marks (police, accidents, hazards, closures, jams).
  *
  * Pure and unit-tested on purpose: it decides positions, which is the part that can be wrong in
  * ways a screenshot will not reveal.
@@ -21,7 +19,19 @@ object RouteBar {
     /** What a mark on the bar represents. The kinds are exactly the ones Vela already draws on the
      *  map, so the bar can never claim knowledge the map does not have. */
     /** [priority]: which member of a merged cluster is drawn (higher wins); badges beat dots. */
-    enum class Mark(val priority: Int) { SIGNAL(0), STOP(1), SPEED_HUMP(2), RAIL_CROSSING(3), CAMERA(4), LIMIT_DROP(5) }
+    enum class Mark(val priority: Int) {
+        SIGNAL(0),
+        STOP(1),
+        SPEED_HUMP(2),
+        RAIL_CROSSING(3),
+        CAMERA(4),
+        LIMIT_DROP(5),
+        JAM(6),
+        HAZARD(7),
+        POLICE(8),
+        ACCIDENT(9),
+        CLOSURE(10),
+    }
 
     /** A congestion band, as a fraction of the REMAINING trip: 0 = where you are, 1 = destination.
      *  [level] is Google's grade (1 moderate, 2 heavy, 3+ severe). */

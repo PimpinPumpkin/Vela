@@ -246,6 +246,8 @@ data class MapUiState(
     // ALPR/Flock cameras counted near each route option (index-aligned with `routes`), for the route
     // picker's opt-in "passes N cameras" badge. Empty when the alert is off or not yet computed.
     val flockOnRoute: List<Int> = emptyList(),
+    // Crowdsourced Waze alerts counted along each route option for the route picker indicator.
+    val wazeOnRoute: List<app.vela.core.data.WazeRouteAlertCounts> = emptyList(),
     // Drive nav, "tap places while driving": the place a tap offered as a stop, waiting for the
     // confirm. Never acts on the first tap - a stray touch must not change the drive.
     val navTapCandidate: Place? = null,
@@ -268,6 +270,7 @@ data class MapUiState(
     /** Pref `route_bar_hide_empty`: the bar hides while its window has nothing to show. */
     val routeBarHideEmpty: Boolean = false,
     val speedCameras: List<app.vela.core.data.SpeedCamera> = emptyList(), // fixed radar cameras (OSM), opt-in layer
+    val wazePolice: List<app.vela.core.data.WazePoliceAlert> = emptyList(), // live police reports (Waze), opt-in layer
     val transitStops: List<app.vela.core.data.transit.Transitous.MapStop> = emptyList(), // canonical GTFS stops (Transitous), high zoom
     // Rail track around the view with each line's own color (Transitous map/routes), while
     // "Highlight transit lines" is on; empty where the service has none or the view is too wide.
@@ -370,6 +373,7 @@ data class MapUiState(
     val maneuverText: String = "",
     val fasterRoute: Route? = null,
     val fasterSavingSeconds: Double = 0.0,
+    val fasterPoliceAvoided: Int = 0,
     val arrivedLabel: String = "",
     /** The way the finished drive actually went, when it left the planned route ("save the way you
      *  drove", issue #622); null when there is nothing to offer. */
@@ -816,6 +820,25 @@ class MapViewModel @Inject constructor(
                             ", ${s.activeRoute?.stretchesAhead(s.nav.traveledM) ?: 0} congestion stretches, source ${s.activeRoute?.source?.name}",
                     )
                 }
+            }
+        }
+        // Real-time Waze polling loop: keeps live alerts fresh every 45 s while visible or navigating,
+        // and prunes expired alerts on every tick even when the camera stays stationary.
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(45_000L)
+                if (!app.vela.ui.AppVisibility.foreground.value && !_state.value.navigating) continue
+                val allowed = app.vela.ui.WazeAlertsPrefs.enabledCategories()
+                if (app.vela.ui.GoogleFree.on.value || allowed.isEmpty()) {
+                    if (_state.value.wazePolice.isNotEmpty()) _state.update { it.copy(wazePolice = emptyList()) }
+                    continue
+                }
+                val nowMs = System.currentTimeMillis()
+                _state.update { st ->
+                    val pruned = st.wazePolice.filter { !it.isExpired(nowMs) && it.category() in allowed }
+                    if (pruned.size == st.wazePolice.size) st else st.copy(wazePolice = pruned)
+                }
+                lastFlockViewport?.let { refreshWazePolice(it[0], it[1], it[2], it[3], it[4], force = true) }
             }
         }
         viewModelScope.launch { app.vela.ui.AppVisibility.foreground.collect { app.vela.diag.TripNote.add(if (it) "app: on screen" else "app: off screen") } }
@@ -7131,7 +7154,7 @@ class MapViewModel @Inject constructor(
         app.vela.ui.ParkingActions.arrivedByCar = { _state.value.travelMode == TravelMode.DRIVE }
         app.vela.ui.ParkingActions.parkedAt = { _state.value.parkedAtMillis }
     }
-    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
+    init { app.vela.ui.SavedActions.rename = ::renamePlace; app.vela.ui.ShapeActions.delete = ::deleteOpenedShape; app.vela.ui.ShapeActions.edit = ::editOpenedShape; app.vela.ui.RouteActions.pinTrip = ::pinTripShortcut; app.vela.ui.RouteActions.modeKey = { app.vela.ui.TripShortcut.defaultIcon(_state.value.travelMode) }; app.vela.ui.RouteActions.camerasChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value || app.vela.ui.WazeAlertsPrefs.evadePoliceOn.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.policeEvadeChanged = { cameraRoutePlan.chipTapped(app.vela.ui.FlockRouteAlert.on.value || app.vela.ui.WazeAlertsPrefs.evadePoliceOn.value); if (_state.value.directionsOpen) route(_state.value.travelMode) }; app.vela.ui.RouteActions.bikeShareChanged = ::researchBikeShare; app.vela.ui.RouteActions.bikeDirections = ::bikeDirections; app.vela.ui.RouteActions.walkDirections = ::walkDirections; app.vela.ui.RouteActions.startTransit = ::startTransitNav
         // The camera chip's ask for this trip ends with the directions.
         viewModelScope.launch {
             _state.map { it.directionsOpen }.distinctUntilChanged().collect { open -> if (!open) cameraRoutePlan.clearAsk() }
@@ -7786,16 +7809,22 @@ class MapViewModel @Inject constructor(
             if (at < 0) return@launch
             val current = before.routes[at]
             val named = result.copy(savedName = current.savedName, tolls = current.tolls)
-            val restart = recountCameras?.takeIf { cameraRoutePlan.invalidateForResnap(current, named) }
+            val resnapped = cameraRoutePlan.invalidateForResnap(current, named)
+            val restart = recountCameras?.takeIf { resnapped }
             val routes = before.routes.toMutableList().apply { this[at] = named }
             _state.update { st ->
                 st.copy(
                     routes = routes,
                     activeRoute = if (st.activeRoute === current) named else st.activeRoute,
                     flockOnRoute = if (restart == null) st.flockOnRoute else emptyList(),
+                    wazeOnRoute = if (!resnapped) st.wazeOnRoute else emptyList(),
                 )
             }
             restart?.invoke()
+            if (resnapped) {
+                policeRouteCtx = policeRouteCtx?.copy(epoch = cameraRoutePlan.epoch)
+                refreshPoliceOnRoute(routes, allowEvade = true)
+            }
         }
     }
 
@@ -7892,12 +7921,24 @@ class MapViewModel @Inject constructor(
             app.vela.ui.nav.DriveAvoid.HIGHWAYS -> p.tripHighways = on
             app.vela.ui.nav.DriveAvoid.FERRIES -> p.tripFerries = on
             app.vela.ui.nav.DriveAvoid.CAMERAS -> p.tripCameras = on
+            app.vela.ui.nav.DriveAvoid.POLICE -> p.tripEvadePolice = on
+        }
+        if (kind == app.vela.ui.nav.DriveAvoid.POLICE) {
+            nav.resetPoliceEvade()
         }
         if (!_state.value.navigating) return
         val loc = _state.value.myLocation ?: return
         val cameras = p.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value
-        val rank = if (cameras && _state.value.travelMode == TravelMode.DRIVE) app.vela.ui.nav.DriveCameraRank::rank else null
-        navSession.replanForOptions(loc, "drive options: ${kind.name.lowercase()} ${if (on) "on" else "off"}${if (remember) ", saved" else ""}", rank, keepVias = cameras)
+        val police = p.tripEvadePolice ?: app.vela.ui.WazeAlertsPrefs.evadePoliceEffective()
+        val alertsSnapshot = _state.value.wazePolice
+        val rank: ((List<Route>) -> List<Route>)? = if (_state.value.travelMode == TravelMode.DRIVE && (cameras || police)) {
+            { routes ->
+                var out = if (cameras) app.vela.ui.nav.DriveCameraRank.rank(routes) else routes
+                if (police) out = app.vela.ui.nav.DrivePoliceRank.rank(out, alertsSnapshot)
+                out
+            }
+        } else null
+        navSession.replanForOptions(loc, "drive options: ${kind.name.lowercase()} ${if (on) "on" else "off"}${if (remember) ", saved" else ""}", rank, keepVias = cameras || police)
     }
 
     /** "Remember for next time" turned on mid-drive: the drive's avoid choices become the saved
@@ -7909,6 +7950,7 @@ class MapViewModel @Inject constructor(
             app.vela.ui.nav.DriveAvoid.HIGHWAYS to p.avoidHighwaysNow,
             app.vela.ui.nav.DriveAvoid.FERRIES to p.avoidFerriesNow,
             app.vela.ui.nav.DriveAvoid.CAMERAS to (p.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value),
+            app.vela.ui.nav.DriveAvoid.POLICE to (p.tripEvadePolice ?: app.vela.ui.WazeAlertsPrefs.evadePoliceEffective()),
         )
         now.forEach { (kind, on) -> saveAvoid(kind, on) }
     }
@@ -7937,6 +7979,10 @@ class MapViewModel @Inject constructor(
             app.vela.ui.nav.DriveAvoid.CAMERAS -> {
                 app.vela.ui.FlockRouteAlert.set(appContext, on)
                 p.tripCameras = null
+            }
+            app.vela.ui.nav.DriveAvoid.POLICE -> {
+                app.vela.ui.WazeAlertsPrefs.setEvadePolice(appContext, on)
+                p.tripEvadePolice = null
             }
         }
         syncRoutingAvoid()
@@ -8032,6 +8078,7 @@ class MapViewModel @Inject constructor(
                         routes = routes,
                         activeRoute = routes.firstOrNull(),
                         flockOnRoute = emptyList(), // recomputed below when the alert's on
+                        wazeOnRoute = emptyList(),
                         transit = emptyList(), transitLoading = false,
                         status = if (routes.isEmpty()) appContext.getString(R.string.mapvm_no_mode_route_found, mode.name.lowercase()) else null,
                     )
@@ -8042,7 +8089,11 @@ class MapViewModel @Inject constructor(
                 shownDuration(routes)?.let { publishModeEta(etaKey, mode, formatDuration(it)) }
                 prefetchModeEtas(etaKey, origin, dest, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries, s.directionsTimeMode, s.directionsTimeEpochSec, except = mode)
                 val flockEpoch = cameraRoutePlan.epoch
-                if (routes.isNotEmpty()) refreshFlockOnRoute(routes, flockEpoch, origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                policeRouteCtx = if (routes.isNotEmpty()) PoliceRouteCtx(flockEpoch, origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries) else null
+                if (routes.isNotEmpty()) {
+                    refreshFlockOnRoute(routes, flockEpoch, origin, dest, mode, stops, s.avoidTolls, s.avoidHighways, s.avoidFerries)
+                    refreshPoliceOnRoute(routes, allowEvade = true)
+                }
                 // Warm the region's road-features file while the chooser is up: its first parse
                 // (176k features, 1.5 s on a 4a) used to land in the drive's first seconds beside
                 // the tile workers and the voice (Perfetto 2026-09-28).
@@ -8171,10 +8222,13 @@ class MapViewModel @Inject constructor(
                 liftedSaved = true
                 android.util.Log.i("VelaSavedRoute", "offered a saved route through ${vias.size} via(s)")
             }
-            // The list changed order: the camera counts are index-aligned, so count again.
+            // The list changed order: the camera and Waze counts are index-aligned, so count again.
             if (liftedSaved && stillWanted()) {
                 val now = _state.value.routes
+                policeRouteCtx = policeRouteCtx?.copy(epoch = cameraRoutePlan.epoch)
+                policeEvadeDoneEpoch = -1
                 refreshFlockOnRoute(now, cameraRoutePlan.epoch, origin, dest, mode, emptyList(), avoidTolls, avoidHighways, avoidFerries)
+                refreshPoliceOnRoute(now, allowEvade = true)
             }
         }
     }
@@ -8213,10 +8267,12 @@ class MapViewModel @Inject constructor(
                 }
             }
             if (_state.value.routes !== out) return@launch
-            // The list grew: the camera counts are index-aligned, so count again.
+            // The list grew: the camera and Waze counts are index-aligned, so count again.
             if (appended) {
                 invalidateCameraPlan()
+                policeRouteCtx = policeRouteCtx?.copy(epoch = cameraRoutePlan.epoch)
                 refreshFlockOnRoute(out, cameraRoutePlan.epoch, origin, dest, mode, stops, false, avoidHighways, avoidFerries)
+                refreshPoliceOnRoute(out, allowEvade = true)
             }
             android.util.Log.i("VelaToll", "tolls: fastest may have tolls, avoiding route ${if (plan.avoidingIdx == null) "added" else "already on offer"}")
         }
@@ -8357,19 +8413,22 @@ class MapViewModel @Inject constructor(
      *  it, the camera count and the camera detours. A one-tap Start from the place sheet waits for
      *  it, so the drive's fly-in does not share the CPU with it. */
     suspend fun awaitRouteWork(capMs: Long = 3000L) {
-        kotlinx.coroutines.withTimeoutOrNull(capMs) { roadFeaturesJob?.join(); flockRouteJob?.join() }
+        kotlinx.coroutines.withTimeoutOrNull(capMs) { roadFeaturesJob?.join(); flockRouteJob?.join(); policeRouteJob?.join() }
     }
     private fun cancelRouteAlternatives() {
         savedRoutesJob?.cancel()
         noTollJob?.cancel()
         namingJob?.cancel()
+        policeRouteCtx = null
         invalidateCameraPlan()
     }
 
     private fun invalidateCameraPlan() {
         cameraRoutePlan.invalidate()
         flockRouteJob?.cancel()
+        policeRouteJob?.cancel()
         recountCameras = null
+        policeEvadeDoneEpoch = -1
     }
 
     private fun currentCameraPlan(epoch: Int, mode: TravelMode): Boolean =
@@ -8439,6 +8498,7 @@ class MapViewModel @Inject constructor(
                         it.copy(
                             routes = order.map { i -> cur[i] },
                             flockOnRoute = order.map { i -> counts[i] },
+                            wazeOnRoute = if (it.wazeOnRoute.size == cur.size) order.map { i -> it.wazeOnRoute[i] } else it.wazeOnRoute,
                         )
                     }
                     selectRoute(0)
@@ -8484,6 +8544,7 @@ class MapViewModel @Inject constructor(
                                     flockOnRoute = it.flockOnRoute.toMutableList().apply { add(minOf(at, size), n) },
                                 )
                             }
+                            refreshPoliceOnRoute(_state.value.routes)
                             if (!keepSaved) selectRoute(0)
                         }
                     }
@@ -8492,55 +8553,26 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    /** One greedy pass over the camera clusters of [route]: for each, its left then right point is
-     *  added to the trip and the trip re-routed; a candidate that passes fewer cameras inside
-     *  [cap] is kept and the next cluster builds on it. Clusters within `SAME_CLUSTER_M` of one in
-     *  [tried] are skipped and the ones tried here are added to it. Each request spends one of
-     *  the trip's requests, and at most `MAX_REQUESTS_PER_ROUTE` are spent
-     *  here. Returns the best route found with its camera count, carrying its waypoint plan
-     *  ([Route.detourPlan]) so a drive keeps the detour; null when nothing beat [routeCount]. */
     private suspend fun tryCameraDetour(
         route: Route, routeCount: Int, eta0: Double, cap: Double, epoch: Int,
         origin: LatLng, dest: LatLng, mode: TravelMode, stops: List<LatLng>,
         avoidTolls: Boolean, avoidHighways: Boolean, avoidFerries: Boolean,
         tried: MutableList<LatLng>,
-    ): Pair<Route, Int>? {
-        val eta = { r: Route -> r.durationInTrafficSeconds ?: r.durationSeconds }
-        val poly = route.polyline
-        val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
-        val cands = withContext(Dispatchers.Default) {
-            val along = app.vela.data.FlockCameras.along(poly).mapNotNull { app.vela.core.nav.RouteProjection.alongMeters(poly, cum, it.loc, 45.0) }
-            app.vela.core.nav.CameraDetour.untried(app.vela.core.nav.CameraDetour.candidates(poly, along), tried)
-        }
-        if (cands.isEmpty()) return null
-        val stopAt = stops.map { app.vela.core.nav.RouteProjection.alongMeters(poly, cum, it, 250.0) to it }
-        var vias = emptyList<Pair<Double, LatLng>>()
-        var best: Route? = null
-        var bestCount = routeCount
-        var requests = 0
-        outer@ for (c in cands) {
-            tried += c.at
-            for (via in listOf(c.left, c.right)) {
-                if (!currentCameraPlan(epoch, mode) || !app.vela.ui.FlockDetour.on.value) return null
-                if (requests >= app.vela.core.nav.CameraDetour.MAX_REQUESTS_PER_ROUTE || !cameraRoutePlan.takeDetourRequest()) break@outer
-                val trial = vias + (c.atM to via)
-                val plan = app.vela.core.nav.CameraDetour.mergePlan(stopAt, trial)
-                requests++
-                val r = runCatching { dataSource.directions(origin, dest, mode, plan, avoidTolls, avoidHighways, avoidFerries) }
-                    .getOrDefault(emptyList()).firstOrNull() ?: continue
-                if (!currentCameraPlan(epoch, mode)) return null
-                val n = withContext(Dispatchers.Default) { app.vela.data.FlockCameras.along(r.polyline).size }
-                if (n < bestCount && app.vela.core.nav.CameraDetour.withinBudget(eta(r), eta0, cap)) {
-                    vias = trial
-                    best = r.copy(detourPlan = plan)
-                    bestCount = n
-                    break
-                }
-            }
-        }
-        android.util.Log.i("VelaFlockRoute", "detour: clusters=${cands.size} requests=$requests kept=${best != null} cameras $routeCount -> $bestCount")
-        return best?.let { it to bestCount }
-    }
+    ): Pair<Route, Int>? = app.vela.ui.PoliceRoutePlanner.tryClusterDetour(
+        logTag = "VelaFlockRoute",
+        dataSource = dataSource,
+        route = route, routeCount = routeCount, eta0 = eta0, cap = cap,
+        origin = origin, dest = dest, mode = mode, stops = stops,
+        avoidTolls = avoidTolls, avoidHighways = avoidHighways, avoidFerries = avoidFerries,
+        tried = tried,
+        takeDetourRequest = cameraRoutePlan::takeDetourRequest,
+        stillValid = { currentCameraPlan(epoch, mode) && app.vela.ui.FlockDetour.on.value },
+        alongMeters = { poly ->
+            val cum = app.vela.core.nav.RouteProjection.cumulative(poly)
+            app.vela.data.FlockCameras.along(poly).mapNotNull { app.vela.core.nav.RouteProjection.alongMeters(poly, cum, it.loc, 45.0) }
+        },
+        countOn = { poly -> app.vela.data.FlockCameras.along(poly).size },
+    )
 
     /** Turn-by-turn walking steps between two points (for a transit trip's walk legs), via the
      *  normal walk router. Returns the maneuver instructions, or empty on failure. */
@@ -10380,6 +10412,7 @@ class MapViewModel @Inject constructor(
         lastFlockViewport = doubleArrayOf(south, west, north, east, zoom)
         refreshFlock(south, west, north, east, zoom) // + ALPR/Flock cameras when the layer is on
         refreshSpeedCams(south, west, north, east, zoom) // + fixed radar cameras when that layer is on
+        refreshWazePolice(south, west, north, east, zoom) // + Waze police reports when that layer is on
         refreshTransitStops(south, west, north, east, zoom) // + canonical GTFS stop icons at street zoom
         refreshTransitLines(south, west, north, east, zoom) // + rail lines in their own colors, when that layer is on
         bikeShare.onViewport(south, west, north, east, zoom) // + bike-share stations, when that layer is on
@@ -11836,7 +11869,7 @@ class MapViewModel @Inject constructor(
      *  minus the bundled dataset: opt-in, sparse-landmark zoom floor, padded area cache, 350 ms
      *  settle, failure never cached so the next viewport retries. */
     private fun refreshSpeedCams(south: Double, west: Double, north: Double, east: Double, zoom: Double) {
-        if (!app.vela.ui.SpeedCams.on.value || zoom < FLOCK_MIN_ZOOM) {
+        if (!app.vela.ui.SpeedCams.on.value || zoom < SPEEDCAM_MIN_ZOOM) {
             speedCamBox = null
             speedCamJob?.cancel()
             if (_state.value.speedCameras.isNotEmpty()) _state.update { it.copy(speedCameras = emptyList()) }
@@ -11867,6 +11900,321 @@ class MapViewModel @Inject constructor(
             speedCamBox = doubleArrayOf(s, w, n, e)
             diag.record("speedcam", "showing ${res.size} camera(s) at z${"%.1f".format(zoom)}", if (cover == RoadCover.LOADED) "baked" else "overpass")
             _state.update { it.copy(speedCameras = res.take(600)) }
+        }
+    }
+
+    private var wazePoliceBox: DoubleArray? = null
+    private var wazePoliceFetchRealtime: Long = 0L
+    private var wazePoliceJob: Job? = null
+
+    /** Re-fetch (or clear) the Waze police/alerts layer when its toggle or account changes. */
+    fun refreshWazePoliceNow() {
+        wazePoliceBox = null
+        wazePoliceFetchRealtime = 0L
+        app.vela.core.data.WazeInsightsClient.invalidateCache()
+        lastFlockViewport?.let { refreshWazePolice(it[0], it[1], it[2], it[3], it[4], force = true) }
+        if (_state.value.routes.isNotEmpty()) {
+            policeEvadeDoneEpoch = -1
+            refreshPoliceOnRoute(_state.value.routes, allowEvade = true)
+        }
+    }
+
+    private suspend fun fetchWazeAlertsFiltered(
+        s: Double,
+        w: Double,
+        n: Double,
+        e: Double,
+        allowed: Set<app.vela.core.data.WazeAlertCategory>,
+    ): List<app.vela.core.data.WazePoliceAlert>? = withContext(Dispatchers.IO) {
+        runCatching {
+            app.vela.core.data.WazePoliceAlerts.fetchInBox(http, s, w, n, e)?.filter { it.category() in allowed }
+        }.getOrNull()
+    }
+
+    private fun mergeWazeAlerts(
+        existing: List<app.vela.core.data.WazePoliceAlert>,
+        incoming: List<app.vela.core.data.WazePoliceAlert>,
+        s: Double,
+        w: Double,
+        n: Double,
+        e: Double,
+        allowed: Set<app.vela.core.data.WazeAlertCategory>,
+        nowMs: Long,
+    ): List<app.vela.core.data.WazePoliceAlert> {
+        val outside = existing.filter {
+            (it.loc.lat < s || it.loc.lat > n || it.loc.lng < w || it.loc.lng > e) &&
+                !it.isExpired(nowMs) && it.category() in allowed
+        }
+        return (incoming + outside)
+            .distinctBy { it.id }
+            .filter { !it.isExpired(nowMs) && it.category() in allowed }
+            .take(600)
+    }
+
+    /** Live crowdsourced alerts from Waze Insights gRPC API. Opt-in layer,
+     *  gated to z >= 7.0, padded area-cached,
+     *  300 ms debounce, failure never cached so next viewport retries. */
+    private fun refreshWazePolice(
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+        zoom: Double,
+        force: Boolean = false,
+    ) {
+        val allowed = app.vela.ui.WazeAlertsPrefs.enabledCategories()
+        if (app.vela.ui.GoogleFree.on.value || allowed.isEmpty() || zoom < app.vela.core.data.WazePoliceAlerts.MIN_ZOOM) {
+            wazePoliceBox = null
+            wazePoliceFetchRealtime = 0L
+            wazePoliceJob?.cancel()
+            if (_state.value.wazePolice.isNotEmpty()) _state.update { it.copy(wazePolice = emptyList()) }
+            return
+        }
+        val nowRealtime = android.os.SystemClock.elapsedRealtime()
+        val cLat = (south + north) / 2; val cLng = (west + east) / 2
+        if (!force) {
+            wazePoliceBox?.let { b ->
+                val insLat = (b[2] - b[0]) * 0.25; val insLng = (b[3] - b[1]) * 0.25
+                if (nowRealtime - wazePoliceFetchRealtime < 60_000L &&
+                    (b[2] - b[0]) <= (north - south) * 2.2 &&
+                    cLat in (b[0] + insLat)..(b[2] - insLat) && cLng in (b[1] + insLng)..(b[3] - insLng)) return
+            }
+        }
+        wazePoliceJob?.cancel()
+        wazePoliceJob = viewModelScope.launch {
+            if (!force) delay(300)
+            val padLat = (north - south) * 0.15; val padLng = (east - west) * 0.15
+            val s = south - padLat; val n = north + padLat; val w = west - padLng; val e = east + padLng
+            val res = fetchWazeAlertsFiltered(s, w, n, e, allowed)
+            if (res == null) {
+                diag.record("wazepolice", "alerts fetch failed at z${"%.1f".format(zoom)}", "fetch failed")
+                return@launch
+            }
+            wazePoliceFetchRealtime = android.os.SystemClock.elapsedRealtime()
+            wazePoliceBox = doubleArrayOf(s, w, n, e)
+            diag.record("wazepolice", "showing ${res.size} waze alert(s) at z${"%.1f".format(zoom)}", "waze insights")
+            val nowMs = System.currentTimeMillis()
+            _state.update { st ->
+                st.copy(wazePolice = mergeWazeAlerts(st.wazePolice, res, s, w, n, e, allowed, nowMs))
+            }
+            if (_state.value.routes.isNotEmpty()) {
+                refreshPoliceOnRoute(_state.value.routes)
+            }
+        }
+    }
+
+    /** A tapped crowdsourced alert from Waze: opens a compact sheet showing
+     *  subtype, how long ago it was reported, user confirmation count, and location. */
+    fun onWazeAlertTap(alert: app.vela.core.data.WazePoliceAlert) {
+        val nowMs = System.currentTimeMillis()
+        val ageMin = if (alert.pubMillis > 0L) ((nowMs - alert.pubMillis).coerceAtLeast(0L) / 60_000L).toInt() else 0
+        val ageStr = when {
+            alert.pubMillis <= 0L -> appContext.getString(R.string.police_just_now)
+            ageMin < 1 -> appContext.getString(R.string.police_just_now)
+            ageMin < 60 -> appContext.getString(R.string.police_min_ago, ageMin)
+            else -> appContext.getString(R.string.police_hours_ago, ageMin / 60)
+        }
+        val count = alert.nThumbsUp
+        val reportsStr = when {
+            count <= 0 -> appContext.getString(R.string.police_users_reported_one)
+            else -> appContext.getString(R.string.police_users_reported_many, count + 1)
+        }
+        val cat = alert.category()
+        val sub = alert.subtype?.uppercase(java.util.Locale.US) ?: ""
+        val title = when (cat) {
+            app.vela.core.data.WazeAlertCategory.POLICE -> when {
+                "HIDING" in sub || "HIDDEN" in sub -> appContext.getString(R.string.police_title_hidden)
+                "CAMERA" in sub || "SPEED" in sub || "CAMERA" in alert.type.uppercase(java.util.Locale.US) -> appContext.getString(R.string.police_title_camera)
+                "OTHER_SIDE" in sub -> appContext.getString(R.string.police_title_other_side)
+                else -> appContext.getString(R.string.police_title)
+            }
+            app.vela.core.data.WazeAlertCategory.ACCIDENT -> when {
+                "MAJOR" in sub -> appContext.getString(R.string.accident_title_major)
+                "MINOR" in sub -> appContext.getString(R.string.accident_title_minor)
+                else -> appContext.getString(R.string.accident_title)
+            }
+            app.vela.core.data.WazeAlertCategory.HAZARD -> when {
+                alert.isPothole() || "POTHOLE" in sub -> appContext.getString(R.string.hazard_title_pothole)
+                "OBJECT" in sub -> appContext.getString(R.string.hazard_title_object)
+                "SHOULDER" in sub -> appContext.getString(R.string.hazard_title_shoulder)
+                "WEATHER" in sub || "FOG" in sub || "ICE" in sub || "RAIN" in sub || "FLOOD" in sub || "SNOW" in sub ->
+                    appContext.getString(R.string.hazard_title_weather)
+                "CONSTRUCTION" in sub || "WORKS" in sub -> appContext.getString(R.string.hazard_title_construction)
+                else -> appContext.getString(R.string.hazard_title)
+            }
+            app.vela.core.data.WazeAlertCategory.ROAD_CLOSED -> appContext.getString(R.string.closure_title)
+            app.vela.core.data.WazeAlertCategory.JAM -> appContext.getString(R.string.jam_title)
+            else -> appContext.getString(R.string.hazard_title)
+        }
+        val categoryStr = when (cat) {
+            app.vela.core.data.WazeAlertCategory.POLICE -> appContext.getString(R.string.police_category)
+            app.vela.core.data.WazeAlertCategory.ACCIDENT -> appContext.getString(R.string.accident_category)
+            app.vela.core.data.WazeAlertCategory.HAZARD -> appContext.getString(R.string.hazard_category)
+            app.vela.core.data.WazeAlertCategory.ROAD_CLOSED -> appContext.getString(R.string.closure_category)
+            app.vela.core.data.WazeAlertCategory.JAM -> appContext.getString(R.string.jam_category)
+            else -> appContext.getString(R.string.hazard_category)
+        }
+
+        if (_state.value.navigating) {
+            val summary = "$title · $ageStr · $reportsStr"
+            android.widget.Toast.makeText(appContext, summary, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        reviewsJob?.cancel()
+        routeJob?.cancel()
+        val locStr = listOfNotNull(alert.street?.takeIf { it.isNotBlank() }, alert.city?.takeIf { it.isNotBlank() })
+            .joinToString(", ").ifBlank { null }
+        val note = if (count > 0) {
+            appContext.getString(R.string.police_note_confirmed, ageStr, count)
+        } else {
+            appContext.getString(R.string.police_note_unconfirmed, ageStr)
+        }
+
+        val place = Place(
+            id = "waze:${cat.name.lowercase(java.util.Locale.US)}:${alert.id}",
+            name = title,
+            location = alert.loc,
+            category = categoryStr,
+            address = locStr,
+            statusText = "$ageStr · $reportsStr",
+            savedNote = note,
+        )
+
+        _state.update {
+            it.copy(
+                selected = place,
+                placesHere = emptyList(),
+                reviews = emptyList(),
+                reviewsLoading = false,
+                reviewsFound = 0,
+                photosLoading = false,
+                loadingDetails = false,
+                stopDepartures = null,
+                stopDeparturesLoading = false,
+                stopDeparturesFor = null,
+                center = alert.loc,
+            )
+        }
+    }
+
+    private data class PoliceRouteCtx(
+        val epoch: Int,
+        val origin: LatLng,
+        val dest: LatLng,
+        val mode: TravelMode,
+        val stops: List<LatLng>,
+        val avoidTolls: Boolean,
+        val avoidHighways: Boolean,
+        val avoidFerries: Boolean,
+    )
+
+    private var policeRouteCtx: PoliceRouteCtx? = null
+    private var policeEvadeDoneEpoch = -1
+    private var policeRouteJob: Job? = null
+
+    /**
+     * Count alerts along each candidate route for display in the route chooser and, when
+     * Evade police is enabled on a driving trip, re-rank or detour around reported police.
+     */
+    fun refreshPoliceOnRoute(routes: List<Route>, allowEvade: Boolean = false) {
+        policeRouteJob?.cancel()
+        val allowed = app.vela.ui.WazeAlertsPrefs.enabledCategories()
+        if (app.vela.ui.GoogleFree.on.value || allowed.isEmpty() || routes.isEmpty()) {
+            if (_state.value.wazeOnRoute.isNotEmpty()) _state.update { it.copy(wazeOnRoute = emptyList()) }
+            return
+        }
+        policeRouteJob = viewModelScope.launch {
+            val box = app.vela.ui.PoliceRoutePlanner.routesBox(routes)
+            if (box != null) {
+                val res = fetchWazeAlertsFiltered(box[0], box[1], box[2], box[3], allowed)
+                if (!res.isNullOrEmpty()) {
+                    val nowMs = System.currentTimeMillis()
+                    _state.update { st ->
+                        st.copy(wazePolice = mergeWazeAlerts(st.wazePolice, res, box[0], box[1], box[2], box[3], allowed, nowMs))
+                    }
+                }
+            }
+
+            val nowMs = System.currentTimeMillis()
+            val liveCur = _state.value.routes
+            if (liveCur.isEmpty()) return@launch
+            val currentAlerts = _state.value.wazePolice.filter { !it.isExpired(nowMs) && it.category() in allowed }
+            val ctx = policeRouteCtx
+            fun stillSameTrip(): Boolean =
+                if (ctx != null) cameraRoutePlan.isCurrent(ctx.epoch, ctx.mode, _state.value)
+                else _state.value.routes === liveCur
+
+            val initialCounts = withContext(Dispatchers.Default) {
+                liveCur.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
+            }
+            if (!stillSameTrip()) return@launch
+            val curAfterCount = _state.value.routes
+            val publishedCounts = if (curAfterCount === liveCur) initialCounts else withContext(Dispatchers.Default) {
+                curAfterCount.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
+            }
+            if (!stillSameTrip()) return@launch
+            _state.update { it.copy(wazeOnRoute = publishedCounts) }
+
+            val canEvade = allowEvade && ctx != null && ctx.mode == TravelMode.DRIVE &&
+                policeEvadeDoneEpoch != ctx.epoch &&
+                cameraRoutePlan.isCurrent(ctx.epoch, ctx.mode, _state.value)
+            if (canEvade) {
+                policeEvadeDoneEpoch = ctx!!.epoch
+                cameraRoutePlan.bindAsk(ctx.dest)
+                val baseRoutes = _state.value.routes
+                val keepSaved = cameraRoutePlan.keepsSavedLead(baseRoutes, ctx.dest)
+                val validNow = {
+                    cameraRoutePlan.isCurrent(ctx.epoch, ctx.mode, _state.value) &&
+                        app.vela.ui.WazeAlertsPrefs.evadePoliceEffective() &&
+                        app.vela.ui.AppTune.on("wazeEvadePolice", true)
+                }
+                val res = app.vela.ui.PoliceRoutePlanner.evadePreviewRoutes(
+                    dataSource = dataSource,
+                    routes = baseRoutes,
+                    alerts = currentAlerts,
+                    origin = ctx.origin,
+                    dest = ctx.dest,
+                    stops = ctx.stops,
+                    avoidTolls = ctx.avoidTolls,
+                    avoidHighways = ctx.avoidHighways,
+                    avoidFerries = ctx.avoidFerries,
+                    keepSaved = keepSaved,
+                    takeDetourRequest = cameraRoutePlan::takeDetourRequest,
+                    stillValid = validNow,
+                )
+                if (!stillSameTrip()) return@launch
+                val curNow = _state.value.routes
+                if (!res.changed) {
+                    val countsNow = if (curNow === baseRoutes) res.counts else withContext(Dispatchers.Default) {
+                        curNow.map { r -> app.vela.core.data.WazePoliceAlerts.summarizeAlongRoute(currentAlerts, r.polyline, 60.0) }
+                    }
+                    if (stillSameTrip()) _state.update { it.copy(wazeOnRoute = countsNow) }
+                } else {
+                    // selectRoute(0) may have named a provisional route while detour probing ran; keep the named copy.
+                    val mergedRoutes = res.routes.map { r ->
+                        if (r.provisional) curNow.firstOrNull { !it.provisional && it.polyline == r.polyline } ?: r else r
+                    }
+                    val alignedFlock = if (_state.value.flockOnRoute.size == curNow.size) {
+                        withContext(Dispatchers.Default) {
+                            mergedRoutes.map { r ->
+                                val oldIdx = curNow.indexOfFirst { it === r || it.polyline == r.polyline }
+                                if (oldIdx >= 0) _state.value.flockOnRoute[oldIdx]
+                                else if (app.vela.data.FlockCameras.isLoaded) app.vela.data.FlockCameras.along(r.polyline).size
+                                else 0
+                            }
+                        }
+                    } else null
+                    _state.update { st ->
+                        st.copy(
+                            routes = mergedRoutes,
+                            wazeOnRoute = res.counts,
+                            flockOnRoute = alignedFlock ?: st.flockOnRoute,
+                        )
+                    }
+                    if (!keepSaved) selectRoute(0)
+                }
+            }
         }
     }
 
@@ -13070,6 +13418,7 @@ class MapViewModel @Inject constructor(
         // exists now: the BUNDLED on-device dataset answers fetchInBox with no network and the Overpass
         // fallback stream-parses, so z11 is back (alltechdev re-proved it in the vela-dpad fork, #131).
         const val FLOCK_MIN_ZOOM = 11.0
+        const val SPEEDCAM_MIN_ZOOM = 8.0
         val CIVIC_GROUPS = setOf("park", "edu", "civic") // the "not really a business" ambient tier
         const val SUGGEST_NEAR_M = 80_000.0 // ~a metro radius: suggestions inside it rank first
         /** The automatic region update pass: a minute after start, at most once in 20 hours. */

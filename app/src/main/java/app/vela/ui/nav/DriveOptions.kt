@@ -39,8 +39,8 @@ import app.vela.ui.dpadHighlight
 import app.vela.ui.icons.Sym
 import app.vela.ui.theme.isAppInDarkTheme
 
-/** The four things a drive can avoid, the route picker's chips. */
-enum class DriveAvoid { TOLLS, HIGHWAYS, FERRIES, CAMERAS }
+/** The things a drive can avoid, matching the route picker's chips. */
+enum class DriveAvoid { TOLLS, HIGHWAYS, FERRIES, CAMERAS, POLICE }
 
 /**
  * What the step list's Drive options reach outside the list (issue #1121). The view model sets
@@ -126,6 +126,12 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
     var highways by remember { mutableStateOf(RoutingPrefs.avoidHighwaysNow) }
     var ferries by remember { mutableStateOf(RoutingPrefs.avoidFerriesNow) }
     var cameras by remember { mutableStateOf(RoutingPrefs.tripCameras ?: app.vela.ui.FlockRouteAlert.on.value) }
+    val policeAvailable = !app.vela.ui.GoogleFree.on.value &&
+        app.vela.ui.WazeAlertsPrefs.masterOn.value &&
+        app.vela.ui.WazeAlertsPrefs.policeOn.value
+    var police by remember {
+        mutableStateOf(RoutingPrefs.tripEvadePolice ?: app.vela.ui.WazeAlertsPrefs.evadePoliceEffective())
+    }
     var volume by remember {
         mutableStateOf(volumeTier(ctx.getSharedPreferences("vela_settings", Context.MODE_PRIVATE).getFloat("voice_volume", 1.0f)))
     }
@@ -145,6 +151,7 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
         highways to R.string.place_avoid_short_highways,
         ferries to R.string.place_avoid_short_ferries,
         cameras to R.string.place_avoid_short_cameras,
+        (policeAvailable && police) to R.string.place_avoid_short_police,
     ).filter { it.first }.map { stringResource(it.second) }
     val others = listOfNotNull(
         if (satellite) stringResource(R.string.map_layers_satellite)
@@ -181,11 +188,12 @@ fun DriveOptions(onSettings: () -> Unit, modifier: Modifier = Modifier, interact
         }
         if (open) DriveOptionsBody(
             ctx, interactive, onSettings, ink, dim,
-            tolls, highways, ferries, cameras, volume,
+            tolls, highways, ferries, cameras, if (policeAvailable) police else null, volume,
             onTolls = { if (avoid(DriveAvoid.TOLLS, it)) tolls = it },
             onHighways = { if (avoid(DriveAvoid.HIGHWAYS, it)) highways = it },
             onFerries = { if (avoid(DriveAvoid.FERRIES, it)) ferries = it },
             onCameras = { if (avoid(DriveAvoid.CAMERAS, it)) cameras = it },
+            onPolice = { if (avoid(DriveAvoid.POLICE, it)) police = it },
             onVolume = { volume = it },
         )
         HorizontalDivider(color = dim.copy(alpha = 0.25f))
@@ -204,11 +212,13 @@ private fun DriveOptionsBody(
     highways: Boolean,
     ferries: Boolean,
     cameras: Boolean,
+    police: Boolean?,
     volume: Float,
     onTolls: (Boolean) -> Unit,
     onHighways: (Boolean) -> Unit,
     onFerries: (Boolean) -> Unit,
     onCameras: (Boolean) -> Unit,
+    onPolice: (Boolean) -> Unit,
     onVolume: (Float) -> Unit,
 ) {
     val remembered = DriveRemember.on.value
@@ -217,6 +227,8 @@ private fun DriveOptionsBody(
             tolls, highways, ferries, cameras,
             onTolls, onHighways, onFerries, onCameras,
             labelColor = dim,
+            police = police,
+            onPolice = onPolice,
         )
         app.vela.ui.map.SwitchRow(stringResource(R.string.drive_options_remember), remembered) {
             if (!interactive) return@SwitchRow
@@ -283,6 +295,31 @@ internal object DriveCameraRank {
             routes.indices.map { app.vela.core.nav.CameraDetour.Option(counts[it], etas[it]) }, eta0, minOf(eta0 * share, maxS),
         )
         android.util.Log.i("VelaFlockRoute", "drive options: counts=$counts, leads ${best ?: 0}")
+        if (best == null || best == 0) return routes
+        return listOf(routes[best]) + routes.filterIndexed { i, _ -> i != best }
+    }
+}
+
+/**
+ * The drive's police rule for a Drive options replan: among the router's answers, the one past the
+ * fewest active Waze police alerts leads when it adds at most the lesser of `wazeEvadeShare` and
+ * `wazeEvadeMaxS` over the fastest answer.
+ */
+internal object DrivePoliceRank {
+    fun rank(routes: List<Route>, alerts: List<app.vela.core.data.WazePoliceAlert>): List<Route> {
+        if (routes.size < 2 || alerts.isEmpty() || !app.vela.ui.AppTune.on("wazeEvadePolice", true)) return routes
+        val share = app.vela.ui.AppTune.value("wazeEvadeShare", 0.25).coerceIn(0.0, 1.0)
+        val maxS = app.vela.ui.AppTune.value("wazeEvadeMaxS", 600.0).coerceIn(0.0, 3600.0)
+        val nowMs = System.currentTimeMillis()
+        val police = alerts.filter { !it.isExpired(nowMs) && it.category() == app.vela.core.data.WazeAlertCategory.POLICE }
+        if (police.isEmpty()) return routes
+        val counts = routes.map { app.vela.core.data.WazePoliceAlerts.policeAlongMeters(police, it.polyline, 45.0, 200.0).size }
+        val etas = routes.map { it.durationInTrafficSeconds ?: it.durationSeconds }
+        val eta0 = etas.filter { it.isFinite() && it >= 0 }.minOrNull() ?: return routes
+        val best = app.vela.core.nav.CameraDetour.choose(
+            routes.indices.map { app.vela.core.nav.CameraDetour.Option(counts[it], etas[it]) }, eta0, minOf(eta0 * share, maxS),
+        )
+        android.util.Log.i("VelaWazePolice", "drive options: counts=$counts, leads ${best ?: 0}")
         if (best == null || best == 0) return routes
         return listOf(routes[best]) + routes.filterIndexed { i, _ -> i != best }
     }

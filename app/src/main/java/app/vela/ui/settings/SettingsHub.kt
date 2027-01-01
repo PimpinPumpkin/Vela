@@ -95,6 +95,7 @@ internal fun SettingsHub(
             SettingsSection.DIAGNOSTICS to stringResource(R.string.settings_diagnostics),
             SettingsSection.BACKUP to stringResource(R.string.settings_backup_title),
             SettingsSection.ABOUT to stringResource(R.string.settings_about),
+            SettingsSection.WAZE_ALERTS to stringResource(R.string.settings_waze_alerts_title),
         )
         if (searchQuery.isNotBlank()) {
             val matches = settingsSearchIndex(app.vela.car.CarReadiness.enabled)
@@ -167,6 +168,13 @@ internal fun SettingsHub(
             subtitle = stringResource(R.string.settings_hub_navigation_sub),
             modifier = rowModifier(SettingsSection.NAVIGATION, first = false),
             onClick = { onOpen(SettingsSection.NAVIGATION, null) },
+        )
+        HubRow(
+            icon = SymOutlined.Shield,
+            title = stringResource(R.string.settings_waze_alerts_title),
+            subtitle = stringResource(R.string.settings_waze_alerts_subtitle),
+            modifier = rowModifier(SettingsSection.WAZE_ALERTS, first = false),
+            onClick = { onOpen(SettingsSection.WAZE_ALERTS, null) },
         )
         HubRow(
             icon = SymOutlined.VolumeUp,
@@ -520,4 +528,13 @@ private val SEARCH_INDEX: List<Pair<Int, SettingsSection>> = listOf(
     R.string.settings_update_channel to SettingsSection.ABOUT,
     R.string.settings_update_check_now to SettingsSection.ABOUT,
     R.string.keep_updating_title to SettingsSection.ABOUT,
+    // Waze Alerts
+    R.string.settings_waze_alerts_title to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_police to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_evade_police to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_accidents to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_hazards to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_closures to SettingsSection.WAZE_ALERTS,
+    R.string.settings_waze_jams to SettingsSection.WAZE_ALERTS,
+    R.string.settings_alert_distance_title to SettingsSection.ALERT_DISTANCES,
 )

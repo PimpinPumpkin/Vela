@@ -351,6 +351,24 @@ private const val HUMP_IMG = "vela-hump" // speed hump/bump/table/cushion (same 
 private const val SPEEDCAM_SRC = "vela-speedcam-src" // fixed radar cameras (OSM), opt-in layer
 private const val SPEEDCAM_LAYER = "vela-speedcam"
 private const val SPEEDCAM_IMG = "vela-speedcam-badge"
+private const val WAZE_JAMS_SRC = "vela-waze-jams-src"
+private const val WAZE_JAMS_CASING_LAYER = "vela-waze-jams-casing"
+private const val WAZE_JAMS_LAYER = "vela-waze-jams"
+private const val WAZE_POLICE_SRC = "vela-waze-police-src" // live police & incident reports from Waze
+private const val WAZE_DOTS_LAYER = "vela-waze-dots"
+private const val WAZE_POLICE_LAYER = "vela-waze-police"
+private const val WAZE_POLICE_CLUSTER_M = 45.0
+private const val WAZE_POLICE_IMG = "vela-waze-police-badge"
+private const val WAZE_ACCIDENT_IMG = "vela-waze-accident-badge"
+private const val WAZE_HAZARD_IMG = "vela-waze-hazard-badge"
+private const val WAZE_POTHOLE_IMG = "vela-waze-pothole-badge"
+private const val WAZE_CLOSURE_IMG = "vela-waze-closure-badge"
+private const val WAZE_JAM_IMG = "vela-waze-jam-badge"
+private const val WAZE_DOT_POLICE_IMG = "vela-waze-dot-police"
+private const val WAZE_DOT_RED_IMG = "vela-waze-dot-red"
+private const val WAZE_DOT_HAZARD_IMG = "vela-waze-dot-hazard"
+private const val WAZE_DOT_CLOSURE_IMG = "vela-waze-dot-closure"
+private const val WAZE_POLICE_INDEX_PROP = "vela-police-idx"
 private const val FLOCK_SRC = "vela-flock-src" // ALPR/Flock cameras (DeFlock/OSM) drawn at high zoom
 private const val FLOCK_LAYER = MapLayerOrder.FLOCK
 // Below street zoom the per-head nodes of one install merge to a single badge (Flock corners
@@ -422,7 +440,7 @@ private const val OVERVIEW_REFIT_MS = 4_000
 private val OVERVIEW_HIDE_PREFIXES = listOf(
     "vela-places", "vela-ambient", "poi_", "vela-addr-", "vela-housenumber",
     "highway-name-minor", "highway-name-path", "road_one_way_arrow", "label_other", "label_village",
-    "vela-controls", "vela-flock", "vela-speedcam", "vela-transit-stops", "vela-nav-",
+    "vela-controls", "vela-flock", "vela-speedcam", "vela-waze-police", "vela-transit-stops", "vela-nav-",
     "building-3d", "vela-ovl-",
 )
 // The veil over a camera cut: how opaque it starts and how long it takes to fade off.
@@ -569,6 +587,7 @@ private var navTurnHiddenControl: LatLng? = null
 private var lastFlockControls: List<app.vela.core.data.TrafficControl>? = null
 private var lastAppliedFlock: List<app.vela.core.data.AlprCamera>? = null
 private var lastAppliedSpeedCams: List<app.vela.core.data.SpeedCamera>? = null
+private var lastAppliedWazePolice: List<app.vela.core.data.WazePoliceAlert>? = null
 private var lastAppliedTransitStops: List<app.vela.core.data.transit.Transitous.MapStop>? = null
 
 /** One saved place drawn on the browse map (issue #171): its list's icon key + color. */
@@ -1014,6 +1033,8 @@ fun VelaMapView(
     trafficControls: List<app.vela.core.data.TrafficControl> = emptyList(), // OSM lights + stop signs drawn at high zoom
     flockCameras: List<app.vela.core.data.AlprCamera> = emptyList(), // ALPR/Flock cameras drawn at high zoom
     speedCameras: List<app.vela.core.data.SpeedCamera> = emptyList(), // fixed radar cameras (issue #229)
+    wazePolice: List<app.vela.core.data.WazePoliceAlert> = emptyList(), // live police reports from Waze
+    onPoliceAlertTap: (app.vela.core.data.WazePoliceAlert) -> Unit = {}, // a tapped police report, opens report info sheet
     transitStops: List<app.vela.core.data.transit.Transitous.MapStop> = emptyList(), // canonical GTFS stops at street zoom
     bikeStations: List<app.vela.core.data.transit.Transitous.BikeStation> = emptyList(), // bike-share stations, empty while the layer is off
     onBikeStationTap: (app.vela.core.data.transit.Transitous.BikeStation) -> Unit = {},
@@ -1121,6 +1142,8 @@ fun VelaMapView(
     val ambientTap = rememberUpdatedState(onAmbientTap)
     val transitStopTap = rememberUpdatedState(onTransitStopTap)
     val transitStopsNow = rememberUpdatedState(transitStops)
+    val policeAlertTap = rememberUpdatedState(onPoliceAlertTap)
+    val wazePoliceNow = rememberUpdatedState(wazePolice)
     val bikeStationTap = rememberUpdatedState(onBikeStationTap)
     val bikeStationsNow = rememberUpdatedState(bikeStations)
     val parkingTap = rememberUpdatedState(onParkingTap)
@@ -1637,8 +1660,8 @@ fun VelaMapView(
     // loaded tiles only); the geometry math runs off it. An empty QUERY (tiles not loaded yet)
     // leaves the previous filter alone; an empty CROSSER set legitimately hides the tier.
     val labelExcludeHolder = rememberUpdatedState(navLabelExclude)
-    val navFurniture = remember(trafficControls, flockCameras, speedCameras) {
-        trafficControls.map { it.loc } + flockCameras.map { it.loc } + speedCameras.map { it.loc }
+    val navFurniture = remember(trafficControls, flockCameras, speedCameras, wazePolice) {
+        trafficControls.map { it.loc } + flockCameras.map { it.loc } + speedCameras.map { it.loc } + wazePolice.map { it.loc }
     }
     val navFurnitureHolder = rememberUpdatedState(navFurniture)
     val upcomingRoadsHolder = rememberUpdatedState(navUpcomingRoads)
@@ -4751,6 +4774,7 @@ fun VelaMapView(
                     // with a stop beside it opened the departures board however dead-on the tap was.
                     // The same lesson the ambient dots taught, applied to the third layer.
                     val gtfsStop = feats.filter { it.hasProperty(TRANSIT_STOP_INDEX_PROP) }.minByOrNull(::screenDist2)
+                    val policeHit = feats.filter { it.hasProperty(WAZE_POLICE_INDEX_PROP) }.minByOrNull(::screenDist2)
                     // Ambient Google POIs and NAMED basemap POIs are the same kind of thing at street
                     // zoom - two interleaved layers of businesses - so they compete by DISTANCE, not by
                     // class: the old absolute priority let an ambient DOT (a few px wide, all but
@@ -4769,12 +4793,19 @@ fun VelaMapView(
                     // actually DRAWN there, icons only; when something is, nothing else can win.
                     val tapStyle = map.style
                     val bizIconLayers = if (tapStyle == null) emptyList() else (
-                        listOf(AMBIENT_LAYER, OSM_STATIONS_LAYER) +
+                        listOf(AMBIENT_LAYER, WAZE_POLICE_LAYER, WAZE_DOTS_LAYER, OSM_STATIONS_LAYER) +
                             tapStyle.layers.map { l -> l.id }.filter { id -> id.startsWith("vela-places-") && !id.startsWith("vela-places-dots-") } +
                             OSM_POI_LAYERS
                         ).filter { id -> tapStyle.getLayer(id) != null }
                     val underFinger = if (bizIconLayers.isEmpty()) emptyList() else
                         runCatching { map.queryRenderedFeatures(p, *bizIconLayers.toTypedArray()) }.getOrNull().orEmpty()
+                    // A rendered Waze badge drawn right under the finger always takes priority over
+                    // underlying POI icons/labels so alerts near shops or landmarks stay tappable.
+                    underFinger.filter { it.hasProperty(WAZE_POLICE_INDEX_PROP) }.minByOrNull(::screenDist2)
+                        ?.let { directWaze ->
+                            wazePoliceNow.value.getOrNull(directWaze.getNumberProperty(WAZE_POLICE_INDEX_PROP).toInt())
+                                ?.let { alert -> policeAlertTap.value(alert); return@handleTap true }
+                        }
                     // Dots stay tappable, and so does a tap a hair off an icon: the pixel answer is
                     // used only when it actually holds a named place, otherwise the old box rules run.
                     val bizPool = underFinger.takeIf { u ->
@@ -4803,16 +4834,22 @@ fun VelaMapView(
                         .filter {
                             it.geometry() is Point && nameOf(it) != null &&
                                 !it.hasProperty(AMBIENT_INDEX_PROP) && !it.hasProperty(MARKER_INDEX_PROP) &&
-                                !it.hasProperty(TRANSIT_STOP_INDEX_PROP)
+                                !it.hasProperty(TRANSIT_STOP_INDEX_PROP) && !it.hasProperty(WAZE_POLICE_INDEX_PROP)
                         }
                         .minByOrNull(::screenDist2)
-                    // The stop wins only when it really is the icon under the finger.
+                    // The stop or police alert wins only when it really is the icon under the finger.
                     val business = listOfNotNull(amb, hit).minByOrNull(::screenDist2)
+                    val policeDist2 = policeHit?.let(::screenDist2) ?: Double.MAX_VALUE
+                    val stopDist2 = gtfsStop?.let(::screenDist2) ?: Double.MAX_VALUE
+                    val bizDist2 = business?.let(::screenDist2) ?: Double.MAX_VALUE
                     // A bike-share station competes the same way, with the businesses and the stop.
                     val bikeHit = feats.filter { it.hasProperty(BikeShareMapLayer.KEY_PROP) }.minByOrNull(::screenDist2)
-                    if (bikeHit != null && (business == null || screenDist2(bikeHit) < screenDist2(business)) &&
-                        (gtfsStop == null || screenDist2(bikeHit) <= screenDist2(gtfsStop))
-                    ) {
+                    val bikeDist2 = bikeHit?.let(::screenDist2) ?: Double.MAX_VALUE
+                    if (policeHit != null && policeDist2 <= stopDist2 && policeDist2 <= bizDist2 && policeDist2 <= bikeDist2) {
+                        wazePoliceNow.value.getOrNull(policeHit.getNumberProperty(WAZE_POLICE_INDEX_PROP).toInt())
+                            ?.let { alert -> policeAlertTap.value(alert); return@handleTap true }
+                    }
+                    if (bikeHit != null && bikeDist2 < bizDist2 && bikeDist2 <= stopDist2) {
                         val key = bikeHit.getStringProperty(BikeShareMapLayer.KEY_PROP)
                         bikeStationsNow.value.firstOrNull { it.key == key }
                             ?.let { st -> bikeStationTap.value(st); return@handleTap true }
@@ -6020,6 +6057,7 @@ fun VelaMapView(
                 lastAppliedControls = null
                 lastAppliedFlock = null
                 lastAppliedSpeedCams = null
+                lastAppliedWazePolice = null
                 lastAppliedTransitStops = null
                 lastTransitBusHidden = null
                 lastOsmStationsKey = null
@@ -6049,7 +6087,7 @@ fun VelaMapView(
                 }
                 if (satelliteOn) applySatelliteLabels(style) else sinkWaterLabels(style)
                 emphasizeShields(context, style)
-                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, style, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, wazePolice, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 ensureSatellite(style, satelliteOn)
                 ensureNavRoadLabels(style, driveLive, darkTheme, context.resources.displayMetrics.density, navLabelExclude)
                 // The traffic raster is Google's tile server; off entirely without Google, and
@@ -6063,7 +6101,7 @@ fun VelaMapView(
             }
         } else {
             styleRef?.let {
-                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
+                applyData(map, it, context, darkTheme, ambientCoversView, routePolyline, routeColor, routeDashed, routeTrafficSpans, alternates, altColor, markers, ambientPois, trafficControls, flockCameras, speedCameras, wazePolice, transitStops, mePaint, meBearing, myAccuracyM, locationStale, previewTarget, routeProgress, navMode, navDriveMode, driveLive, parkingSpot, savedPins, poisEnabled, svPose)
                 // AUDIT FIX 3e (2026-07-15): the ensure* helpers are idempotent but each call
                 // probes the style over JNI (getLayer/getSource) - per recomposition, that's
                 // four probe sets during every camera flight for nothing. They only need to run
@@ -7315,13 +7353,14 @@ PropertyFactory.iconPadding(2f),
         style.addSource(GeoJsonSource(SPEEDCAM_SRC, GeoJsonOptions().withMaxZoom(16)))
         val camSize = Expression.interpolate(
             Expression.linear(), Expression.zoom(),
-            Expression.stop(11f, 0.55f),
-            Expression.stop(14f, 0.7f),
-            Expression.stop(17f, 1.0f),
-            Expression.stop(19f, 1.35f),
+            Expression.stop(8f, 0.65f),
+            Expression.stop(11f, 0.85f),
+            Expression.stop(14f, 1.0f),
+            Expression.stop(17f, 1.25f),
+            Expression.stop(19f, 1.50f),
         )
         val camLayer = SymbolLayer(SPEEDCAM_LAYER, SPEEDCAM_SRC).apply {
-            setMinZoom(11f)
+            setMinZoom(8f)
             setProperties(
                 PropertyFactory.iconImage(SPEEDCAM_IMG),
                 PropertyFactory.iconSize(camSize),
@@ -7331,6 +7370,122 @@ PropertyFactory.iconPadding(2f),
             )
         }
         style.place(camLayer, MapLayerOrder.speedCameras(StyleStack(style))) // over the callouts, as the Flock badges
+    }
+
+    // Live crowdsourced traffic jam lines from Waze (street/neighborhood zoom, drawn below routes).
+    if (style.getSource(WAZE_JAMS_SRC) == null) {
+        style.addSource(GeoJsonSource(WAZE_JAMS_SRC))
+        val jamWidth = Expression.interpolate(
+            Expression.linear(), Expression.zoom(),
+            Expression.stop(12f, 2.8f),
+            Expression.stop(14f, 4.5f),
+            Expression.stop(18f, 7.2f),
+        )
+        val jamCasingWidth = Expression.interpolate(
+            Expression.linear(), Expression.zoom(),
+            Expression.stop(12f, 4.4f),
+            Expression.stop(14f, 6.8f),
+            Expression.stop(18f, 10.2f),
+        )
+        val jamColor = Expression.step(
+            Expression.toNumber(Expression.get("level")),
+            Expression.literal("#FFB300"),
+            Expression.stop(2, Expression.literal("#FB8C00")),
+            Expression.stop(3, Expression.literal("#F4511E")),
+            Expression.stop(4, Expression.literal("#E53935")),
+            Expression.stop(5, Expression.literal("#B71C1C")),
+        )
+        val jamCasing = LineLayer(WAZE_JAMS_CASING_LAYER, WAZE_JAMS_SRC).apply {
+            setMinZoom(13.0f)
+            setProperties(
+                PropertyFactory.lineColor("#FFFFFF"),
+                PropertyFactory.lineOpacity(0.75f),
+                PropertyFactory.lineWidth(jamCasingWidth),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }
+        val jamLine = LineLayer(WAZE_JAMS_LAYER, WAZE_JAMS_SRC).apply {
+            setMinZoom(13.0f)
+            setProperties(
+                PropertyFactory.lineColor(jamColor),
+                PropertyFactory.lineOpacity(0.92f),
+                PropertyFactory.lineWidth(jamWidth),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        }
+        val anchor = when {
+            style.getLayer(ALT_ROUTE_LAYER) != null -> ALT_ROUTE_LAYER
+            style.getLayer(ROUTE_LAYER + ROUTE_OUTLINE_SUFFIX) != null -> ROUTE_LAYER + ROUTE_OUTLINE_SUFFIX
+            style.getLayer(ROUTE_LAYER) != null -> ROUTE_LAYER
+            else -> style.layers.firstOrNull { it is SymbolLayer }?.id
+        }
+        if (anchor != null) {
+            style.addLayerBelow(jamCasing, anchor)
+            style.addLayerAbove(jamLine, WAZE_JAMS_CASING_LAYER)
+        } else {
+            style.addLayer(jamCasing)
+            style.addLayer(jamLine)
+        }
+    }
+
+    // Live crowdsourced reports from Waze: compact dot pins when zoomed out (< 13), full speech-bubble badges when zoomed in (>= 13).
+    style.addImage(WAZE_POLICE_IMG, policeBadgeBitmap())
+    style.addImage(WAZE_ACCIDENT_IMG, accidentBadgeBitmap())
+    style.addImage(WAZE_HAZARD_IMG, hazardBadgeBitmap())
+    style.addImage(WAZE_POTHOLE_IMG, potholeBadgeBitmap())
+    style.addImage(WAZE_CLOSURE_IMG, closureBadgeBitmap())
+    style.addImage(WAZE_JAM_IMG, jamBadgeBitmap())
+    style.addImage(WAZE_DOT_POLICE_IMG, wazeDotBitmap(0xFF2196F3.toInt()))
+    style.addImage(WAZE_DOT_RED_IMG, wazeDotBitmap(0xFFFF5252.toInt()))
+    style.addImage(WAZE_DOT_HAZARD_IMG, wazeDotBitmap(0xFFFFB300.toInt()))
+    style.addImage(WAZE_DOT_CLOSURE_IMG, wazeDotBitmap(0xFFFF5252.toInt(), withClosureBar = true))
+    if (style.getSource(WAZE_POLICE_SRC) == null) {
+        style.addSource(GeoJsonSource(WAZE_POLICE_SRC, GeoJsonOptions().withMaxZoom(16)))
+        val dotSize = Expression.interpolate(
+            Expression.linear(), Expression.zoom(),
+            Expression.stop(7f, 0.56f),
+            Expression.stop(10f, 0.68f),
+            Expression.stop(12.5f, 0.82f),
+        )
+        val dotsLayer = SymbolLayer(WAZE_DOTS_LAYER, WAZE_POLICE_SRC).apply {
+            setMinZoom(7.0f)
+            setMaxZoom(13.0f)
+            setProperties(
+                PropertyFactory.iconImage(Expression.coalesce(Expression.get("dotIcon"), Expression.literal(WAZE_DOT_POLICE_IMG))),
+                PropertyFactory.iconSize(dotSize),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconPadding(1f),
+            )
+        }
+        val policeSize = Expression.interpolate(
+            Expression.linear(), Expression.zoom(),
+            Expression.stop(13f, 0.88f),
+            Expression.stop(15f, 1.06f),
+            Expression.stop(17f, 1.24f),
+            Expression.stop(19f, 1.42f),
+        )
+        val policeLayer = SymbolLayer(WAZE_POLICE_LAYER, WAZE_POLICE_SRC).apply {
+            setMinZoom(13.0f)
+            setProperties(
+                PropertyFactory.iconImage(Expression.coalesce(Expression.get("icon"), Expression.literal(WAZE_POLICE_IMG))),
+                PropertyFactory.iconSize(policeSize),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+                PropertyFactory.iconPadding(2f),
+            )
+        }
+        val topBubble = topNavBubbleLayer(style)
+        when {
+            style.getLayer(SPEEDCAM_LAYER) != null -> style.addLayerAbove(dotsLayer, SPEEDCAM_LAYER)
+            style.getLayer(FLOCK_LAYER) != null -> style.addLayerAbove(dotsLayer, FLOCK_LAYER)
+            topBubble != null -> style.addLayerAbove(dotsLayer, topBubble)
+            style.getLayer(AMBIENT_LAYER) != null -> style.addLayerAbove(dotsLayer, AMBIENT_LAYER)
+            else -> style.addLayer(dotsLayer)
+        }
+        style.addLayerAbove(policeLayer, WAZE_DOTS_LAYER)
     }
 
     // Canonical GTFS transit stops (Transitous). One icon per station (bays dedupe in the VM);
@@ -7552,6 +7707,12 @@ private fun ensureTopography(style: Style, on: Boolean) {
  *  labels so they stay on top; keyless public tiles, removed cleanly when off. */
 private const val NAV_ROADLABEL_LAYER = MapLayerOrder.NAV_LABELS
 private const val NAV_ROADLABEL_MINOR_LAYER = MapLayerOrder.NAV_LABELS_MINOR
+/** Camera badges the nav street bubbles must never cover (see topNavBubbleLayer). */
+private val CAMERA_BADGE_LAYERS = setOf(FLOCK_LAYER, FLOCK_CLUSTER_LAYER, SPEEDCAM_LAYER, WAZE_POLICE_LAYER, WAZE_DOTS_LAYER)
+
+/** The highest nav street-bubble layer on the map, or null; camera badges are added above it. */
+private fun topNavBubbleLayer(style: Style): String? =
+    style.layers.lastOrNull { it.id == NAV_ROADLABEL_LAYER || it.id == NAV_ROADLABEL_MINOR_LAYER }?.id
 // The cross-street bubbles are POINTS we compute (2026-09-16): one per crossing street, placed a
 // short way up that street from where it meets the route. Line-center placement on the basemap's
 // road-name lines put a bubble at the middle of the street's piece in the tile, often a block or
@@ -11489,6 +11650,7 @@ private fun applyData(
     trafficControls: List<app.vela.core.data.TrafficControl>,
     flockCameras: List<app.vela.core.data.AlprCamera>,
     speedCameras: List<app.vela.core.data.SpeedCamera>,
+    wazePolice: List<app.vela.core.data.WazePoliceAlert>,
     transitStops: List<app.vela.core.data.transit.Transitous.MapStop>,
     me: LatLng?,
     bearing: Float?,
@@ -11901,7 +12063,14 @@ private fun applyData(
     // The browse/route floor applies to the CLUSTERED flock layer (the low-zoom face of that
     // feature; detail layers stay pinned at FLOCK_DETAIL_ZOOM) and to the speed-camera layer.
     style.getLayer(FLOCK_CLUSTER_LAYER)?.setMinZoom(if (route.isEmpty()) 13f else 11f)
-    style.getLayer(SPEEDCAM_LAYER)?.setMinZoom(if (route.isEmpty()) 13f else 11f)
+    style.getLayer(SPEEDCAM_LAYER)?.setMinZoom(if (route.isEmpty()) 8.0f else 6.0f)
+    style.getLayer(WAZE_JAMS_CASING_LAYER)?.setMinZoom(if (route.isEmpty()) 13.0f else 12.0f)
+    style.getLayer(WAZE_JAMS_LAYER)?.setMinZoom(if (route.isEmpty()) 13.0f else 12.0f)
+    style.getLayer(WAZE_DOTS_LAYER)?.apply {
+        setMinZoom(if (route.isEmpty()) 7.0f else 6.0f)
+        setMaxZoom(13.0f)
+    }
+    style.getLayer(WAZE_POLICE_LAYER)?.setMinZoom(13.0f)
 
     // ALPR/Flock cameras → icon features (identity-gated like the controls). Empty when the layer's
     // off or zoomed out, which clears the source. Two uploads per change, both built from the same
@@ -11954,6 +12123,72 @@ private fun applyData(
             ),
         )
         lastAppliedSpeedCams = speedCameras
+    }
+
+    // Live crowdsourced reports from Waze -> icon features (same-category 45m declutter) + jam lines.
+    if (wazePolice != lastAppliedWazePolice) {
+        val indexed = wazePolice.mapIndexed { idx, alert -> idx to alert }
+        val deduped = indexed
+            .groupBy { (_, alert) -> if (alert.isCamera()) "CAM" else alert.category().name }
+            .values
+            .flatMap { group ->
+                app.vela.core.data.MapDeclutter.cluster(group, WAZE_POLICE_CLUSTER_M) { it.second.loc }
+                    .map { cluster ->
+                        val best = cluster.members.maxWithOrNull(
+                            compareBy<Pair<Int, app.vela.core.data.WazePoliceAlert>>(
+                                { it.second.nThumbsUp },
+                                { it.second.reliability },
+                                { it.second.pubMillis },
+                            ),
+                        ) ?: cluster.members.first()
+                        best to cluster.members.size
+                    }
+            }
+        val features = deduped.map { (pair, count) ->
+            val (idx, alert) = pair
+            Feature.fromGeometry(Point.fromLngLat(alert.loc.lng, alert.loc.lat)).apply {
+                addNumberProperty(WAZE_POLICE_INDEX_PROP, idx)
+                val baseIcon = when {
+                    alert.isCamera() -> SPEEDCAM_IMG
+                    alert.isPothole() -> WAZE_POTHOLE_IMG
+                    else -> alert.category().iconId
+                }
+                val icon = if (count > 1) {
+                    val key = "$baseIcon#${count.coerceAtMost(9)}"
+                    if (style.getImage(key) == null) {
+                        style.addImage(key, wazeCountedBadgeBitmap(baseIcon, count))
+                    }
+                    key
+                } else {
+                    baseIcon
+                }
+                val dotIcon = when (alert.category()) {
+                    app.vela.core.data.WazeAlertCategory.ROAD_CLOSED -> WAZE_DOT_CLOSURE_IMG
+                    app.vela.core.data.WazeAlertCategory.ACCIDENT,
+                    app.vela.core.data.WazeAlertCategory.JAM -> WAZE_DOT_RED_IMG
+                    app.vela.core.data.WazeAlertCategory.HAZARD,
+                    app.vela.core.data.WazeAlertCategory.OTHER -> WAZE_DOT_HAZARD_IMG
+                    app.vela.core.data.WazeAlertCategory.POLICE -> WAZE_DOT_POLICE_IMG
+                }
+                addStringProperty("icon", icon)
+                addStringProperty("dotIcon", dotIcon)
+                addStringProperty("type", alert.type)
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(WAZE_POLICE_SRC)?.setGeoJson(
+            FeatureCollection.fromFeatures(features),
+        )
+        val jamFeatures = wazePolice.mapNotNull { alert ->
+            if (alert.category() != app.vela.core.data.WazeAlertCategory.JAM || alert.line.size < 2) return@mapNotNull null
+            val pts = alert.line.map { Point.fromLngLat(it.lng, it.lat) }
+            Feature.fromGeometry(LineString.fromLngLats(pts)).apply {
+                addNumberProperty("level", alert.reliability.coerceIn(1, 5))
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(WAZE_JAMS_SRC)?.setGeoJson(
+            FeatureCollection.fromFeatures(jamFeatures),
+        )
+        lastAppliedWazePolice = wazePolice
     }
 
     // Canonical GTFS stops (Transitous). Feature index -> the VM's stop list for the tap handler.
@@ -12748,4 +12983,294 @@ private fun navCompassBitmap(density: Float): Bitmap {
     tri(r - len, 0xFFEA4335.toInt()); tri(r + len, 0xFFFFFFFF.toInt())
     c.drawCircle(r, r, px * 0.035f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF101214.toInt() })
     return b
+}
+
+private const val WAZE_BUBBLE_SIZE = 80
+
+/** Draws Waze's signature white-outlined circular speech bubble with a bottom-left pointer tail and drop shadow. */
+private fun wazeSpeechBubbleCanvas(bgColor: Int, size: Int = WAZE_BUBBLE_SIZE, rim: Float = 4.2f): Triple<Bitmap, Canvas, Float> {
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val cx = size * 0.52f
+    val cy = size * 0.48f
+    val r = size * 0.41f
+    val tipX = cx - r * 0.94f
+    val tipY = cy + r * 0.96f
+    val tailPath = android.graphics.Path().apply {
+        moveTo(cx - r * 0.28f, cy + r * 0.90f)
+        lineTo(tipX, tipY)
+        lineTo(cx - r * 0.90f, cy + r * 0.28f)
+        close()
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // Soft shadow under pin + tail
+    paint.color = 0x42000000
+    c.save()
+    c.translate(0f, size * 0.03f)
+    c.drawCircle(cx, cy, r, paint)
+    c.drawPath(tailPath, paint)
+    c.restore()
+    // Crisp white border + pointer tail
+    paint.color = 0xFFFFFFFF.toInt()
+    c.drawCircle(cx, cy, r, paint)
+    c.drawPath(tailPath, paint)
+    // Vivid inner disc
+    val rIn = r - rim
+    paint.color = bgColor
+    c.drawCircle(cx, cy, rIn, paint)
+    return Triple(bmp, c, rIn)
+}
+
+/** Compact zoomed-out Waze pin dot (no illustration; optional horizontal bar for road closures). */
+private fun wazeDotBitmap(bgColor: Int, withClosureBar: Boolean = false): Bitmap {
+    val s = 44
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(bgColor, size = s, rim = 3.0f)
+    if (withClosureBar) {
+        val cx = s * 0.52f
+        val cy = s * 0.48f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+        c.drawRoundRect(android.graphics.RectF(cx - 7.5f, cy - 2.0f, cx + 7.5f, cy + 2.0f), 1.5f, 1.5f, p)
+    }
+    return bmp
+}
+
+/** Wraps a Waze category badge with a small dark circular count pill at top-right when clustered. */
+private fun wazeCountedBadgeBitmap(iconId: String, count: Int): Bitmap {
+    val base = when (iconId) {
+        WAZE_ACCIDENT_IMG -> accidentBadgeBitmap()
+        WAZE_HAZARD_IMG -> hazardBadgeBitmap()
+        WAZE_POTHOLE_IMG -> potholeBadgeBitmap()
+        WAZE_CLOSURE_IMG -> closureBadgeBitmap()
+        WAZE_JAM_IMG -> jamBadgeBitmap()
+        SPEEDCAM_IMG -> speedCamBitmap()
+        else -> policeBadgeBitmap()
+    }
+    val out = base.copy(Bitmap.Config.ARGB_8888, true)
+    val c = Canvas(out)
+    val label = if (count > 9) "9+" else count.toString()
+    val pillCx = out.width - 14f
+    val pillCy = 13f
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.color = 0xFFFFFFFF.toInt()
+    c.drawCircle(pillCx, pillCy, 12f, p)
+    p.color = 0xFF37474F.toInt()
+    c.drawCircle(pillCx, pillCy, 10.2f, p)
+    p.color = 0xFFFFFFFF.toInt()
+    p.textAlign = Paint.Align.CENTER
+    p.textSize = 13f
+    p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+    val y = pillCy - (p.descent() + p.ascent()) * 0.5f
+    c.drawText(label, pillCx, y, p)
+    return out
+}
+
+/** Live Waze police report badge: Waze sky-blue speech-bubble pin with officer in peaked cap and sunglasses. */
+internal fun policeBadgeBitmap(): Bitmap {
+    val s = WAZE_BUBBLE_SIZE
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(0xFF2196F3.toInt(), s)
+    val cx = s * 0.52f
+    val cy = s * 0.48f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // Dark navy uniform shoulders clipped lightly by inner disc contour
+    paint.color = 0xFF0D326E.toInt()
+    val uniformRect = android.graphics.RectF(cx - 21f, cy + 5f, cx + 21f, cy + 31f)
+    c.drawArc(uniformRect, 180f, 180f, true, paint)
+
+    // White collar & dark tie
+    paint.color = 0xFFFFFFFF.toInt()
+    val collarPath = android.graphics.Path().apply {
+        moveTo(cx, cy + 11f)
+        lineTo(cx - 4.5f, cy + 23f)
+        lineTo(cx + 4.5f, cy + 23f)
+        close()
+    }
+    c.drawPath(collarPath, paint)
+    paint.color = 0xFF141414.toInt()
+    val tiePath = android.graphics.Path().apply {
+        moveTo(cx, cy + 14f)
+        lineTo(cx - 2.2f, cy + 23f)
+        lineTo(cx + 2.2f, cy + 23f)
+        close()
+    }
+    c.drawPath(tiePath, paint)
+
+    // Head & friendly smile
+    paint.color = 0xFFFFDBAC.toInt()
+    c.drawOval(android.graphics.RectF(cx - 13.5f, cy - 10.5f, cx + 13.5f, cy + 16.5f), paint)
+    paint.color = 0xFFB4643C.toInt()
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.6f
+    paint.strokeCap = Paint.Cap.ROUND
+    c.drawArc(android.graphics.RectF(cx - 5.5f, cy + 6f, cx + 5.5f, cy + 12.5f), 20f, 140f, false, paint)
+
+    // Aviator sunglasses
+    paint.style = Paint.Style.FILL
+    paint.color = 0xFF19191C.toInt()
+    c.drawRoundRect(android.graphics.RectF(cx - 12.5f, cy - 3.5f, cx - 1.2f, cy + 5.5f), 3f, 3f, paint)
+    c.drawRoundRect(android.graphics.RectF(cx + 1.2f, cy - 3.5f, cx + 12.5f, cy + 5.5f), 3f, 3f, paint)
+    c.drawRect(android.graphics.RectF(cx - 2f, cy - 2.5f, cx + 2f, cy - 0.8f), paint)
+
+    // Peaked police cap + gold shield
+    paint.color = 0xFF0D326E.toInt()
+    val hatPath = android.graphics.Path().apply {
+        moveTo(cx - 18f, cy - 11.5f)
+        lineTo(cx - 14f, cy - 21f)
+        lineTo(cx, cy - 24.5f)
+        lineTo(cx + 14f, cy - 21f)
+        lineTo(cx + 18f, cy - 11.5f)
+        close()
+    }
+    c.drawPath(hatPath, paint)
+    paint.color = 0xFF081E4B.toInt()
+    c.drawRoundRect(android.graphics.RectF(cx - 17f, cy - 13.5f, cx + 17f, cy - 7f), 2f, 2f, paint)
+    paint.color = 0xFFFFD700.toInt()
+    c.drawOval(android.graphics.RectF(cx - 2.5f, cy - 17.5f, cx + 2.5f, cy - 12.5f), paint)
+    paint.color = 0xFF141416.toInt()
+    c.drawArc(android.graphics.RectF(cx - 16f, cy - 10.5f, cx + 16f, cy - 0.5f), 0f, 180f, true, paint)
+
+    return bmp
+}
+
+/** Accident badge: vivid coral-red speech-bubble pin with collision starburst. */
+internal fun accidentBadgeBitmap(): Bitmap {
+    val s = WAZE_BUBBLE_SIZE
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(0xFFFF5252.toInt(), s)
+    val cx = s * 0.52f
+    val cy = s * 0.48f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    paint.color = 0xFFFFFFFF.toInt()
+    val burstPath = android.graphics.Path().apply {
+        val points = 8
+        val rOut = 16.5f
+        val rInn = 8f
+        for (i in 0 until points * 2) {
+            val radius = if (i % 2 == 0) rOut else rInn
+            val angle = i * Math.PI / points
+            val x = (cx + radius * Math.cos(angle)).toFloat()
+            val y = (cy + radius * Math.sin(angle)).toFloat()
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+    c.drawPath(burstPath, paint)
+
+    paint.color = 0xFF212121.toInt()
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 2.8f
+    c.drawLine(cx - 7f, cy, cx + 7f, cy, paint)
+    c.drawLine(cx, cy - 7f, cx, cy + 7f, paint)
+
+    return bmp
+}
+
+/** Hazard / Weather badge: golden-yellow Waze speech-bubble pin with dark warning triangle & exclamation. */
+internal fun hazardBadgeBitmap(): Bitmap {
+    val s = WAZE_BUBBLE_SIZE
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(0xFFFFC107.toInt(), s)
+    val cx = s * 0.52f
+    val cy = s * 0.48f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    val triPath = android.graphics.Path().apply {
+        moveTo(cx, cy - 16f)
+        lineTo(cx + 17f, cy + 13.5f)
+        lineTo(cx - 17f, cy + 13.5f)
+        close()
+    }
+    paint.color = 0xFFFFE082.toInt()
+    c.drawPath(triPath, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 3f
+    paint.strokeJoin = Paint.Join.ROUND
+    paint.color = 0xFF212121.toInt()
+    c.drawPath(triPath, paint)
+
+    paint.style = Paint.Style.FILL
+    c.drawRoundRect(android.graphics.RectF(cx - 2.2f, cy - 6.5f, cx + 2.2f, cy + 4.5f), 2f, 2f, paint)
+    c.drawCircle(cx, cy + 8.8f, 2.2f, paint)
+
+    return bmp
+}
+
+/** Pothole badge: golden-yellow Waze speech-bubble pin with warning triangle above a dark road pothole. */
+internal fun potholeBadgeBitmap(): Bitmap {
+    val s = WAZE_BUBBLE_SIZE
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(0xFFFFC107.toInt(), s)
+    val cx = s * 0.52f
+    val cy = s * 0.48f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // Dark oval pothole at base
+    paint.color = 0xFF3E2723.toInt()
+    c.drawOval(android.graphics.RectF(cx - 13f, cy + 7f, cx + 13f, cy + 16.5f), paint)
+
+    // Warning triangle above the pothole (matches Waze's pothole pin)
+    val triPath = android.graphics.Path().apply {
+        moveTo(cx, cy - 17f)
+        lineTo(cx + 15.5f, cy + 10.5f)
+        lineTo(cx - 15.5f, cy + 10.5f)
+        close()
+    }
+    paint.color = 0xFFFFE082.toInt()
+    c.drawPath(triPath, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 2.8f
+    paint.strokeJoin = Paint.Join.ROUND
+    paint.color = 0xFF212121.toInt()
+    c.drawPath(triPath, paint)
+
+    paint.style = Paint.Style.FILL
+    c.drawRoundRect(android.graphics.RectF(cx - 2f, cy - 8f, cx + 2f, cy + 2f), 2f, 2f, paint)
+    c.drawCircle(cx, cy + 6f, 2f, paint)
+
+    return bmp
+}
+
+/** Road closure badge: coral-orange Waze speech-bubble pin with white road-closed barricade. */
+internal fun closureBadgeBitmap(): Bitmap {
+    val s = WAZE_BUBBLE_SIZE
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(0xFFF4511E.toInt(), s)
+    val cx = s * 0.52f
+    val cy = s * 0.48f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // White barrier legs
+    paint.color = 0xFFFFFFFF.toInt()
+    paint.strokeWidth = 3.2f
+    paint.strokeCap = Paint.Cap.ROUND
+    c.drawLine(cx - 11f, cy + 3f, cx - 11f, cy + 14f, paint)
+    c.drawLine(cx + 11f, cy + 3f, cx + 11f, cy + 14f, paint)
+
+    // White barrier plank with crimson diagonal stripe
+    c.drawRoundRect(android.graphics.RectF(cx - 16f, cy - 7f, cx + 16f, cy + 4f), 2.5f, 2.5f, paint)
+    paint.color = 0xFFD84315.toInt()
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 3.2f
+    c.drawLine(cx - 9f, cy - 6f, cx - 3f, cy + 3f, paint)
+    c.drawLine(cx + 3f, cy - 6f, cx + 9f, cy + 3f, paint)
+
+    return bmp
+}
+
+/** Traffic jam badge: coral-red Waze speech-bubble pin with queued cars silhouette. */
+internal fun jamBadgeBitmap(): Bitmap {
+    val s = WAZE_BUBBLE_SIZE
+    val (bmp, c, _) = wazeSpeechBubbleCanvas(0xFFFF5252.toInt(), s)
+    val cx = s * 0.52f
+    val cy = s * 0.48f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    paint.color = 0xFFFFFFFF.toInt()
+    c.drawRoundRect(android.graphics.RectF(cx - 7.5f, cy - 14f, cx + 7.5f, cy - 2f), 3f, 3f, paint)
+    c.drawRoundRect(android.graphics.RectF(cx - 10.5f, cy + 1f, cx + 10.5f, cy + 15f), 3f, 3f, paint)
+
+    paint.color = 0xFF212121.toInt()
+    c.drawCircle(cx - 4f, cy - 8f, 1.5f, paint)
+    c.drawCircle(cx + 4f, cy - 8f, 1.5f, paint)
+    c.drawCircle(cx - 6f, cy + 8.5f, 2f, paint)
+    c.drawCircle(cx + 6f, cy + 8.5f, 2f, paint)
+
+    return bmp
 }
