@@ -161,7 +161,7 @@ class PlaceStatusTest {
      *  the UI can't color open/closed. It MUST equal the shipped keyword-table languages (Hebrew
      *  is keyed under both "iw" and "he"). */
     @Test fun `STATUS_LANGS covers exactly the shipped status-table languages`() {
-        val expected = setOf("en", "fr", "de", "es", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "iw", "he")
+        val expected = setOf("en", "fr", "de", "es", "ca", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "iw", "he")
         assertEquals(expected, SearchParser.STATUS_LANGS)
     }
 
@@ -182,4 +182,13 @@ class PlaceStatusTest {
         // back to compiled behavior after clearing
         assertEquals(false, SearchParser.parseOpenNow("Closed", "en"))
     }
+
+    @Test fun `catalan opening and closing status`() {
+        assertEquals(true, SearchParser.parseOpenNow("Obert", "ca"))
+        assertEquals(true, SearchParser.parseOpenNow("Tanca a les 19:00", "ca"))
+        assertEquals(false, SearchParser.parseOpenNow("Tancat", "ca"))
+        assertEquals(false, SearchParser.parseOpenNow("Tancat temporalment", "ca"))
+        assertEquals(false, SearchParser.parseOpenNow("Obre a les 9:00", "ca"))
+    }
+
 }

@@ -442,7 +442,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   the English name Google's directions give it, else OpenStreetMap's, on screen, on the car and
   aloud, Japanese and Chinese included. Otherwise the voice reads it romanized, except kanji and
   kana.
-- 22 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian, Estonian and
+- 23 languages, including Chinese, Japanese, Thai, and right-to-left Hebrew and Persian. Romanian, Estonian and
   Maltese are partly translated; Romanian has spoken directions and a voice.
 - "Follow system language", or pick one for Vela alone. A new pick applies at once, in the
   drive's notification and on the car screen too, with no restart.

@@ -9,10 +9,24 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
+import java.util.Locale
 
 /** Departments come from the [118] list: name@[0], weekly hours@[3][0], status@[3][1][4][0].
  *  Shapes captured from a live Davis-area probe (HoursProbeTest), anonymized. */
 class DepartmentsParseTest {
+
+    private val previousLocale = Locale.getDefault()
+
+    @Before fun useEnglishFixtures() {
+        Locale.setDefault(Locale.ENGLISH)
+    }
+
+    @After fun restoreLocale() {
+        Locale.setDefault(previousLocale)
+    }
+
 
     private fun entryWith118(deps: String): JsonArray {
         val node = JsonArray(List(119) { i -> if (i == 118) Json.parseToJsonElement(deps) else JsonNull })

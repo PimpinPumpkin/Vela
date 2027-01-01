@@ -325,7 +325,7 @@ class NavStringsTest {
     }
 
     @Test fun `every registered language produces non-blank nav strings and keeps road names`() {
-        val langs = listOf("fr", "de", "es", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "th", "he")
+        val langs = listOf("fr", "de", "es", "ca", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "th", "he")
         for (code in langs) {
             val ns = NavStringsRegistry.forLanguage(code)
             assertEquals("$code should map to its own NavStrings", code, ns.locale.language)
@@ -363,7 +363,7 @@ class NavStringsTest {
             "Couldn't include", "Your destination", "You will arrive", "Follow signs", "At the light",
             "At the next", "At the stop", "Go past", "Parking lot", "Taking the", "to stay on",
         ).map { Regex("\\b" + Regex.escape(it.trim()) + "\\b") }
-        for (code in listOf("fr", "de", "es", "it", "pt", "pt-br", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "zh-tw", "ja", "th", "he", "fa")) {
+        for (code in listOf("fr", "de", "es", "ca", "it", "pt", "pt-br", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "zh-tw", "ja", "th", "he", "fa")) {
             val ns = NavStringsRegistry.forLanguage(code)
             val turn = ns.phrase("turn", "left", "Elm St", null, null, null)
             val exit = ns.phrase("off ramp", null, null, "Sacramento", "52", null)
@@ -412,7 +412,7 @@ class NavStringsTest {
     @Test fun `fork guidance keeps the correct side for slight modifiers in every language`() {
         val sideWords = mapOf(
             "en" to ("left" to "right"), "fr" to ("gauche" to "droite"), "de" to ("links" to "rechts"),
-            "es" to ("izquierda" to "derecha"), "it" to ("sinistra" to "destra"), "pt" to ("esquerda" to "direita"),
+            "es" to ("izquierda" to "derecha"), "ca" to ("esquerra" to "dreta"), "it" to ("sinistra" to "destra"), "pt" to ("esquerda" to "direita"),
             "nl" to ("links" to "rechts"), "ru" to ("лев" to "прав"), "pl" to ("lew" to "praw"),
             // Hebrew directional adverbs; the noun "ימין" ends in a FINAL nun (ן), which is NOT a
             // substring of the emitted "ימינה" (medial נ) — so match the emitted forms themselves.
@@ -532,4 +532,22 @@ class NavStringsTest {
         assertEquals("Keep right toward I 80 E", en.cue(en.phrase("fork", "right", null, "I 80 East", null, null)))
         assertEquals("Merge toward US 50 W", en.cue(en.phrase("merge", null, null, "US 50 West", null, null)))
     }
+
+    @Test fun `catalan navigation phrases and distances`() {
+        val ca = NavStringsRegistry.forLanguage("ca")
+        assertEquals(CaNavStrings, ca)
+        assertEquals("ca", ca.locale.language)
+        assertEquals("Gira a l'esquerra per Carrer Major", ca.phrase("turn", "left", "Carrer Major", null, null, null))
+        assertEquals("Gira a la dreta", ca.phrase("turn", "right", null, null, null, null))
+        assertEquals("A la rotonda, agafa la segona sortida", ca.phrase("roundabout", null, null, null, null, 2))
+        assertEquals("150 metres", ca.spokenDistance(150.0, false))
+        assertEquals("500 peus", ca.spokenDistance(152.4, true))
+        assertEquals("1 quilòmetre", ca.spokenDistance(1000.0, false))
+        assertEquals("1,5 quilòmetres", ca.spokenDistance(1500.0, false))
+        assertEquals("D'aquí a 300 metres, gira a la dreta", ca.inThen("300 metres", "Gira a la dreta"))
+        assertEquals("Utilitza els 2 carrils de la dreta", ca.useLanes(LaneSide.RIGHT, 2))
+        assertEquals("S'està recalculant la ruta", ca.rerouting())
+        assertEquals("Has arribat", ca.arrived())
+    }
+
 }

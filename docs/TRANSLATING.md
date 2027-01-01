@@ -1,6 +1,6 @@
 # Languages and translating
 
-Vela's interface is offered in 22 languages. Translations are done by the community on
+Vela's interface is offered in 23 languages. Translations are done by the community on
 Weblate:
 
 **<https://hosted.weblate.org/engage/vela-maps/>**
@@ -16,6 +16,7 @@ are separate systems, so support differs by language.
 | French | `fr` | yes | yes | yes | yes |
 | German | `de` | yes | yes | yes | yes |
 | Spanish | `es` | yes | yes | yes (Spain and Mexico) | yes |
+| Catalan | `ca` | yes | yes | yes (Ona and Pau) | yes |
 | Italian | `it` | yes | yes | yes | yes |
 | Portuguese (Portugal) | `pt` | yes | yes | yes (Brazilian voice) | yes |
 | Portuguese (Brazil) | `pt-BR` | yes | yes (its own table) | yes | yes |

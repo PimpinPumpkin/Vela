@@ -107,6 +107,33 @@ object QueryIntents {
         notFrom = listOf("dónde", "donde", "cómo", "como", "qué", "que", "cuándo", "cuando", "quién", "ir", "vamos", "ve", "quiero", "necesito"),
         goBare = listOf("llévame", "llevame", "vamos", "ir", "quiero ir", "necesito ir", "navega", "navegar", "ruta", "ve"),
     )
+
+    private val CA = Words(
+        go = listOf("portam a", "portam al", "portam cap a", "portam fins a", "porta m a",
+            "ves a", "ves al", "ves cap a", "anem a", "vull anar a", "vull anar al",
+            "he danar a", "navega a", "navega cap a", "ruta a", "ruta cap a",
+            "ruta fins a", "ruta més ràpida a", "ruta més ràpida cap a",
+            "com arribo a", "com arribar a", "indicacions per anar a"),
+        home = listOf("casa", "a casa", "casa meva", "la meva casa"),
+        work = listOf("feina", "la feina", "a la feina", "la meva feina", "oficina", "loficina"),
+        nearPrefix = listOf("on és el", "on és la", "on es", "on hi ha", "on trobo",
+            "cercam", "cerca", "buscam", "busca", "troba", "mostram",
+            "el més proper", "la més propera", "el més pròxim", "la més pròxima"),
+        nearSuffix = listOf("a prop meu", "a prop de mi", "a prop daqui", "a prop", "aquí a prop",
+            "més proper", "més propera", "més pròxim", "més pròxima",
+            "més properes", "més propers", "més a prop"),
+        eta = listOf("a quina hora arribaré", "a quina hora arribarem", "quan arribo",
+            "quan arribaré", "quan arribarem", "quant falta", "quant queda",
+            "quant de temps falta", "hora darribada", "temps restant", "eta"),
+        from = listOf("de", "des de"),
+        to = listOf("a", "al", "cap a", "fins a"),
+        toBare = listOf("fins a"),
+        please = listOf("si us plau", "sisplau", "ara"),
+        notFrom = listOf("on", "com", "quan", "què", "que", "qui", "perquè", "ves",
+            "anem", "vull", "portam", "busca", "cerca", "troba"),
+        goBare = listOf("portam", "porta m", "ves", "anem", "vull anar",
+            "navega", "ruta", "torna"),
+    )
     private val IT = Words(
         go = listOf("portami a", "portami al", "portami alla", "portami in", "portami da", "andiamo a", "andiamo al", "andiamo alla", "andiamo in", "andare a", "andare al", "andare in", "voglio andare a", "voglio andare al", "voglio andare in", "devo andare a", "devo andare al", "devo andare in", "vai a", "vai al", "vai alla", "vai in", "naviga verso", "naviga a", "naviga fino a", "percorso per", "percorso verso", "percorso fino a", "indicazioni per", "indicazioni verso", "la strada più veloce per", "strada più veloce per", "il percorso più veloce per", "percorso più veloce per", "come arrivo a", "come arrivo al", "come arrivo in"),
         home = listOf("casa", "a casa", "casa mia", "la mia casa"),
@@ -275,7 +302,7 @@ object QueryIntents {
     )
 
     private val TABLES = mapOf(
-        "en" to EN, "fr" to FR, "de" to DE, "es" to ES, "it" to IT, "pt" to PT, "nl" to NL,
+        "en" to EN, "fr" to FR, "de" to DE, "es" to ES, "ca" to CA, "it" to IT, "pt" to PT, "nl" to NL,
         "ru" to RU, "uk" to UK, "pl" to PL, "sv" to SV, "hu" to HU, "ro" to RO, "he" to HE, "iw" to HE,
         "zh" to ZH, "ja" to JA,
     )

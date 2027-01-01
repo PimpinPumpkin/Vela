@@ -180,6 +180,20 @@ object PlaceNames {
         "limpieza", "lavanderia", "floristeria", "flores", "optica", "joyeria", "zapateria", "ropa", "moda", "gimnasio", "deportes",
         "piscina", "biblioteca", "museo", "teatro", "cine", "san", "santa", "santo", "nuestra", "senora",
     )
+    private val GENERIC_CA = setOf(
+        "advocat", "advocats", "ajuntament", "allotjament", "aparcament", "assegurances", "avinguda", "banc",
+        "barberia", "bellesa", "benzinera", "biblioteca", "botiga", "bugaderia", "cafeteria", "cami",
+        "capella", "carnisseria", "carrer", "carretera", "centre", "cerveseria", "cinema", "ciutat",
+        "clinica", "collegi", "comerc", "comercial", "consultori", "correus", "empresa", "escola",
+        "esglesia", "esports", "est", "estacio", "estetica", "farmacia", "fleca", "floristeria",
+        "fonda", "forn", "fruiteria", "galeria", "gelateria", "gimnas", "hospital", "immobiliaria",
+        "institut", "jardi", "joieria", "laboratori", "llibreria", "lloguer", "mecanic", "mercat",
+        "museu", "neteja", "nord", "notaria", "oest", "oficina", "optica", "papereria",
+        "parc", "parroquia", "passeig", "pastisseria", "peixateria", "pensio", "perruqueria", "piscina",
+        "placa", "platja", "poble", "pont", "port", "reparacio", "restaurant", "roba",
+        "ronda", "sabateria", "servei", "serveis", "sud", "supermercat", "taller", "teatre",
+        "universitat", "venda", "veterinari", "veterinaria", "xarcuteria",
+    )
     private val GENERIC_IT = setOf(
         "il", "lo", "la", "i", "gli", "le", "di", "del", "della", "dei", "delle", "e", "al", "alla", "da", "in", "con", "per", "vostro", "vostra", "nostro", "nostra", "tuo", "tua", "mio", "mia",
         "ristorante", "trattoria", "osteria", "pizzeria", "bar", "caffe", "caffetteria", "pasticceria", "gelateria", "panificio",
@@ -305,7 +319,7 @@ object PlaceNames {
         "השכרת", "מכירה", "תיקון", "תיקוני", "ניקיון", "מכבסה", "פרחים", "אופטיקה", "תכשיטים", "נעליים", "בגדים", "אופנה", "חדר",
         "כושר", "ספורט", "בריכה", "ספרייה", "מוזיאון", "תיאטרון", "קולנוע",
     )
-    private val GENERIC_ALL: Set<String> = GENERIC_EN + GENERIC_FR + GENERIC_DE + GENERIC_ES + GENERIC_IT + GENERIC_PT + GENERIC_NL +
+    private val GENERIC_ALL: Set<String> = GENERIC_EN + GENERIC_FR + GENERIC_DE + GENERIC_ES + GENERIC_CA + GENERIC_IT + GENERIC_PT + GENERIC_NL +
         GENERIC_SV + GENERIC_PL + GENERIC_RU + GENERIC_UK + GENERIC_HU + GENERIC_HE
 
     /**

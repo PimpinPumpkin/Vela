@@ -68,7 +68,7 @@ class QueryIntentTest {
     private fun p(s: String, l: String) = QueryIntents.parse(s, l)
 
     @Test fun `every app language has a command vocabulary`() {
-        val app = setOf("en", "fr", "de", "es", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "he")
+        val app = setOf("en", "fr", "de", "es", "ca", "it", "pt", "nl", "ru", "pl", "sv", "uk", "hu", "ro", "zh", "ja", "he")
         assertEquals(emptySet<String>(), app - QueryIntents.supportedLanguages)
     }
 
@@ -150,4 +150,15 @@ class QueryIntentTest {
         assertNull(en("fine dining"))
         assertNull(en("finds"))
     }
+
+    @Test fun `catalan voice commands`() {
+        assertEquals(QueryIntent.Home, QueryIntents.parse("Porta'm a casa", "ca"))
+        assertEquals(QueryIntent.Work, QueryIntents.parse("Porta'm a la feina", "ca"))
+        assertEquals(QueryIntent.NavigateTo("girona"), QueryIntents.parse("Ves a Girona", "ca"))
+        assertEquals(QueryIntent.Route("barcelona", "tarragona"), QueryIntents.parse("De Barcelona a Tarragona", "ca"))
+        assertEquals(QueryIntent.Search("benzinera"), QueryIntents.parse("Benzinera més propera", "ca"))
+        assertEquals(QueryIntent.Eta, QueryIntents.parse("A quina hora arribaré?", "ca"))
+        assertEquals(null, QueryIntents.parse("Restaurants a Barcelona", "ca"))
+    }
+
 }

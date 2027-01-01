@@ -3328,6 +3328,7 @@ object NavStringsRegistry {
         "fr" -> FrNavStrings
         "de" -> DeNavStrings
         "es" -> EsNavStrings
+        "ca" -> CaNavStrings
         "it" -> ItNavStrings
         "pt","pt-pt" -> PtPtNavStrings
         "pt-br" -> PtBrNavStrings

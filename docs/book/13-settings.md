@@ -161,7 +161,8 @@ known position, outside Android backup. The choice and the picked view are in `v
 
 ### Language
 
-Settings > Appearance > Language follows the phone, or picks one of 22 languages for Vela alone.
+Settings > Appearance > Language follows the phone, or picks one of 23 languages for Vela alone.
+Catalan includes spoken directions, the Ona and Pau neural voices, and voice search.
 A new pick takes effect at once. The screen is drawn again in it, and everything Vela writes away
 from the screen switches at the same moment: status lines, the drive's notification and its
 buttons, spoken alerts and the car screen. A drive keeps running through the change. Turns already

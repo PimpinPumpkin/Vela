@@ -4429,7 +4429,7 @@ class MapViewModel @Inject constructor(
             // nothing here matched): Hebrew stems + the app languages that were missing entirely.
             """תחנ|אוטובוס|רכבת|מסוף|רציף|""" + // he: stop/station stem, bus, rail, terminal, platform
             """arrêt|parada|paragem|hållplats|przystanek|dworzec|зупинка|станція|megálló|állomás|pályaudvar|""" +
-            """stație|statie|gară|autogară""", // ro
+            """stație|statie|gară|autogară|\btren\b|ferrocarril|autob[uú]s|\bferri\b|funicular""", // ro, ca
         RegexOption.IGNORE_CASE,
     )
 
@@ -4442,7 +4442,7 @@ class MapViewModel @Inject constructor(
         """gas|fuel|petrol|filling|gasolin|benzin|essence|carburant|paliw|бензин|заправ|азс|tank|""" +
             """station-service|servicio|serviço|servizio|加油|ガソリン|주유|דלק|""" +
             """charging|laadstation|ladestation|recharge|recarga|ricarica|зарядн|טעינה|充电|充電|benzinărie|benzinarie|încărcare|incarcare|""" +
-            """fire|police|power|pumping|weigh|radio|television|\btv\b|pompiers|bomberos|feuerwehr""",
+            """fire|police|power|pumping|weigh|radio|television|\btv\b|pompiers|bomberos|feuerwehr|estaci[oó] de servei|c[àa]rrega|bombers|policia|televisi[oó]""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -4451,7 +4451,7 @@ class MapViewModel @Inject constructor(
      *  nearest station ([Transitous.stopAt]), so a bus stop beside a station keeps its own board. */
     private val NOT_STATION_CAT_COMPILED = Regex(
         """bus|coach|otobüs|otobûs|автобус|λεωφορ|אוטובוס|حافل|اتوبوس|バス|公交|公車|巴士|버스|बस|รถเมล์|รถบัส|strætó|karozz|""" +
-            """ferry|fähr|färja|ferje|ferge|veerpont|traghett|паром|מעבורת|フェリー|渡轮|渡輪|페리""",
+            """ferry|fähr|färja|ferje|ferge|veerpont|traghett|паром|מעבורת|フェリー|渡轮|渡輪|페리|autob[uú]s|\bferri\b|autocar""",
         RegexOption.IGNORE_CASE,
     )
 
