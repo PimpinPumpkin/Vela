@@ -24,6 +24,9 @@ data class Maneuver(
     val side: String? = null,     // ARRIVE only: "left"/"right" — which side the destination is on
                                   // (OSRM's arrive modifier); null = unknown/straight ahead
     val lanes: List<Lane> = emptyList(), // per-lane turn guidance (from OSRM) for the Google-style diagram
+    // The open router was asked about this junction, so empty [lanes] means it has none there. False
+    // on a step named another way, whose lanes LaneFill asks for once the drive has the route.
+    val lanesKnown: Boolean = false,
     val roundabout: RoundaboutGeometry? = null, // ROUNDABOUT/EXIT_ROUNDABOUT only: how to draw the glyph
     val roundaboutExit: Int? = null, // ROUNDABOUT and its exit step: which exit to take (1 = first); every router phrases it, the car needs it as a number
     // Where the road you are on changes its NAME with no turn, along this maneuver's leg: the

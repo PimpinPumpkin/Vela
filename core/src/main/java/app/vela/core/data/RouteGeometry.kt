@@ -1504,6 +1504,8 @@ object RouteGeometry {
      * 30 s at a ramp's 60 km/h. A fork further on gets its own lines, with its lanes, after the
      * first step, with road left to move over on.
      *
+     * A U-turn keeps only the lanes it can be made from ([uturnLanes]), marked the same way.
+     *
      * Steps are taken from the last, so a fork that keeps fewer lanes for the fork after it
      * passes that back. A dropped lane is marked [Lane.awayFromNext], and each run starts from
      * the router's own flags, so the pass can run again after steps are stitched or moved.
@@ -1517,12 +1519,32 @@ object RouteGeometry {
             val own = if (m.lanes.none { it.awayFromNext }) m.lanes
             else m.lanes.map { if (it.awayFromNext) it.copy(valid = true, awayFromNext = false) else it }
             val next = out.getOrNull(i + 1)
-            val kept = next?.let { lanesToward(m.type, m.distanceMeters, own, it) }
-            if (kept != null) onLanesToNext?.invoke(m.copy(lanes = own), next, kept)
+            val kept = if (m.type == ManeuverType.UTURN) uturnLanes(own) else next?.let { lanesToward(m.type, m.distanceMeters, own, it) }
+            if (kept != null && next != null) onLanesToNext?.invoke(m.copy(lanes = own), next, kept)
             val lanes = kept ?: own
             if (lanes != m.lanes) out[i] = m.copy(lanes = lanes)
         }
         return out
+    }
+
+    /** The lanes [own] of a U-turn with only the ones it is made from: those with a U-turn arrow when
+     *  some usable lane has one, else the one at the edge. OSRM marks every lane with an arrow that
+     *  way ("use the left 2 lanes" beside a through-and-left lane), and only the edge lane can turn
+     *  back. Null when that changes nothing. Dial `uturnLane`. */
+    internal fun uturnLanes(own: List<Lane>, on: Boolean = app.vela.core.config.CalibrationStore.latest.tune("uturnLane", 1.0) >= 0.5): List<Lane>? {
+        if (!on) return null
+        val g = app.vela.core.model.laneGuidance(own)
+        val usable = own.indices.filter { own[it].valid }
+        if (usable.size < 2) return null
+        val marked = usable.filter { "uturn" in own[it].indications }
+        val keep = when {
+            marked.isNotEmpty() -> marked
+            g?.side == app.vela.core.model.LaneSide.LEFT -> usable.take(1)
+            g?.side == app.vela.core.model.LaneSide.RIGHT -> usable.takeLast(1)
+            else -> return null
+        }
+        if (keep.size == usable.size) return null
+        return own.mapIndexed { k, l -> if (l.valid && k !in keep) l.copy(valid = false, awayFromNext = true) else l }
     }
 
     /** [route] with [lanesToNextFork] run on each leg; the same object when nothing changes. */
@@ -1898,6 +1920,7 @@ object RouteGeometry {
             road = road,
             ref = ref?.substringBefore(";")?.trim(), // first ref → the shield (a road can have name AND ref)
             lanes = lanes,
+            lanesKnown = true,
             runsOn = if (osrmType(effType, mod) in STAY_ON_TYPES) runsOn(s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject) else null,
         )
     }
@@ -1914,10 +1937,14 @@ object RouteGeometry {
      */
     private fun stepLanes(s: JsonObject, at: LatLng): List<Lane> {
         val ixs = s["intersections"]?.jsonArray ?: return emptyList()
-        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> = (ix as? JsonObject)?.let(::ixLanes).orEmpty()
+        val man = s["maneuver"]?.jsonObject
+        val forkSide = man?.get("modifier")?.jsonPrimitive?.contentOrNull?.takeIf { man["type"]?.jsonPrimitive?.contentOrNull in FORK_TYPES }
+            ?.let { if (it.endsWith("left")) app.vela.core.model.LaneSide.LEFT else if (it.endsWith("right")) app.vela.core.model.LaneSide.RIGHT else null }
+        fun lanesOf(ix: kotlinx.serialization.json.JsonElement): List<Lane> =
+            (ix as? JsonObject)?.let { o -> ixLanes(o).let { l -> if (forkSide != null) outerLanes(l, o, forkSide) else l } }.orEmpty()
         val own = ixs.firstOrNull()?.let(::lanesOf).orEmpty()
         if (own.size < 2 || !own.all { it.valid }) return own
-        val approach = s["maneuver"]?.jsonObject?.get("bearing_before")?.jsonPrimitive?.doubleOrNull ?: return own
+        val approach = man?.get("bearing_before")?.jsonPrimitive?.doubleOrNull ?: return own
         for (ix in ixs.drop(1)) {
             val loc = ix.jsonObject["location"]?.jsonArray ?: break
             val la = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: break
@@ -1930,6 +1957,68 @@ object RouteGeometry {
         }
         return own
     }
+
+    private val FORK_TYPES = setOf("fork", "off ramp", "on ramp", "ramp")
+
+    /**
+     * [lanes] of a fork or ramp at junction [ix] with the lanes outside a usable one made usable
+     * too, where the route takes the outermost way on at [side] of two or more. Lanes do not cross
+     * at a junction, so a lane to the left of one that goes the leftmost way goes it as well. OSRM
+     * reads each lane's painted arrow by itself: a left arrow painted for the light past the fork
+     * ("left | through and right" at a ramp's fork, 45 m before the light), or a slight right beside
+     * a "through and slight right" at an exit, came back unusable, and the voice sent the car to the
+     * other lane. A lane marked for a U-turn alone stays as it is. Dial `outerLanes`.
+     */
+    internal fun outerLanes(lanes: List<Lane>, ix: JsonObject, side: app.vela.core.model.LaneSide, on: Boolean = outerLanesOn()): List<Lane> {
+        if (!on || lanes.size < 2 || lanes.none { it.valid } || lanes.all { it.valid }) return lanes
+        val bearings = ix["bearings"]?.jsonArray?.map { it.jsonPrimitive.doubleOrNull ?: return lanes } ?: return lanes
+        val inAt = ix["in"]?.jsonPrimitive?.intOrNull?.takeIf { it in bearings.indices } ?: return lanes
+        val outAt = ix["out"]?.jsonPrimitive?.intOrNull?.takeIf { it in bearings.indices } ?: return lanes
+        val entry = ix["entry"]?.jsonArray?.map { it.jsonPrimitive.booleanOrNull }
+        val ahead = bearings[inAt] + 180.0
+        val mine = bearingDelta(ahead, bearings[outAt])
+        val others = bearings.indices.filter { it != inAt && it != outAt && entry?.getOrNull(it) == true }.map { bearingDelta(ahead, bearings[it]) }
+        val left = side == app.vela.core.model.LaneSide.LEFT
+        if (others.isEmpty() || others.any { if (left) it <= mine else it >= mine }) return lanes
+        val edge = if (left) lanes.indexOfLast { it.valid } else lanes.indexOfFirst { it.valid }
+        return lanes.mapIndexed { i, l ->
+            val outside = if (left) i < edge else i > edge
+            if (outside && !l.valid && l.indications != listOf("uturn")) l.copy(valid = true) else l
+        }
+    }
+
+    /** Dial `outerLanes` (on): [outerLanes]. */
+    internal fun outerLanesOn(): Boolean = app.vela.core.config.CalibrationStore.latest.tune("outerLanes", 1.0) >= 0.5
+
+    /**
+     * The lanes the open router gives at [at] on one [leg] of its reply, asked for a step of type
+     * [type] named another way ([LaneFill]): those of its own step to the same side nearest [at],
+     * within [reachM]; for a fork or keep it has no step for, those of the junction nearest [at]
+     * that it passes straight through, when the lanes they light are a block at the fork's side.
+     * Null when the reply has neither: the junction is not one the router's path goes through as
+     * Vela's does. Empty when its step there has no lanes.
+     */
+    internal fun legLanes(leg: JsonObject, at: LatLng, type: ManeuverType, reachM: Double): List<Lane>? {
+        val steps = leg["steps"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: return null
+        fun point(o: JsonObject?): LatLng? = o?.get("location")?.jsonArray?.let { l ->
+            LatLng(l.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return null, l.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return null)
+        }
+        val side = laneSideOf(type)
+        val own = steps.mapNotNull { s ->
+            val man = s["maneuver"]?.jsonObject ?: return@mapNotNull null
+            if (man["type"]?.jsonPrimitive?.contentOrNull.let { it == null || it == "depart" || it == "arrive" }) return@mapNotNull null
+            val mod = man["modifier"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val same = if (type == ManeuverType.UTURN) mod == "uturn" else side != null && mod.endsWith(if (side == app.vela.core.model.LaneSide.LEFT) "left" else "right")
+            val p = point(man) ?: return@mapNotNull null
+            if (same && p.distanceTo(at) <= reachM) Triple(p.distanceTo(at), s, p) else null
+        }.minByOrNull { it.first }
+        if (own != null) return stepLanes(own.second, own.third).let { l -> if (l.any { it.valid }) l else emptyList() }
+        if (type !in STAY_ON_TYPES) return null
+        return steps.flatMap { passLanesOf(it) }
+            .filter { it.at.distanceTo(at) <= reachM && app.vela.core.model.laneGuidance(it.lanes)?.side == side }
+            .minByOrNull { it.at.distanceTo(at) }?.lanes
+    }
+
     /** The lanes OSRM gives at junction [ix] (`lanes`), each valid where it goes the route's way. */
     private fun ixLanes(ix: JsonObject): List<Lane> =
         ix["lanes"]?.jsonArray?.mapNotNull { el ->

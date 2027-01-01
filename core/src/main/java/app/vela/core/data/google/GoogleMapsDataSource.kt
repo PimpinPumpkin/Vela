@@ -2520,7 +2520,7 @@ class GoogleMapsDataSource @Inject constructor(
             val o = laned.filter { it.location.distanceTo(m.location) <= LANE_BORROW_AT_M && side(it.type) == side(m.type) }
                 .minByOrNull { it.location.distanceTo(m.location) } ?: return@map m
             any = true
-            m.copy(lanes = o.lanes, laneHint = o.laneHint ?: m.laneHint)
+            m.copy(lanes = o.lanes, lanesKnown = true, laneHint = o.laneHint ?: m.laneHint)
         }
         return if (any) out to false else null
     }

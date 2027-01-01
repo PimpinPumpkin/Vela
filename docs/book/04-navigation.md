@@ -207,6 +207,13 @@ walker stands by then: its first fix passes the corners already behind without a
   from the side the fork goes, and where the ramp gains a lane fewer are kept. A fork followed by
   another fork works the same way. A fork the other way, or one further on, leaves the exit's
   lanes as the map gives them, and the fork's own lanes are said with the fork.
+- Lanes do not cross at a junction. Where the route takes the leftmost way at a fork or ramp, a
+  lane left of one that goes there goes there too, whatever arrow is painted on it, and the same on
+  the right. A U-turn lights the lane at the edge, or the ones with a U-turn arrow.
+- Only the open router knows lanes. Where Google's line leaves its route, the steps are named
+  another way and begin with none. Once the drive has the route, `LaneFill` asks for those in one
+  request: the open router drives from 120 m before each such step to 120 m past it, and the lanes
+  it gives there go onto the card and into the voice, about a second after the route.
 - An English fork is "Keep left" or "Keep right", never "Keep slight left", as Google's voice and
   card say it.
 - A fork toward places says them as a sentence of their own, as Google's does: "Keep left.

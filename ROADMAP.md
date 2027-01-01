@@ -562,6 +562,12 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Guidance and the voice
 
+- Lanes for the steps the open router was never asked about, fetched once the drive has its route
+  (SPEC 4.6, `LaneFill`), lanes at a fork that do not cross (`outerLanes`), and a U-turn from the
+  edge lane (`uturnLane`): unit tests, and recorded drives asked again at a desk. On a drive, look
+  for lanes on the card a second or two after a reroute, and at left on-ramps.
+- No reroute where a loop ramp's line crosses the street the car is still on with a kink under 2 m
+  long (`NavEngine.SHORT_PIECE_M`): a replayed drive.
 - The arrival's side from Google's answer (SPEC 4.6, Guidance; dial `googleArriveSide`): a route
   from Google says Google's side, or none where Google gives none; the pin rules stay for the other
   routers. Unit tests and the live probe only; not yet heard on a drive.

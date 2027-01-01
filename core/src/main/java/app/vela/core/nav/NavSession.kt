@@ -2746,12 +2746,12 @@ class NavSession @Inject constructor(
          *  phone's card, the car's button and the auto-accept threshold read it, and at least 1. */
         fun savedMinutes(seconds: Double): Int = Math.round(seconds / 60.0).toInt().coerceAtLeast(1)
 
-        /** [cur] with the lights and stop signs of [lit], a marked copy of [base], when [cur] is
+        /** [cur] with the lights, stop signs and lanes of [lit], a marked copy of [base], when [cur] is
          *  [base] or a copy of it with the same line and the same steps (a traffic copy keeps both);
          *  null for any other route. */
         internal fun withLightsOf(cur: Route, base: Route, lit: Route): Route? {
             if (cur === lit || cur.polyline !== base.polyline || cur.legs !== base.legs) return null
-            return cur.copy(legs = lit.legs)
+            return cur.copy(legs = lit.legs, lanesShort = cur.lanesShort && lit.lanesShort)
         }
 
         /** Consecutive moving, on-route fixes before a paused drive resumes itself. Three fixes is

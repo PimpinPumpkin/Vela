@@ -17,6 +17,7 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -643,21 +644,41 @@ internal class NavController(
      * come from the road features file of the region, which downloads by itself. Where the catalog
      * has no region, the public Overpass server is asked for the lights of the [first] route of a
      * drive only, never for each reroute.
+     *
+     * The lanes of the steps that have none for want of asking are fetched beside them
+     * ([missingLanes]), with the lights switched off too.
      */
     private fun lightCues(route: app.vela.core.model.Route, first: Boolean) {
-        if (!settingsPrefs.getBoolean("nav_traffic_lights", NAV_TRAFFIC_LIGHTS_DEFAULT)) return
-        // A car's landmark: nothing is looked up, Overpass included, for a walk.
-        if (!app.vela.core.nav.WalkDials.lightCues(navSession.travelMode)) return
         val words = app.vela.core.i18n.NavStringsRegistry.current()
-        if (words.passLights(1).isBlank() && words.atLight("") == null && words.atStop("") == null) return
+        // A car's landmark: nothing is looked up, Overpass included, for a walk.
+        val lights = settingsPrefs.getBoolean("nav_traffic_lights", NAV_TRAFFIC_LIGHTS_DEFAULT) &&
+            app.vela.core.nav.WalkDials.lightCues(navSession.travelMode) &&
+            !(words.passLights(1).isBlank() && words.atLight("") == null && words.atStop("") == null)
         scope.launch {
-            val lit = runCatching { enrichLights(route, overpass = first) }.getOrNull() ?: return@launch
-            // Counts only: which turns, and where, stays off the log.
-            runCatching {
-                android.util.Log.i("VelaDirections", "light cues: ${lit.maneuvers.count { it.lightsBeforeM.isNotEmpty() }} of ${lit.maneuvers.size} step(s) have a light before them, ${lit.maneuvers.count { it.lightAtTurn }} turn at one; ${lit.maneuvers.count { it.stopsBeforeM.isNotEmpty() }} have a stop sign before them, ${lit.maneuvers.count { it.stopAtTurn }} turn at one")
+            val lanes = async(Dispatchers.IO) { missingLanes(route) }
+            var marked = route
+            if (lights) runCatching { enrichLights(route, overpass = first) }.getOrNull()?.let { lit ->
+                // Counts only: which turns, and where, stays off the log.
+                runCatching {
+                    android.util.Log.i("VelaDirections", "light cues: ${lit.maneuvers.count { it.lightsBeforeM.isNotEmpty() }} of ${lit.maneuvers.size} step(s) have a light before them, ${lit.maneuvers.count { it.lightAtTurn }} turn at one; ${lit.maneuvers.count { it.stopsBeforeM.isNotEmpty() }} have a stop sign before them, ${lit.maneuvers.count { it.stopAtTurn }} turn at one")
+                }
+                if (lit !== route) navSession.applyEnrichedRoute(route, lit)
+                marked = lit
             }
-            if (lit !== route) navSession.applyEnrichedRoute(route, lit)
+            // The lanes go on after the lights, onto the route that has them.
+            val found = lanes.await() ?: return@launch
+            android.util.Log.i("VelaDirections", found.toString())
+            val laned = app.vela.core.data.LaneFill.put(marked, found)
+            if (_state.value.navigating) tripStore.note("K", found.toString())
+            if (laned !== marked) navSession.applyEnrichedRoute(marked, laned)
         }
+    }
+
+    /** The lanes of [route]'s steps the open router was never asked about
+     *  ([app.vela.core.data.LaneFill]); null when there is none to ask about, and for a walk or a ride. */
+    private fun missingLanes(route: app.vela.core.model.Route): app.vela.core.data.LaneFill.Found? {
+        if (navSession.travelMode != app.vela.core.model.TravelMode.DRIVE) return null
+        return runCatching { app.vela.core.data.LaneFill.find(http, route) }.getOrNull()
     }
 
     private suspend fun enrichLights(route: app.vela.core.model.Route, overpass: Boolean): app.vela.core.model.Route {

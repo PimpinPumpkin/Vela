@@ -3502,6 +3502,30 @@ At 12 m a car gets 42 m and 84 m. `OFF_ROUTE_M` (40 m) and `FAR_OFF_M` (90 m) ar
   on from the step's `bearing_before`. A junction on the road the step turns onto is past the
   turn, and its lanes are the next junction's (`DividedRoadLanesTest`). The second carriageway
   was 9 m on where Google said "use the left two lanes to turn left".
+- At a fork or ramp where the route takes the outermost way on at its side, of two or more, every
+  lane outside a usable one is usable too (`RouteGeometry.outerLanes`, dial `outerLanes`): lanes do
+  not cross at a junction. OSRM reads each lane's painted arrow by itself, so a left arrow painted
+  for the light 45 m past a ramp's fork, or a slight right beside a "through and slight right" at
+  an exit, came back unusable, and the voice sent the car to the other lane. With every lane usable
+  nothing is said. A lane marked for a U-turn alone is left out. A junction with a way further out
+  than the route's keeps OSRM's flags. `OuterLanesTest`.
+- A U-turn keeps the usable lanes that carry a U-turn arrow, or with none the one at its edge
+  (`RouteGeometry.uturnLanes`, dial `uturnLane`, in the `lanesToNextFork` pass and marked as it
+  marks them): OSRM lights every lane with a left arrow, and only the edge lane can turn back.
+- The steps the open router was never asked about get their lanes once the drive has its route
+  (`LaneFill`, run beside the light lookup for a route taken up on a drive, by car only; dial
+  `laneFill`). `Maneuver.lanesKnown` is true on a step read from the open router's own route or
+  given its lanes by `laneDetail`; a step named by the matcher, the tiles or the line's bends has
+  it false. Each such turn, ramp, fork, keep or U-turn without lanes is a pair of points on the
+  route's line, `laneFillBeforeM` (120 m) before it and `laneFillAfterM` (120 m) past it, each with
+  the line's heading, at most `laneFillMax` (20) steps, all in one OSRM request. Only the leg
+  between a pair is read, and only when both points lie within 15 m of a road and the leg's length
+  is the line's within 25 m or 12%. Its step to the same side within `laneFillAtM` (30 m) gives the
+  lanes; for a fork or keep with no step there, the junction passed straight through whose lanes
+  light a block at that side. A request refused for one point (HTTP 400) is asked again in halves,
+  six requests at most, a second apart. The lanes go onto the driven route in place
+  (`applyEnrichedRoute`), after the lights, and `Route.lanesShort` is cleared once every step asked
+  about was answered for. The trip's note is `lanes: asked about N step(s), ...`. `LaneFillTest`.
 - An exit, fork or keep followed by a fork or keep to the same side, under `EXIT_COMPLEX_GAP_M`
   (500 m) on, keeps only the lanes that lead to that fork's lanes
   (`RouteGeometry.lanesToNextFork`, the last pass on the open router's steps and the hybrid's, and
@@ -13285,6 +13309,11 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `keepUpdatingNotice` | unset | 1 on, 0 off; unset or below 0 follows the date | remote+adb | `KeepUpdating.kt` | the one-time "Keep Vela updating" notice on a phone with Google's verifier; unset, it shows from `keepUpdatingNoticeFrom` on (15, Keep Vela updating) |
 | `keepUpdatingNoticeFrom` | 20822 (2027-01-04) | 20454 to 22279 (2026-01-01 to 2030-12-31) | remote+adb | `KeepUpdating.kt` | the first day, in days since 1970-01-01 on the phone's calendar, that the "Keep Vela updating" notice shows while `keepUpdatingNotice` is unset (15, Keep Vela updating) |
 | `keepUpdatingShow` | unset | 1 or 2, else none | adb-only | `KeepUpdating.kt` | shows the "Keep Vela updating" notice (1) or the "The update didn't install" message (2) at this launch on any phone, past every other test, and Settings > About's row as on a phone that checks (15, Keep Vela updating) |
+| `laneFill` | 1 | switch | remote+adb | `LaneFill.kt` | the steps the open router was never asked about are asked about once the drive has its route, for their lanes (4.6, The navigation loop); 0 leaves them without |
+| `laneFillAfterM` | 120 | 40 to 400 | remote+adb | `LaneFill.kt` | meters past a step the open router is led to for its lanes |
+| `laneFillAtM` | 30 | 10 to 60 | remote+adb | `LaneFill.kt` | the open router's step within this many meters of Vela's is the same junction |
+| `laneFillBeforeM` | 120 | 40 to 400 | remote+adb | `LaneFill.kt` | meters before a step the open router is led from for its lanes |
+| `laneFillMax` | 20 | 1 to 40 | remote+adb | `LaneFill.kt` | the most steps one route is asked about, from the nearest |
 | `lanesHeal` | 1 | switch | remote+adb | `RouteHeal.kt` | a reroute's route whose matched stretches went without lane detail is re-checked on the fast cadence and the same course with lanes replaces it (4.6, Rechecks and faster routes); 0 keeps it |
 | `layerDump` | unset | text | adb-only | `MapLayerDump.kt` | each new value logs the map's layer stack once under `VelaLayers` (`scripts/map-layer-order.sh`); set before the map is created, so restart the app |
 | `letterRouteJoin` | 1 | switch | remote+adb | `NavStrings.kt` | English says a route number written as one letter, a space and the number ("E 4", "A 100") as the letter and the number (9.1); 0 says a compass letter as its word and lets an "A" read as the article |
@@ -13354,6 +13383,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `osmComplexM` | 160 (`OsmStations.COMPLEX_M`) | 0 to 400 | remote+adb | `OpenServiceDials.kt` | meters between the outlines of two OSM stations whose names say one station, for them to be one icon (8, Stations from OSM) |
 | `osmStations` | 0 | switch | remote+adb | `OpenServiceDials.kt`, `OsmStationFiles.kt` | station stops join the OSM station a downloaded station table places them in, one icon per OSM station complex under OSM's name (8, Stations from OSM); 0 groups by the feed rules alone and downloads no table |
 | `osrmTries` | 3 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | cap on the tries of every OSRM route request (a reroute's 1 stays 1) |
+| `outerLanes` | 1 | switch | remote+adb | `RouteGeometry.kt` | at a fork or ramp to the outermost way, a lane outside a usable one is usable too (4.6, The navigation loop); 0 keeps OSRM's flags |
 | `overlayCoverFrac` | 0.18 | none | remote+adb | `VelaMapView.kt` | share of probe points on an OSM building above which the building overlay hides (6.4) |
 | `overlayProbeSlowMs` | 50 | 5 to 2000 ms | remote+adb | `VelaMapView.kt` | a building-overlay probe that waits longer on the render thread stops its run, and the next waits 10 s (6.4) |
 | `overpassCooldownSec` | 60 | 0 to 3600, 0 = no cooldown | remote+adb | `OpenServiceDials.kt` | after every mirror answered 429 or 5xx, no Overpass request for this long (a network error or timeout starts none) |
@@ -13517,6 +13547,7 @@ rows are out of order. One row per key on one line, sorted by key with case igno
 | `ukEnglish` | 1 | switch | remote+adb | `RegionRules.kt` | on a phone whose region is GB, English says yards and "a quarter of a mile", the card and the car show yards, and a numbered exit is said as its junction (4.6); 0 says feet and exits as in the US |
 | `unlocatedPlaces` | 1 | switch | remote+adb | `SearchParser.kt` | a business with no address and no country, and a phone or a website, hides its address: no pin, no distance, no Directions (3.2, Shape rules); 0 keeps Google's stand-in point |
 | `useCronet` | 1 | switch | remote+adb | `CronetTransport.kt` | 0 sends Google requests over OkHttp instead of Cronet |
+| `uturnLane` | 1 | switch | remote+adb | `RouteGeometry.kt` | a U-turn lights only the lanes with a U-turn arrow, or the one at its edge (4.6, The navigation loop); 0 lights every lane OSRM marks |
 | `uturnSpurM` | 60 (`HybridRoute.SPUR_M`) | 0 to 150 | remote+adb | `HybridRoute.kt` | a matched turn right after a dropped U-turn whose way back is at most this many meters takes the side Google's line bends to (4.2, Stitch); 0 turns it off |
 | `valhallaTries` | 2 | 1 to 3 | remote+adb | `OpenServiceDials.kt` | tries of a planning Valhalla bike route (a reroute makes 1) |
 | `voiceFakeBluetooth` | 0 | switch | adb-only | `VoiceOverBluetooth.kt` | counts a Bluetooth output as connected for "Play voice over Bluetooth", so the steering to the phone's own output can be tried on a phone with none (9.1) |
