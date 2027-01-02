@@ -1327,6 +1327,7 @@ fun VelaMapView(
     // Not when the drive is only drawn free (paused, or off its route until a new one lands).
     LaunchedEffect(inNavOverview, navMode, navFreeDrawn) { if (!inNavOverview || (!navMode && !navFreeDrawn)) overviewLive[0] = false }
     remember { MapLibre.getInstance(context).also { app.vela.offline.LocalBasemapTiles.installIntoMapLibre() } }
+    val noGl = remember { MapGl.tooOld(context) }
     // D-pad-only operation (docs/dpad.md): MapLibre's MapView calls requestFocus() on
     // itself and overrides onKeyDown to handle hardware D-pad keys (DPAD_CENTER = zoom in,
     // arrows = scroll). On a keypad phone it therefore SWALLOWS every D-pad key before
@@ -1343,8 +1344,11 @@ fun VelaMapView(
         // rendering (`texture_render`) - a different EGL path that dodges most of these driver
         // bugs at a small perf cost - and the flag sticks until the Developer toggle clears it.
         // A healthy device clears the sentinel every launch and never accumulates a count.
+        // Two more deaths with it on flip it off again: a driver it crashes on would otherwise kill
+        // every launch before Settings can be reached. With no OpenGL ES 3.0 (MapGl) there is never
+        // a first render and nothing to switch to, so nothing is counted and it stays off.
         val prefs = context.getSharedPreferences("vela_settings", android.content.Context.MODE_PRIVATE)
-        if (prefs.getBoolean("map_init_inflight", false)) {
+        if (!noGl && prefs.getBoolean("map_init_inflight", false)) {
             // Only a death the OS recorded as a NATIVE crash counts (that is what a GL driver
             // fault is). Anything else that ends a process before its first render used to count
             // too - a force-stop, a swipe from Recents, a low-memory kill, `adb` during testing,
@@ -1354,8 +1358,10 @@ fun VelaMapView(
             if (lastExitWasNativeCrash(context)) {
                 val n = prefs.getInt("map_init_crashes", 0) + 1
                 if (n >= 2) {
-                    prefs.edit().putBoolean("texture_render", true).putInt("map_init_crashes", 0)
-                        .putLong("texture_render_auto_ms", System.currentTimeMillis()).apply()
+                    val on = !prefs.getBoolean("texture_render", fragileGpuDefault())
+                    prefs.edit().putBoolean("texture_render", on).putInt("map_init_crashes", 0)
+                        .apply { if (on) putLong("texture_render_auto_ms", System.currentTimeMillis()) else remove("texture_render_auto_ms") }
+                        .apply()
                 } else {
                     prefs.edit().putInt("map_init_crashes", n).apply()
                 }
@@ -1363,9 +1369,9 @@ fun VelaMapView(
                 prefs.edit().putInt("map_init_crashes", 0).apply()
             }
         }
-        prefs.edit().putBoolean("map_init_inflight", true).apply()
+        prefs.edit().putBoolean("map_init_inflight", !noGl).apply()
         val opts = org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(context)
-            .textureMode(prefs.getBoolean("texture_render", fragileGpuDefault()))
+            .textureMode(!noGl && prefs.getBoolean("texture_render", fragileGpuDefault()))
         // Open where the app already thinks it is (last known fix or the simulated point), at
         // street zoom: from MapLibre's world default the first follow flew in through every zoom.
         // A start view (Settings > Map, "Where the map opens") comes with its own zoom.
@@ -6557,6 +6563,7 @@ fun VelaMapView(
         )
     }
     if (PuckPicker.open.value) PuckPickerDialog(onClose = { PuckPicker.open.value = false })
+    if (noGl) NoMapNotice(Modifier.align(androidx.compose.ui.BiasAlignment(0f, 0.5f)))
     }
 }
 

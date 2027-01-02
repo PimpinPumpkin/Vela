@@ -5434,7 +5434,14 @@ clock, as real fixes do.
 Two launches in a row that die before the map's first render set `texture_render` (a TextureView
 map). On API 30 and above only `REASON_CRASH_NATIVE` counts: counting any death flipped healthy
 phones that had been force-stopped, and the TextureView renderer used 89 percent of a core on a
-Pixel 4a. Settings > Performance shows the date it engaged.
+Pixel 4a. Settings > Performance shows the date it engaged. Two more such launches with it on set it
+off again, so a driver the TextureView renderer crashes on does not lock the user out.
+
+The map needs OpenGL ES 3.0 (MapLibre). `MapGl.tooOld` is true when the system states a lower version
+(`reqGlEsVersion`) and the driver offers no ES 3 window config; the driver is asked only then, once
+per process. On such a device the map stays blank, a card over it says why (`NoMapNotice`), launches
+are not counted and `texture_render` is ignored on the phone and the car, because the TextureView
+renderer throws there. Search, place pages and spoken directions do not use the map's renderer.
 
 #### Diagnosing jitter
 

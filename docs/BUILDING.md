@@ -72,4 +72,4 @@ settings. `:app` is the Compose interface over MapLibre. `core/data/MapDataSourc
 between them. The module tree is in [`SPEC.md`](../SPEC.md) section 2.
 
 Toolchain: JDK 17, Gradle 9.8, AGP 9.4, Kotlin 2.4. The app compiles against SDK 37, targets
-35 and runs on Android 8 (SDK 26) and up.
+35 and runs on Android 8 (SDK 26) and up. The map needs a graphics chip with OpenGL ES 3.0.

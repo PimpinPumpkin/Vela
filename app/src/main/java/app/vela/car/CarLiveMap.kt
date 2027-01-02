@@ -360,7 +360,7 @@ internal class CarLiveMap(private val carContext: CarContext, private val r: Car
         // Pixel ratio 1, as the snapshots drew: the camera math and every size here are in surface pixels.
         val opts = MapLibreMapOptions.createFromAttributes(p.context)
             .pixelRatio(1f)
-            .textureMode(prefs.getBoolean("texture_render", app.vela.ui.map.fragileGpuDefault()))
+            .textureMode(!app.vela.ui.map.MapGl.tooOld(p.context) && prefs.getBoolean("texture_render", app.vela.ui.map.fragileGpuDefault()))
             .compassEnabled(false).logoEnabled(false).attributionEnabled(false)
             .rotateGesturesEnabled(false).scrollGesturesEnabled(false).tiltGesturesEnabled(false)
             .zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)

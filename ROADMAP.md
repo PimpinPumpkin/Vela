@@ -1231,6 +1231,8 @@ Each says what a check would look at. Take one off the list when it has been see
 #### Data, releases and settings
 
 - A download's card fades out while a place page or a list lies where it is (`onBareMap`, SPEC 7.1).
+- The card on a device with no OpenGL ES 3.0 (SPEC 4.7, Compatibility rendering): checked on an
+  Android 8 emulator held to ES 2.0, not on a real chip such as the Mali-400.
 - Less mobile data (SPEC 6.3 and 7.3, dials `streamedTileDays`, `mapCacheMb`, `manifestFreshMin`):
   on an emulator a second visit to the same streets asked for none of 17 streamed tiles, and a
   repeat launch read 10 KB of file lists where it had read 740 KB. Not yet seen on a phone over a
