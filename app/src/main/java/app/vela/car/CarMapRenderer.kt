@@ -505,6 +505,7 @@ class CarMapRenderer(
     fun zoomBy(delta: Double) {
         live?.glide()
         flingVx = 0.0; flingVy = 0.0
+        overview = false
         zoom = (zoom + delta).coerceIn(2.0, 20.0)
         // The ticker eases zoom toward zoomTarget, and requestRender only re-aims zoomTarget once no
         // snapshot is in flight: a zoom made during one was eased back toward the old level until

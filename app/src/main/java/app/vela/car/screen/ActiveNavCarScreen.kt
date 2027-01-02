@@ -300,14 +300,20 @@ class ActiveNavCarScreen(carContext: CarContext, private val deps: CarDeps) :
         // primary action beside its trip card, which has its own X that ends the drive (#1190).
         strip.addAction(carAction(app.vela.R.drawable.ic_car_close) { stopNav() })
 
-        // Map controls: recenter (re-follow the puck) and the overview. The zoom buttons came
-        // with the phone-parity work (#749) and went with the clutter cut above; a pinch zooms
-        // on units that take one, and the drive's zoom follows speed anyway.
-        val mapStrip = ActionStrip.Builder()
-            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { deps.mapRenderer(carContext).follow() })
+        // Map controls: recenter (re-follow the puck) and the overview. With "Prefer buttons over
+        // swipes" on, zoom in and zoom out sit here too (four actions total, the host's limit) for
+        // head units that cannot take a two-finger pinch.
+        val renderer = deps.mapRenderer(carContext)
+        val mapStripBuilder = ActionStrip.Builder()
+            .addAction(carAction(app.vela.R.drawable.ic_car_recenter) { renderer.follow() })
             // Overview: the whole remaining route framed, tap again (or recenter) to follow again.
-            .addAction(carAction(app.vela.R.drawable.ic_car_overview) { deps.mapRenderer(carContext).toggleOverview() })
-            .build()
+            .addAction(carAction(app.vela.R.drawable.ic_car_overview) { renderer.toggleOverview() })
+        if (app.vela.ui.PreferButtons.on.value) {
+            mapStripBuilder
+                .addAction(carAction(app.vela.R.drawable.ic_car_zoom_in) { renderer.zoomBy(1.0) })
+                .addAction(carAction(app.vela.R.drawable.ic_car_zoom_out) { renderer.zoomBy(-1.0) })
+        }
+        val mapStrip = mapStripBuilder.build()
 
         return NavigationTemplate.Builder()
             .setNavigationInfo(info)
