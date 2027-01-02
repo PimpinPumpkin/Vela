@@ -58,7 +58,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
 - Names in the app language where the data has them, or romanized. "Names on the map" can show
   the local script instead where there is no English name, local names only, or local and
   English together.
-- A compass, a scale bar and a locate button. "Prefer buttons over swipes" adds zoom buttons.
+- A compass, a locate button, and a scale bar in both units that shows while you zoom. "Prefer buttons over swipes" adds zoom buttons.
 - "Where the map opens" starts the map where you are, where you left it, at Home or on a view
   you pick.
 

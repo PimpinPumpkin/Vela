@@ -303,20 +303,17 @@ object PoiIcons {
         return key
     }
 
-    /** Register the collapsed-result dot (theme-independent, one image). */
-    fun addResultDot(style: Style) {
+    /** The size of a dp in these pictures: a bitmap's own density decides its size on the map. */
+    private val dp get() = android.util.DisplayMetrics.DENSITY_DEVICE_STABLE / 160f
+
+    /** Register the collapsed-result dot: a plain 7 dp dot in the result red, no ring. */
+    fun addResultDot(style: Style, dark: Boolean) {
         if (style.getImage(RESULT_DOT_IMG) != null) return
-        val s = 34
+        val r = 3.5f * dp
+        val s = (2 * r).toInt() + 3
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val c = s / 2f
-        canvas.drawCircle(c, c + 1f, s * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x38000000
-            maskFilter = BlurMaskFilter(s * 0.09f, BlurMaskFilter.Blur.NORMAL)
-        })
-        canvas.drawCircle(c, c, s * 0.30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        canvas.drawCircle(c, c, s * 0.24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(RESULT_RED) })
-        return style.addImage(RESULT_DOT_IMG, bmp)
+        Canvas(bmp).drawCircle(s / 2f, s / 2f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(if (dark) "#E25142" else "#EA4335") })
+        style.addImage(RESULT_DOT_IMG, bmp)
     }
 
     /** A GRAY teardrop pin with a RED circle holding the white category glyph — the app's own
@@ -370,76 +367,69 @@ object PoiIcons {
         return bmp
     }
 
-    /** Google's restaurant-result marker: a wide speech-bubble with a bottom tail, holding the
-     *  white category glyph in a RED CIRCLE (the same circle language as the pins) beside the
-     *  rating in plain ink - no star glyph, the number in a place bubble reads as a rating on its
-     *  own (user 2026-07-10). Theme-surfaced (white in light, gray in dark); tail tip at
-     *  bottom-center for a bottom-anchored layer. */
+    /** The marker of a rated or priced result: a 24 dp pill with the white category glyph in a red disc, then the number in plain ink, and a
+     *  short rounded tail under the middle whose tip is the bitmap's bottom edge (the place). White in light, slate with a near-black glyph and
+     *  a white number in dark. The numbers are in 1.75ths of a dp and a 1.15th smaller, since the markers layer enlarges its icons that much. */
     private fun ratingBubble(tf: Typeface, codepoint: Int, label: String, dark: Boolean): Bitmap {
-        val fill = Color.parseColor(if (dark) "#3C4043" else "#FFFFFF")
-        val edge = Color.parseColor(if (dark) "#5F6368" else "#DADCE0")
-        val ink = Color.parseColor(if (dark) "#E8EAED" else "#3C4043")
-        val bodyH = 62f
-        val tailH = 16f
-        val pad = 13f
-        val gap = 9f
-        val circleR = 21f
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ink
-            textSize = 32f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        val k = dp / 1.75f / 1.15f
+        val fill = Color.parseColor(if (dark) "#596371" else "#FFFFFF")
+        val edge = Color.parseColor(if (dark) "#202124" else "#9A9998")
+        val bodyH = 42.4f
+        val tailH = 7f
+        val discR = 17.5f
+        val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor(if (dark) "#FFFFFF" else "#3C4043")
+            textSize = 21f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        val textW = textPaint.measureText(label)
-        val w = (pad + circleR * 2 + gap + textW + pad + 4f).toInt() + 8
-        val h = (bodyH + tailH).toInt() + 10
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val left = 2f
+        val top = 1.5f
+        val w = left + 4f + discR * 2 + 5.2f + number.measureText(label) + 11f + 2f
+        val h = top + bodyH + tailH + 0.4f
+        val bmp = Bitmap.createBitmap((w * k).toInt() + 1, kotlin.math.ceil(h * k).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val cx = w / 2f
-        val left = 4f
-        val right = w - 4f
-        val top = 3f
+        canvas.scale(k, k)
+        val cx = bmp.width / k / 2f
         val bottom = top + bodyH
-        val r = bodyH / 2f
         val bubble = Path().apply {
-            addRoundRect(left, top, right, bottom, r, r, Path.Direction.CW)
-            // The comic-bubble tail: a small triangle to the tip at bottom-center.
+            addRoundRect(left, top, w - 2f, bottom, bodyH / 2f, bodyH / 2f, Path.Direction.CW)
             op(
                 Path().apply {
-                    moveTo(cx - 13f, bottom - 6f)
-                    lineTo(cx, top + bodyH + tailH)
-                    lineTo(cx + 13f, bottom - 6f)
+                    moveTo(cx - 9f, bottom - 1f)
+                    lineTo(cx - 3f, bottom + tailH - 1.6f)
+                    quadTo(cx, bottom + tailH + 0.6f, cx + 3f, bottom + tailH - 1.6f)
+                    lineTo(cx + 9f, bottom - 1f)
                     close()
                 },
                 Path.Op.UNION,
             )
         }
         canvas.save()
-        canvas.translate(0f, 3f)
+        canvas.translate(0f, 1.5f)
         canvas.drawPath(bubble, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x40000000
-            maskFilter = BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL)
+            color = 0x59000000
+            maskFilter = BlurMaskFilter(2.4f, BlurMaskFilter.Blur.NORMAL)
         })
         canvas.restore()
         canvas.drawPath(bubble, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
         canvas.drawPath(bubble, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = edge
             style = Paint.Style.STROKE
-            strokeWidth = 1.6f
+            strokeWidth = 1.1f
         })
-        val cyText = (top + bottom) / 2f
-        // Red circle + white glyph, matching the pins.
-        val circleCx = left + pad + circleR
-        canvas.drawCircle(circleCx, cyText, circleR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(RESULT_RED) })
-        val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val cy = top + bodyH / 2f
+        val discCx = left + 4f + discR
+        canvas.drawCircle(discCx, cy, discR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(if (dark) "#EE675C" else "#EA4335") })
+        val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = tf
-            color = Color.WHITE
-            textSize = circleR * 1.3f
+            color = Color.parseColor(if (dark) "#202124" else "#FFFFFF")
+            textSize = 22.5f
             textAlign = Paint.Align.CENTER
         }
-        var fm = glyphPaint.fontMetrics
-        canvas.drawText(String(Character.toChars(codepoint)), circleCx, cyText - (fm.ascent + fm.descent) / 2f, glyphPaint)
-        fm = textPaint.fontMetrics
-        canvas.drawText(label, circleCx + circleR + gap, cyText - (fm.ascent + fm.descent) / 2f, textPaint)
+        var fm = glyph.fontMetrics
+        canvas.drawText(String(Character.toChars(codepoint)), discCx, cy - (fm.ascent + fm.descent) / 2f, glyph)
+        fm = number.fontMetrics
+        canvas.drawText(label, discCx + discR + 5.2f, cy - (fm.ascent + fm.descent) / 2f, number)
         return bmp
     }
 
