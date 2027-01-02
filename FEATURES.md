@@ -408,7 +408,7 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   also with the town added or the last word half typed.
   A name is found with or without its accents: "cafe" finds "Café".
 - Recognizes when an active VPN has no underlying network connection, and switches to downloaded
-  map data instead of trying to load online tiles.
+  map data instead of trying to load online tiles (Android 9 and up).
 - Offline routes cover driving, walking and cycling, with spoken turns, speed limits and avoid
   options, and are labeled offline.
 - With a firewall blocking Vela while the phone still has a connection, search and route planning

@@ -154,9 +154,10 @@ The basemap pick is stricter: a network that never validated, such as a car Wi-F
 data, also counts as offline.
 
 A VPN can also remain active after its underlying connection disappears. Android may
-still report that VPN as validated, even though it has no Wi-Fi, cellular, Ethernet or
-Bluetooth transport beneath it. Vela treats this as offline too, so it can use downloaded
-map data instead of trying to stream tiles through a connection that cannot reach the internet.
+still report that VPN as validated, even though it has no Wi-Fi, cellular, Ethernet,
+Bluetooth or satellite transport beneath it. Vela treats this as offline too, so it can use
+downloaded map data instead of trying to stream tiles through a connection that cannot reach
+the internet.
 
 A dead link is a third case: the phone reports a network, but Vela's own requests fail and
 nothing answers, as behind a firewall that drops its packets. `NetHealth.linkDown` says so when a

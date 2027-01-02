@@ -8245,7 +8245,7 @@ Roboto for Cyrillic and Greek, Noto for every other script. The folders keep the
   fetch the live style JSON, point `glyphs` at the font host, write the cache. Picking a look
   refreshes that look's (`MapFonts.ensure`).
 - With no validated usable network (`ConnectivityManager`, INTERNET and VALIDATED, excluding a VPN with
-  no underlying Wi-Fi, cellular, Ethernet or Bluetooth transport) the refresh does nothing and the cache
+  no underlying Wi-Fi, cellular, Ethernet, Bluetooth or satellite transport) the refresh does nothing and the cache
   stays: it is what an installed offline basemap loads. The look is marked, and when the default network
   next comes back validated (`ValidatedEdge`, so signal ticks do not count) the chosen look's refresh runs
   if it is marked. So a process that started offline, or a look picked offline, gets its patched style
@@ -9307,7 +9307,7 @@ absorbs. Border tiles, shallow bakes and the world file stream.
 #### Basemap, offline
 
 Offline here is `offline || !isValidated()`: a network that never reached the internet counts
-as offline. A VPN with no underlying Wi-Fi, cellular, Ethernet or Bluetooth transport also
+as offline. A VPN with no underlying Wi-Fi, cellular, Ethernet, Bluetooth or satellite transport also
 counts as offline, even if Android reports it as validated (`NetworkCapabilities.isHollowVpn`).
 `BasemapTileStore.installedFor(center, mounted, corners, keepMounted = true)`
 returns the first of:
@@ -9657,9 +9657,10 @@ job's next cycle. `PBF_GEOFABRIK=<base>` replaces Geofabrik's host, for a test.
 
 `MapViewModel.observeConnectivity`, `core/net/NetHealth`.
 
-- A VPN network is not considered usable when it has no underlying Wi-Fi, cellular, Ethernet
-  or Bluetooth transport (`NetworkCapabilities.isHollowVpn`). Android can report such a VPN
-  as validated even when it has no physical network beneath it.
+- A VPN network is not considered usable when it has no underlying Wi-Fi, cellular, Ethernet,
+  Bluetooth or satellite transport (`NetworkCapabilities.isHollowVpn`). Android can report such
+  a VPN as validated even when it has no physical network beneath it. This check applies on
+  Android 9 and up; Android 8.x reports only the VPN transport, so there it is not used.
 - The offline flag latches only when the system has no usable network and none of Vela's own
   requests got a response within `NetHealth.FRESH_MS` (15 s), or one has failed to reach its
   host since. The check waits at least 3 s and until that window ends.
