@@ -28,7 +28,7 @@ Settings opens over the map as a list of fourteen pages with a search field abov
 - Voice: spoken directions, street names, the voice library, speed and volume, and whether the
   voice plays over Bluetooth.
 - Android Auto: "Car screen", the switches that change only the car screen (lane guidance, the
-  road ahead bar, your speed), and "Show the map on the phone too"
+  road ahead bar, follow car day and night signal, your speed), and "Show the map on the phone too"
   ([chapter 10](10-android-auto.md)). A setting that changes the phone and the car together stays
   on its own page. With the readiness check turned on, on a test phone, its setup steps come first
   ([chapter 10](10-android-auto.md#the-install-gate)).

@@ -86,6 +86,13 @@ internal fun AndroidAutoSettingsScreen(onBack: () -> Unit) {
                 onCheckedChange = { app.vela.ui.RouteBarPref.setCar(context, it) },
                 hint = stringResource(R.string.settings_car_route_bar_hint),
             )
+            GroupDivider()
+            ToggleRow(
+                label = stringResource(R.string.settings_car_day_night),
+                checked = app.vela.ui.theme.AppTheme.carDayNightOverride.value,
+                onCheckedChange = { app.vela.ui.theme.AppTheme.setCarDayNightOverride(context, it) },
+                hint = stringResource(R.string.settings_car_day_night_hint),
+            )
             // The car's own speed badge, off by default since the car has a speedometer. Shown
             // while Navigation > Show speed and speed limit is on, which governs the car's badge too.
             if (app.vela.ui.SpeedDisplay.on.value) {

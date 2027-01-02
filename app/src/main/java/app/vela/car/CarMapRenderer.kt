@@ -660,11 +660,17 @@ class CarMapRenderer(
      *  "System" choice defers to the car's own day/night. A driver who set Vela to dark got a
      *  light car map because the head unit said day (user 2026-09-22); Google's app follows the
      *  car, but Vela has a theme setting and the car is one more screen it applies to. */
+    private val carDarkSignal = CarDarkSignal()
+
     private fun isNight(): Boolean {
         // A look Vela does not paint is as dark as it comes, as on the phone, also when the bundled
         // Liberty stands in for it offline. The look the loaded style was planned for: a look
         // picked a moment ago does not repaint the old style before the new one loads.
         CarStyleWatch.lookDark(loadedLook ?: app.vela.ui.MapLook.style.value)?.let { return it }
+        if (app.vela.ui.theme.AppTheme.carDayNightOverride.value) {
+            val carDark = runCatching { carContext.isDarkMode }.getOrDefault(false)
+            carDarkSignal.observe(carDark)?.let { return it }
+        }
         return when (app.vela.ui.theme.AppTheme.mode.value) {
             app.vela.ui.theme.ThemeMode.LIGHT -> false
             app.vela.ui.theme.ThemeMode.DARK, app.vela.ui.theme.ThemeMode.AMOLED -> true
@@ -673,11 +679,19 @@ class CarMapRenderer(
         }
     }
 
+    fun onConfigurationChanged() {
+        if (app.vela.ui.theme.AppTheme.carDayNightOverride.value) {
+            carDarkSignal.observe(runCatching { carContext.isDarkMode }.getOrDefault(false))
+        }
+        requestRender()
+    }
+
     /** The live map's cover until its palette is on ([CarLiveMap]), light or dark as the map will
      *  be ([isNight]), so a day map does not load under a dark cover. */
     internal fun coverColor(): Int = if (isNight()) COVER_NIGHT else COVER_DAY
 
     fun start() {
+        app.vela.ui.theme.AppTheme.refreshNight()
         collectJob?.cancel()
         collectJob = scope.launch {
             CarLocationAccess.granted.first { it } // asked for on the landing screen if missing
@@ -692,6 +706,7 @@ class CarMapRenderer(
                     (!loc.hasAccuracy() || loc.accuracy <= 50f)
                 if (!goodGps && puck != null) return@collect
                 val raw = LatLng(loc.latitude, loc.longitude)
+                app.vela.ui.theme.AppTheme.rememberLocation(carContext, raw.lat, raw.lng)
                 // Map-match to the route while navigating so the puck rides the road (Google/Waze do
                 // this); off-route/far falls back to the raw fix.
                 val here = if (navigating()) snapToRoute(raw) ?: raw else raw
@@ -853,6 +868,7 @@ class CarMapRenderer(
     private fun normalizeAngle(a: Double): Double = ((a % 360.0) + 360.0) % 360.0
 
     fun stop() {
+        carDarkSignal.reset()
         if (heldStill) { app.vela.core.location.Stillness.release(); heldStill = false }
         collectJob?.cancel()
         collectJob = null
