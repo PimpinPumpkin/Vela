@@ -62,6 +62,9 @@ object Transitous {
         // The other stops and stations folded into this icon, each by its parent station's id or
         // its own (never on the wire - filled by stopIcons). Their boards merge into this one.
         val siblingIds: List<String> = emptyList(),
+        // The letter of the one stand of a larger stop this is, when a place's name says so ([StopBoardPick.stand],
+        // never on the wire): its board is that stand's alone.
+        val stand: String? = null,
     )
 
     @Serializable
@@ -81,6 +84,9 @@ object Transitous {
         val tripId: String? = null,       // keys the /trip stop-sequence fetch
         val cancelled: Boolean = false,   // this stop's call is canceled (MOTIS spells the wire field with two Ls - do not Americanize these four)
         val tripCancelled: Boolean = false, // the whole run is canceled
+        val routeId: String? = null,       // two lines can share a short name (Keio and Keio New are both "KO")
+        val wheelchairAccessible: String? = null, // "ACCESSIBLE" or "NOT_ACCESSIBLE"
+        val tripTo: StPlace? = null,       // the run's last stop, see [headsignOf]
     )
 
     @Serializable
@@ -93,6 +99,8 @@ object Transitous {
         // stops the service links to it, which a bus stop's board leaves out ([ownTimes]).
         val stopId: String? = null,
         val parentId: String? = null,
+        val name: String? = null,
+        val track: String? = null, // platform, where the feed names one
     )
 
     // --- API --------------------------------------------------------------------------------------
@@ -717,19 +725,25 @@ object Transitous {
     fun stopsNear(http: OkHttpClient, lat: Double, lng: Double, radiusM: Double = 200.0): List<MapStop> {
         val dLat = radiusM / 111_320.0
         val dLng = radiusM / (111_320.0 * Math.cos(Math.toRadians(lat)))
-        return stopsInBox(http, lat - dLat, lng - dLng, lat + dLat, lng + dLng).orEmpty()
-            .sortedBy { distM(lat, lng, it.lat, it.lon) }
+        return StopBoardPick.stopsNear("$lat,$lng,$radiusM") {
+            stopsInBox(http, lat - dLat, lng - dLng, lat + dLat, lng + dLng).orEmpty()
+                .sortedBy { distM(lat, lng, it.lat, it.lon) }
+        }
     }
 
     /** The board for a KNOWN stop or station: a tapped map icon, or the icon [stopAt] picked. It
      *  asks for every id the icon stands for ([boardIds]) in parallel. A station's board is all the
      *  service answers for them, the stops it links to them included. A stop with no metro or train
-     *  mode shows its own departures only ([ownTimes]). */
+     *  mode shows its own departures only ([ownTimes]). Where only rail stops, only rail is asked for, and a
+     *  lettered stand ([MapStop.stand]) is asked alone: the service answers for every stop of a name. */
     fun boardFor(http: OkHttpClient, stop: MapStop, timeEpochSec: Long? = null): StopDepartures? {
         val ids = boardIds(stop)
-        val all = timesFor(http, ids, timeEpochSec)
-        val times = (if (isStation(stop)) all else ownTimes(all, ids)).ifEmpty { return null }
-        return buildBoard(times, stationName = stop.name)
+        val rail = stop.modes.isNotEmpty() && stop.modes.all { kindOf(it) == Kind.METRO || kindOf(it) == Kind.TRAIN }
+        val only = StopBoardPick.query(rail, exact = stop.stand != null)
+        fun own(all: List<StopTime>) = if (isStation(stop)) all else ownTimes(all, ids)
+        // Nothing under the narrower question: the wide one, as before, so a service that drops it costs no board.
+        val times = own(timesFor(http, ids, timeEpochSec, only)).ifEmpty { if (only.isEmpty()) emptyList() else own(timesFor(http, ids, timeEpochSec)) }.ifEmpty { return null }
+        return buildBoard(times, stationName = stop.name)?.let { StopBoardPick.lettered(it, stop.stand) }
     }
 
     /**
@@ -799,7 +813,7 @@ object Transitous {
     /** The ids a stop's board asks for: its parent station's id or its own, then its siblings', at
      *  most [BOARD_MAX_IDS]. */
     fun boardIds(stop: MapStop): List<String> =
-        (listOf(stop.parentId ?: stop.stopId) + stop.siblingIds).distinct().take(BOARD_MAX_IDS)
+        (listOf(stop.parentId?.takeIf { stop.stand == null } ?: stop.stopId) + stop.siblingIds).distinct().take(BOARD_MAX_IDS)
 
     /** The calls in [times] at the stops [ids] name, by stop or by parent station. The service links
      *  stops it takes for one place, and a reply for one carries the others' departures: London's
@@ -813,16 +827,16 @@ object Transitous {
     private val pool = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "transitous").apply { isDaemon = true } }
 
     /** Departures for every id, fetched in parallel, in id order. */
-    private fun timesFor(http: OkHttpClient, ids: List<String>, timeEpochSec: Long? = null): List<StopTime> =
-        if (ids.size <= 1) ids.flatMap { stopTimes(http, it, timeEpochSec = timeEpochSec) }
-        else ids.map { id -> pool.submit<List<StopTime>> { stopTimes(http, id, timeEpochSec = timeEpochSec) } }
+    private fun timesFor(http: OkHttpClient, ids: List<String>, timeEpochSec: Long? = null, only: String = ""): List<StopTime> =
+        if (ids.size <= 1) ids.flatMap { stopTimes(http, it, timeEpochSec = timeEpochSec, only = only) }
+        else ids.map { id -> pool.submit<List<StopTime>> { stopTimes(http, id, timeEpochSec = timeEpochSec, only = only) } }
             .flatMap { runCatching { it.get() }.getOrDefault(emptyList()) }
 
     /** The next [n] departures at [stopId] (a parent-station id aggregates all its child stops),
      *  from now or from [timeEpochSec]. */
-    fun stopTimes(http: OkHttpClient, stopId: String, n: Int = 50, timeEpochSec: Long? = null): List<StopTime> {
+    fun stopTimes(http: OkHttpClient, stopId: String, n: Int = 50, timeEpochSec: Long? = null, only: String = ""): List<StopTime> {
         val url = "${base()}/api/v1/stoptimes?stopId=${URLEncoder.encode(stopId, "UTF-8")}&n=$n" +
-            (timeEpochSec?.let { "&time=" + java.time.Instant.ofEpochSecond(it) } ?: "")
+            (timeEpochSec?.let { "&time=" + java.time.Instant.ofEpochSecond(it) } ?: "") + only
         val body = get(http, url) ?: return emptyList()
         return runCatching { json.decodeFromString<StopTimesResp>(body).stopTimes }.getOrDefault(emptyList())
     }
@@ -833,9 +847,18 @@ object Transitous {
      * [station] (a basemap station, a listing that is not a bus stop), else of the nearest other
      * stop. With none of that kind, the nearest stop's group. Its board is [boardFor], and the open
      * sheet's refresh asks the same icon again. Null when Transitous has no stop here or failed.
+     * A place whose [name] says which stand it is ("Euston Station (Stop E)") is that stand alone.
      */
-    fun stopAt(http: OkHttpClient, lat: Double, lng: Double, station: Boolean): MapStop? =
-        pickStop(stopsNear(http, lat, lng), lat, lng, station)
+    fun stopAt(http: OkHttpClient, lat: Double, lng: Double, station: Boolean, name: String? = null): MapStop? {
+        val stops = stopsNear(http, lat, lng)
+        return (if (station) null else standAt(stops, lat, lng, name)) ?: pickStop(stops, lat, lng, station)
+    }
+
+    internal fun standAt(stops: List<MapStop>, lat: Double, lng: Double, name: String?): MapStop? {
+        val road = stops.filter { !isStation(it) }
+        val stand = StopBoardPick.stand(road, lat, lng, name) ?: return null
+        return road.first { it.stopId == stand.ids.first() }.copy(siblingIds = stand.ids.drop(1), stand = stand.code)
+    }
 
     /** Pure half of [stopAt]. */
     internal fun pickStop(stops: List<MapStop>, lat: Double, lng: Double, station: Boolean): MapStop? {
@@ -1337,11 +1360,12 @@ object Transitous {
         nowMs: Long = System.currentTimeMillis(),
         twins: Boolean = app.vela.core.data.OpenServiceDials.departureTwins(),
     ): StopDepartures? {
-        data class Key(val label: String?, val headsign: String?)
+        // The route id is part of the key: two lines can share a code and a destination.
+        data class Key(val label: String?, val headsign: String?, val routeId: String?)
         val groups = LinkedHashMap<Key, MutableList<StopTime>>()
         val running = times.filter { t -> !(t.place.cancelled || t.cancelled || t.tripCancelled) }
         for (t in if (twins) withoutTwins(running) else running) {
-            groups.getOrPut(Key(t.routeShortName, t.headsign)) { mutableListOf() }.add(t)
+            groups.getOrPut(Key(t.routeShortName, headsignOf(t), t.routeId)) { mutableListOf() }.add(t)
         }
         if (groups.isEmpty()) return null
         val lines = groups.map { (k, ts) ->
@@ -1356,6 +1380,13 @@ object Transitous {
                     // Not when its live time was too early to trust (trustLive).
                     realtime = t.realTime && live != null,
                     tripId = t.tripId,
+                    wheelchairAccessible = when (t.wheelchairAccessible?.uppercase()) {
+                        "ACCESSIBLE" -> true
+                        "NOT_ACCESSIBLE" -> false
+                        else -> null
+                    },
+                    platform = t.place.track?.trim()?.takeIf { it.isNotEmpty() },
+                    delayMin = if (t.realTime && live != null && sched != null) Math.round((epoch - sched) / 60.0).toInt() else null,
                 )
             }.sortedBy { it.epochSec ?: Long.MAX_VALUE }
                 // Two agencies (or a parent + its curb twin) can both publish the same physical
@@ -1367,20 +1398,157 @@ object Transitous {
                 .distinctBy { it.epochSec }
             val first = ts.firstOrNull()
             val (fill, text) = LineColors.pick(first?.routeColor, first?.routeTextColor, first?.agencyName, listOf(first?.routeShortName, first?.routeLongName))
+            val head = splitHeadsign(k.headsign)
+            // A line named for a color wears it when neither the feed nor the table has one.
+            val named = if (fill == null) namedLineColor(first?.routeLongName) else null
             StopDepartureLine(
-                label = k.label,
+                label = pillLabel(first, k.label),
                 mode = modeOf(first?.mode),
                 headsign = k.headsign,
-                colorHex = fill,
-                textColorHex = text,
+                colorHex = fill ?: named?.first,
+                textColorHex = if (named != null) named.second else text,
                 headwayText = null,
                 upcoming = deps,
+                lineName = lineNameOf(k.label, first?.routeLongName, first?.agencyName, first?.mode),
+                destination = head.destination,
+                serviceType = head.serviceType,
             )
         }
             .filter { it.upcoming.isNotEmpty() }
+            .let { dropShadowLines(it) }
             .sortedBy { it.upcoming.firstOrNull()?.epochSec ?: Long.MAX_VALUE }
         if (lines.isEmpty()) return null
-        return StopDepartures(stationName = stationName?.takeIf { it.isNotBlank() }, lines = lines)
+        return StopDepartures(stationName = stationName?.takeIf { it.isNotBlank() }, lines = lines, zoneId = StopBoardResolve.boardZoneId(times))
+    }
+
+    /** The destination a run prints. Some feeds give every run the STOP'S OWN name as its headsign (Davis: every Capitol
+     *  Corridor train read "Davis"), which names no direction: the trip's last stop is it then. */
+    private fun headsignOf(t: StopTime): String? {
+        val own = t.headsign?.trim()
+        if (!own.isNullOrEmpty() && !own.equals(t.place.name?.trim(), ignoreCase = true)) return t.headsign
+        return t.tripTo?.name?.trim()?.takeIf { it.isNotEmpty() } ?: t.headsign
+    }
+
+    /** A long-distance train is printed by its name as Google does ("Coast Starlight"), not by its number ("11"). A long
+     *  name that only lists the ends of the run ("A - B") is no train name, so the number stays. */
+    private fun pillLabel(t: StopTime?, code: String?): String? {
+        if (t?.mode != "LONG_DISTANCE" || code.isNullOrBlank() || !code.all { it.isDigit() }) return code
+        val name = t?.routeLongName?.trim().orEmpty()
+        val isName = name.length in 3..40 && name.any { it.isLetter() } && name.none { it in "-\u2013>/" }
+        return if (isName) name else code
+    }
+
+    private fun plainName(s: String?): String =
+        java.text.Normalizer.normalize(s.orEmpty(), java.text.Normalizer.Form.NFD)
+            .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }.lowercase(Locale.ROOT).trim()
+
+    /**
+     * A second feed can publish the same trains again under a junk route name: Toei's Oedo Line shows up
+     * once as "E" and again as "Oedo Line" (the line's name where its code belongs) and as "13774114" (a
+     * numeric id). Such a copy is dropped when its label is a long number, or its name reads the same as
+     * a named line's once accents are stripped, AND every one of its departures is already on that line.
+     */
+    internal fun dropShadowLines(lines: List<StopDepartureLine>): List<StopDepartureLine> {
+        val named = lines.filter { it.lineName != null }
+        return lines.filterNot { l ->
+            val junk = l.label?.let { it.length >= 6 && it.all(Char::isDigit) } == true
+            named.any { m ->
+                m !== l && m.label != l.label &&
+                    (junk || (l.label != null && plainName(l.label) == plainName(m.lineName))) &&
+                    l.upcoming.all { d -> m.upcoming.any { it.epochSec == d.epochSec } }
+            }
+        }
+    }
+
+    // --- line names and headsigns (Tokyo-style rail boards) -----------------------------------------
+
+    // The prolonged sound mark, the middle dot and the full-width closing brackets are script COMMON, but
+    // they end a Japanese name ("Tama Center" after a name ending in the long-vowel mark kept the mark).
+    private fun isCjk(c: Char): Boolean = c == '\u30FC' || c == '\u30FB' || c in "\uFF09\u3011\u300D\u300F\u3015\u3009\u300B\u3001\u3002" ||
+        when (Character.UnicodeScript.of(c.code)) {
+        Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA,
+        Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> true
+        else -> false
+    }
+
+    /** Some Japanese feeds join the local and the English name in one string ("JR山手線 JR Yamanote
+     *  Line") for a language the service has no translation for. The English half is what follows the
+     *  last CJK character; a string with no CJK, or nothing Latin after it, is returned unchanged. */
+    internal fun latinTail(text: String): String {
+        val t = text.trim()
+        val last = t.indexOfLast { isCjk(it) }
+        if (last < 0 || last == t.lastIndex) return t
+        // Only a SEPARATE English name: an airport name glued to its terminal code ("...T3") is one name .
+        if (!t[last + 1].isWhitespace()) return t
+        val rest = t.substring(last + 1).trim()
+        return if (rest.any { it in 'A'..'Z' || it in 'a'..'z' }) rest else t
+    }
+
+    /** Operator words a line name drops on a sign ("JR Yamanote Line" reads "Yamanote Line"). Kept to
+     *  the three the Tokyo feeds put in front of every line; "Odakyu Odawara Line" stays whole. */
+    private val OPERATOR_PREFIX = Regex("""^(JR|Toei|Tokyo Metro)\s+""")
+
+    /**
+     * The name a rail line goes by ("Yamanote Line") when the feed gives one beside a short CODE
+     * ("JY"). Only for metro and train routes whose short name is not a plain number: a numbered route
+     * ("201") is already its name and its long name ("Downtown/Airport Station") is a destination
+     * list, which no sign prints beside it. Null when there is nothing to show.
+     */
+    internal fun lineNameOf(code: String?, longName: String?, agencyName: String?, mode: String?): String? {
+        if (code.isNullOrBlank() || code.all { it.isDigit() }) return null
+        val kind = mode?.let { kindOf(it) }
+        if (kind != Kind.METRO && kind != Kind.TRAIN) return null
+        var name = latinTail(longName ?: return null).trim().takeIf { it.isNotEmpty() } ?: return null
+        // Drop the operator only when it is the feed's own operator, and never leave one word.
+        val agency = agencyName?.let { latinTail(it) }.orEmpty()
+        OPERATOR_PREFIX.find(name)?.let { m ->
+            val prefix = m.groupValues[1]
+            val rest = name.substring(m.value.length).trim()
+            if (agency.startsWith(prefix) && rest.contains(' ')) name = rest
+        }
+        // A name that only repeats the code ("Victoria" / "Victoria") would print the same pill twice .
+        if (plainName(name) == plainName(code)) return null
+        return name
+    }
+
+    private val LINE_COLOR_WORD = Regex("""^(?:[A-Za-z]{2,5}\s+)?(Red|Blue|Green|Orange|Yellow|Purple)\s+Line\b""", RegexOption.IGNORE_CASE)
+    private val LINE_COLORS = mapOf(
+        "red" to ("#F20000" to "#FFFFFF"), "blue" to ("#236191" to "#FFFFFF"), "green" to ("#1E8E3E" to "#FFFFFF"),
+        "orange" to ("#E8710A" to "#FFFFFF"), "yellow" to ("#F9AB00" to "#202124"), "purple" to ("#7B1FA2" to "#FFFFFF"),
+    )
+
+    /**
+     * A feed that publishes no route color (some light-rail lines) still names its lines by one ("Blue Line -
+     * Downtown - Airport Light Rail"), and its badge is painted in that color. (fill, text) for
+     * a long name that opens with a color word and "Line" (an operator word may precede: "MAX Red Line"),
+     * null otherwise.
+     */
+    internal fun namedLineColor(longName: String?): Pair<String, String>? {
+        val word = LINE_COLOR_WORD.find(longName.orEmpty().trim())?.groupValues?.get(1) ?: return null
+        return LINE_COLORS[word.lowercase(Locale.ROOT)]
+    }
+
+    data class Headsign(val destination: String?, val serviceType: String?)
+
+    private val HEADSIGN_PAREN = Regex("""^\s*[(（【]([^)）】]*)[)）】]\s*(.*)$""")
+    private val DIRECTION_WORD = Regex("""loop|clockwise|inner|outer""", RegexOption.IGNORE_CASE)
+
+    /**
+     * "(Local) Tsudanuma" -> destination "Tsudanuma", service type "Local"; "(Outer Loop) Ikebukuro"
+     * -> destination "Ikebukuro (Outer Loop)" (a loop's direction is part of where it goes);
+     * "Inner Loop" -> destination "Inner Loop". The bilingual form ("(普通 Local) 津田沼 Tsudanuma")
+     * keeps its English halves. A plain headsign ("Fairground") is its own destination.
+     */
+    internal fun splitHeadsign(headsign: String?): Headsign {
+        val h = headsign?.trim().orEmpty()
+        if (h.isEmpty()) return Headsign(null, null)
+        val m = HEADSIGN_PAREN.matchEntire(h) ?: return Headsign(latinTail(h).takeIf { it.isNotEmpty() }, null)
+        val type = latinTail(m.groupValues[1]).takeIf { it.isNotEmpty() }
+        val dest = latinTail(m.groupValues[2]).takeIf { it.isNotEmpty() }
+        return when {
+            type != null && DIRECTION_WORD.containsMatchIn(type) -> Headsign(if (dest != null) "$dest ($type)" else type, null)
+            else -> Headsign(dest ?: type, if (dest != null) type else null)
+        }
     }
 
     // --- trip stop sequence (the "Stops" timeline) -------------------------------------------------

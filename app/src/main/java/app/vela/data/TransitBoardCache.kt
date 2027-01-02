@@ -86,11 +86,14 @@ class TransitBoardCache(private val context: Context) {
                     .put("mode", l.mode.name)
                     .putOpt("headsign", l.headsign)
                     .putOpt("color", l.colorHex)
-                    .putOpt("textColor", l.textColorHex)
                     .putOpt("headway", l.headwayText)
+                    .putOpt("textColor", l.textColorHex)
+                    .putOpt("lineName", l.lineName)
+                    .putOpt("dest", l.destination)
+                    .putOpt("svc", l.serviceType)
                     .put("upcoming", JSONArray().apply {
                         l.upcoming.forEach { d ->
-                            put(JSONObject().putOpt("clock", d.clockText).putOpt("epoch", d.epochSec).put("rt", d.realtime).putOpt("trip", d.tripId))
+                            put(JSONObject().putOpt("clock", d.clockText).putOpt("epoch", d.epochSec).put("rt", d.realtime).putOpt("trip", d.tripId).putOpt("plat", d.platform).putOpt("delay", d.delayMin))
                         }
                     }))
             }
@@ -110,6 +113,8 @@ class TransitBoardCache(private val context: Context) {
                     epochSec = if (d.has("epoch")) d.getLong("epoch") else null,
                     realtime = d.optBoolean("rt"),
                     tripId = d.optString("trip").takeIf { d.has("trip") },
+                    platform = d.optString("plat").takeIf { d.has("plat") },
+                    delayMin = if (d.has("delay")) d.getInt("delay") else null,
                 ))
             }
             lines.add(StopDepartureLine(
@@ -117,9 +122,12 @@ class TransitBoardCache(private val context: Context) {
                 mode = runCatching { TransitMode.valueOf(l.optString("mode")) }.getOrDefault(TransitMode.GENERIC),
                 headsign = l.optString("headsign").takeIf { l.has("headsign") },
                 colorHex = l.optString("color").takeIf { l.has("color") },
-                textColorHex = l.optString("textColor").takeIf { l.has("textColor") },
                 headwayText = l.optString("headway").takeIf { l.has("headway") },
                 upcoming = ups,
+                textColorHex = l.optString("textColor").takeIf { l.has("textColor") },
+                lineName = l.optString("lineName").takeIf { l.has("lineName") },
+                destination = l.optString("dest").takeIf { l.has("dest") },
+                serviceType = l.optString("svc").takeIf { l.has("svc") },
             ))
         }
         return StopDepartures(stationName = o.optString("station").takeIf { o.has("station") }, lines = lines)

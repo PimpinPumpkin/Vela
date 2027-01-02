@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<places>
+  <place place_id="7784">
+    <gas_price type="regular">23.99</gas_price>
+    <gas_price type="premium">28.99</gas_price>
+  </place>
+  <place place_id="8204">
+    <gas_price type="regular">23.99</gas_price>
+    <gas_price type="premium">28.99</gas_price>
+  </place>
+  <place place_id="28378">
+    <gas_price type="regular">23.99</gas_price>
+    <gas_price type="premium">28.99</gas_price>
+  </place>
+  <place place_id="11502">
+    <gas_price type="regular">23.99</gas_price>
+    <gas_price type="premium">29.19</gas_price>
+  </place>
+</places>

@@ -346,6 +346,17 @@ Wikidata. Transit boards come from Transitous and the agencies' own GTFS feeds. 
 prices come from the UK government's Fuel Finder, through
 [matthewgall/fuelfinder-archive](https://github.com/matthewgall/fuelfinder-archive), and
 contain public sector information licensed under the Open Government Licence v3.0.
+Fuel prices in Portugal come from the Direção-Geral de Energia e Geologia. Waits at theme parks
+are powered by [ThemeParks.wiki](https://themeparks.wiki/) and
+[Queue-Times.com](https://queue-times.com/). Free parking spaces come from
+[MobiData BW](https://www.mobidata-bw.de/) (Datenlizenz Deutschland, attribution 2.0), from the
+Transport Department of Hong Kong through [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions),
+and from data.gov.sg, made available under the terms of the
+[Singapore Open Data Licence version 1.0](https://data.gov.sg/open-data-licence).
+Live departures come from Transport for London (powered by TfL Open Data, contains OS data © Crown
+copyright), [Trafiklab.se](https://www.trafiklab.se) for SL, Wiener Linien (CC BY 4.0), iRail,
+opentransportdata.swiss through transport.opendata.ch, Singapore's LTA through busrouter.sg, KMB and MTR
+through [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), and Amtraker.
 Highway 407 ETR's toll rates come from its published rate chart, the A-25 and A-30 bridges' from
 their operators' published rate grids, and the roads' lines from OpenStreetMap. Satellite imagery
 is Esri World Imagery, with Google imagery where Esri has none at close zoom.

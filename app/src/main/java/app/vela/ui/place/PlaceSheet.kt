@@ -154,12 +154,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // D-pad-only operation (docs/dpad.md) — one import block so upstream merges stay clean.
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -327,6 +329,8 @@ fun PlaceSheet(
     // Bumped by MapScreen when the user grabs the map — the sheet glides down to its minimized
     // card so the map is unobstructed (Google's behavior). 0 = never.
     minimizeTick: Int = 0,
+    /** What of [place] another site gave, by field ([app.vela.data.OtherSiteInfo]). */
+    otherSites: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -533,6 +537,7 @@ fun PlaceSheet(
     // scroll handler watches the body — when it's at the top, a downward drag first
     // collapses an expanded sheet, then dismisses it. Upward / mid-list drags scroll.
     val bodyScroll = rememberScrollState()
+    OtherSitesWait(bodyScroll)
     // The open tab, and where its in-flow tab row sits, for the pinned copy.
     var placeTab by remember(place.id, initialTab) { mutableStateOf(initialTab) }
     var tabKeys by remember(place.id) { mutableStateOf(listOf("Overview")) }
@@ -763,7 +768,7 @@ fun PlaceSheet(
             // nothing. Deliberately NOT keyed on the feature id - a place tapped on Vela's own
             // places layer carries no Google id until the details land, which is exactly the case
             // the slot is for.
-            val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving
+            val photosExpected = (detailsLoading && !place.category.isNullOrBlank()) || resolving || app.vela.data.OtherSiteInfo.holds(place.id, app.vela.core.source.SourceNeed.PHOTOS)
             if (onShowPhotos != null) {
                 FilledTonalButton(onClick = onShowPhotos, shape = CircleShape, modifier = Modifier.padding(bottom = 12.dp).dpadHighlight(CircleShape)) {
                     Icon(Sym.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -913,7 +918,7 @@ fun PlaceSheet(
             // because the fetch that would have brought a rating has already finished.
             if (resolving) {
                 SheetSkeleton(dim, listOf(128.dp), height = 16.dp, top = 10.dp)
-            } else if (place.rating == null && detailsLoading && !place.category.isNullOrBlank()) {
+            } else if (place.rating == null && (detailsLoading && !place.category.isNullOrBlank() || app.vela.data.OtherSiteInfo.holds(place.id, app.vela.core.source.SourceNeed.RATING))) {
                 Spacer(Modifier.height(RATING_ROW_DP.dp))
             }
             if (place.rating != null && !resolving) {
@@ -931,6 +936,7 @@ fun PlaceSheet(
                     }
                 }
             }
+            OtherSiteCredits(otherSites, dim)
             app.vela.ui.SheetFold(extrasComposed, extrasFraction) {
             if (detailsSkeleton) SheetSkeleton(dim, listOf(196.dp, 150.dp), top = 8.dp)
             else Column(detailsReveal) {
@@ -1016,10 +1022,15 @@ fun PlaceSheet(
             // over a real closure.
             // Ticks each minute so a sheet left open crosses an open/close boundary instead of showing
             // "Open · Closes 9 PM" forever after 9 PM (the fallback is only used when Google sent no status).
-            val nowMinute by produceState(initialValue = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()) {
+            val nowMinute by produceState(
+                initialValue = app.vela.ui.DemoClock.now() ?: app.vela.core.util.PlaceZones.localClock(place, java.time.LocalDateTime.now()),
+                place.id, place.featureId, app.vela.core.util.PlaceZones.zoneFor(place),
+            ) {
+                // The place's own clock: its hours are written in it. Off the main thread, because a place no reply
+                // described is looked up in the country outlines, a file read the first time.
                 while (true) {
+                    value = app.vela.ui.DemoClock.now() ?: withContext(Dispatchers.IO) { app.vela.core.util.PlaceZones.localNow(place) }
                     kotlinx.coroutines.delay(60_000)
-                    value = app.vela.ui.DemoClock.now() ?: java.time.LocalDateTime.now()
                 }
             }
             val computedStatus = remember(place.hours, nowMinute) {
@@ -1152,6 +1163,7 @@ fun PlaceSheet(
             // body and then jumping when the listing lands (user 2026-09-22).
             if (bodySkeleton) SheetSkeleton(dim, listOf(260.dp, 220.dp, 240.dp, 180.dp), gap = 18.dp, top = 18.dp)
             else Column(bodyReveal) {
+            ParkingNearbyRow(place, dark)
             // Live departure board for a transit stop, FIRST in the body (user 2026-07-13: the schedule
             // is what you open a stop for - Google leads with it too). Renders nothing for non-transit
             // places, so the unconditional position is safe.
@@ -1219,15 +1231,20 @@ fun PlaceSheet(
             }
                 },
             ) {
-            StopDepartureBoard(stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
+            StopDepartureBoard(place, stopDepartures, stopDeparturesLoading, ink, dim, dark, onTapRoute, stopDeparturesCachedAt)
             // A bike-share station: its free bikes and docks (SPEC 8, Bike-share stations).
             place.bikeShare?.let { BikeShareLine(it, ink, dim) }
+            RideWaitsCard(place, ink, dim, dark)
+            CrowdCard(place, ink, dim)
             // Gas stations: the fuel price, bold, first in the body like Google's gas prices card
             // ("$5.34/Regular" from Google, "172.9p/E10 · 199.9p/B7" in the UK). Below the action
             // pills, so a price that lands after the sheet opened moves nothing above them. A UK
             // price says how old its station's report is (SPEC 5.8); Google's carry no time.
             place.fuelPrice?.let { fp ->
-                val age = place.fuelPriceAt?.let { at ->
+                val source = place.fuelSource
+                val context = LocalContext.current
+                // A price with a named source has the time of its report in full.
+                val age = if (source != null) place.fuelPriceAt?.let { stringResource(R.string.place_fuel_source_at, source, app.vela.ui.formatDateTime(context, it * 1000, withYear = false)) } ?: source else place.fuelPriceAt?.let { at ->
                     val days = app.vela.core.data.FuelGb.daysAgo(at, System.currentTimeMillis() / 1000, java.time.ZoneId.systemDefault())
                     when (days) {
                         0 -> stringResource(R.string.place_fuel_updated_today)
@@ -2547,20 +2564,6 @@ fun TransitNavSheet(
     }
 }
 
-/** "Departing" / "in 7 min" from a departure epoch, or null when there's nothing useful to
- *  show - no epoch, already gone (>1 min past), or too far out (>90 min, where the printed
- *  departure time carries it). Mirrors Google's leading countdown on the transit board. */
-/** Short localized weekday ("Mon") when the departure falls on a DIFFERENT local calendar day than
- *  now - a night board's after-midnight tail ("11:48 PM" then "5:48 AM") otherwise reads as if the
- *  morning runs were still today (user 2026-07-13, matching Google's day marking). Null = today.
- *  SimpleDateFormat("EEE") localizes the weekday for free - no strings.xml entries needed. */
-private fun departureDayLabel(depEpochSec: Long?, nowSec: Long): String? {
-    val dep = depEpochSec ?: return null
-    val dayKey = java.text.SimpleDateFormat("yyyyDDD", java.util.Locale.US)
-    if (dayKey.format(java.util.Date(dep * 1000)) == dayKey.format(java.util.Date(nowSec * 1000))) return null
-    return java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(dep * 1000))
-}
-
 @Composable
 private fun departsInLabel(depEpochSec: Long?, nowSec: Long): String? {
     val dep = depEpochSec ?: return null
@@ -2863,173 +2866,6 @@ private fun StopLine(stop: TransitStopTime, ink: Color, dim: Color, emphasize: B
     }
 }
 
-/** A transit stop's live departure board - Google's "See departure board" for the station,
- *  keyless from the place page. Each line/direction shows its next departures with a countdown
- *  on the soonest (green + a Live dot when Google has a real-time fix) and the running frequency. */
-@Composable
-private fun StopDepartureBoard(
-    d: app.vela.core.model.StopDepartures?,
-    loading: Boolean,
-    ink: Color,
-    dim: Color,
-    dark: Boolean,
-    onTapRoute: (app.vela.core.model.StopDepartureLine) -> Unit = {},
-    cachedAt: Long? = null,
-) {
-    if (d == null && !loading) return
-    Spacer(Modifier.height(14.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Sym.DirectionsTransit, contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.place_departures), style = MaterialTheme.typography.titleSmall, color = ink)
-    }
-    // The offline copy says WHEN it was seen: the routes and colors are still right, the times
-    // are whatever they were then.
-    if (d != null && cachedAt != null) {
-        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(cachedAt).toString()
-        Text(
-            stringResource(R.string.place_transit_cached, ago),
-            style = MaterialTheme.typography.bodySmall,
-            color = dim,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-    if (d == null) {
-        Row(
-            Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.place_finding_transit), style = MaterialTheme.typography.bodyMedium, color = dim)
-        }
-        return
-    }
-    val nowSec by produceState(initialValue = app.vela.ui.DemoClock.nowSec()) {
-        while (true) { delay(30_000L); value = app.vela.ui.DemoClock.nowSec() }
-    }
-    // Google-style clean list: plain tappable rows separated by hairline dividers (no per-row
-    // chevron - the row itself opens the route, and its Material ripple is the affordance).
-    Column(Modifier.padding(top = 6.dp)) {
-        val lines = d.lines.take(24)
-        lines.forEachIndexed { i, line ->
-            DepartureLineRow(line, nowSec, ink, dim, onTapRoute)
-            if (i < lines.lastIndex) {
-                HorizontalDivider(
-                    color = SheetPalette.row(dark),
-                    thickness = 0.5.dp,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DepartureLineRow(
-    line: app.vela.core.model.StopDepartureLine,
-    nowSec: Long,
-    ink: Color,
-    dim: Color,
-    onTapRoute: (app.vela.core.model.StopDepartureLine) -> Unit = {},
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .dpadHighlight(RoundedCornerShape(10.dp))
-            .clickable { onTapRoute(line) }
-            .padding(vertical = 10.dp, horizontal = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (line.label != null) {
-                LinePill(TransitLine(name = line.label!!, mode = line.mode, colorHex = line.colorHex, textColorHex = line.textColorHex))
-            } else {
-                Icon(modeIcon(line.mode), contentDescription = null, tint = dim, modifier = Modifier.size(18.dp))
-            }
-            line.headsign?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, modifier = Modifier.weight(1f))
-            } ?: Spacer(Modifier.weight(1f))
-            line.headwayText?.let {
-                Text(stringResource(R.string.place_every, it), style = MaterialTheme.typography.labelMedium, color = dim)
-            }
-            // Explicit "Stops ›" action: the bare row ripple wasn't discoverable enough as "tap to see
-            // where this route goes" (user 2026-07-13, overruling the earlier chevron removal).
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.place_transit_view_stops),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Icon(
-                    Sym.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        if (line.upcoming.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val next = line.upcoming.first()
-                val live = next.realtime
-                val countdown = departsInLabel(next.epochSec, nowSec)
-                Text(
-                    next.clockText.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (live) SheetPalette.TrafficGreen else ink,
-                )
-                countdown?.let {
-                    Text(
-                        "· $it",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (live) SheetPalette.TrafficGreen else dim,
-                    )
-                }
-                departureDayLabel(next.epochSec, nowSec)?.let {
-                    Text("· $it", style = MaterialTheme.typography.bodyMedium, color = dim)
-                }
-                if (live) Box(Modifier.size(6.dp).clip(CircleShape).background(SheetPalette.TrafficGreen))
-            }
-            // The rest of the upcoming departures as a VERTICAL LIST — one per line, each with its own
-            // countdown/day marker. Capped at a handful with an "N more" expander: an agency can embed 25+
-            // times, and the full wall scrolled the route pill + headsign clean out of view, which read as
-            // "the bus number is missing" (user 2026-07-13). Expanding shows everything.
-            val rest = line.upcoming.drop(1)
-            if (rest.isNotEmpty()) {
-                var showAll by remember(line.label, line.headsign) { mutableStateOf(false) }
-                val shown = if (showAll) rest else rest.take(5)
-                Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    shown.forEach { dep ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(dep.clockText.orEmpty(), style = MaterialTheme.typography.bodySmall, color = dim)
-                            departsInLabel(dep.epochSec, nowSec)?.let {
-                                Text("· $it", style = MaterialTheme.typography.bodySmall, color = dim)
-                            }
-                            departureDayLabel(dep.epochSec, nowSec)?.let {
-                                Text("· $it", style = MaterialTheme.typography.bodySmall, color = dim)
-                            }
-                        }
-                    }
-                    if (!showAll && rest.size > 5) {
-                        Text(
-                            stringResource(R.string.place_transit_more_times, rest.size - 5),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .dpadHighlight(RoundedCornerShape(6.dp))
-                                .clickable { showAll = true }
-                                .padding(vertical = 4.dp, horizontal = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 /**
  * The tap-through stop timeline for one route off the departure board. Reuses the proven
  * transit-itinerary parser: [MapViewModel.openRouteDetail] runs a keyless directions query
@@ -3233,7 +3069,7 @@ private fun RouteStopRow(
     }
 }
 
-private fun modeIcon(mode: TransitMode) = when (mode) {
+internal fun modeIcon(mode: TransitMode) = when (mode) {
     TransitMode.BUS -> Sym.DirectionsBus
     TransitMode.SUBWAY -> Sym.DirectionsSubway
     TransitMode.TRAIN -> Sym.Train
@@ -3530,7 +3366,7 @@ private fun transitModeIcon(mode: TransitMode) = when (mode) {
 }
 
 /** Parse a CSS hex color ("#rrggbb" / "#rgb"); null if absent/malformed. */
-private fun parseHexColor(hex: String?): Color? {
+internal fun parseHexColor(hex: String?): Color? {
     val h = hex?.trim()?.removePrefix("#") ?: return null
     return runCatching {
         when (h.length) {
@@ -4178,7 +4014,10 @@ private fun PlaceTabs(
                     val minVisiblePx = with(density) { 24.dp.toPx() }
                     androidx.compose.foundation.layout.Box(
                         Modifier.onGloballyPositioned { c ->
-                            if (c.isAttached && c.boundsInWindow().height > minVisiblePx) onNeedReviews()
+                            if (c.isAttached && c.boundsInWindow().height > minVisiblePx) {
+                                onNeedReviews()
+                                app.vela.data.OtherSiteInfo.reviewsReached(place.id)
+                            }
                         },
                     ) {
                     if (onShowReviews != null) {
@@ -4341,6 +4180,7 @@ private fun ReviewsTab(
     onMoreReviews: (() -> Unit)? = null,
     moreLoading: Boolean = false,
 ) {
+    val otherRating = app.vela.data.OtherSiteInfo.rates(place)
     // Search within the loaded reviews (author or text, case-insensitive). Resets per place.
     var reviewQuery by remember(place.id) { mutableStateOf("") }
     // The local search hides behind a magnifier beside the All-reviews pill — a full text field
@@ -4485,7 +4325,8 @@ private fun ReviewsTab(
             // The count says this place HAS reviews but we have none — the RPC flaked (it's
             // intermittent), so this is a load FAILURE, not a review-less place. Say so and
             // let the user retry instead of lying with "No reviews available."
-            reviews.isEmpty() && (place.reviewCount ?: 0) > 0 -> Row(
+            // Not when the count is another site's: there is no list of Google's to load then.
+            reviews.isEmpty() && (place.reviewCount ?: 0) > 0 && !otherRating -> Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).dpadHighlight(RoundedCornerShape(8.dp)).clickable { onRetry() }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -4493,6 +4334,7 @@ private fun ReviewsTab(
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.place_reviews_load_failed), style = MaterialTheme.typography.bodyMedium, color = dim)
             }
+            reviews.isEmpty() && app.vela.data.OtherSiteInfo.of(place.id)?.reviews.orEmpty().isNotEmpty() -> {}
             reviews.isEmpty() -> Text(stringResource(R.string.place_no_reviews), style = MaterialTheme.typography.bodyMedium, color = dim)
             else -> {
                 // Reaches here DURING loading too — partials stream in and render under the
@@ -4551,6 +4393,7 @@ private fun ReviewsTab(
                 }
             }
         }
+        OtherSiteReviews(place.id, ink) { ReviewRow(it, ink, dim, onPhotoTap) }
     }
 }
 
@@ -4594,7 +4437,7 @@ private fun ReviewRow(review: Review, ink: Color, dim: Color, onPhotoTap: (List<
             Column(Modifier.weight(1f)) {
                 Text(emphasize(review.author, query), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RatingStars(review.rating.toDouble(), starSize = 12.dp)
+                    if (review.rating > 0) RatingStars(review.rating.toDouble(), starSize = 12.dp)
                     review.relativeTime?.let {
                         Spacer(Modifier.width(6.dp))
                         Text(it, style = MaterialTheme.typography.bodySmall, color = dim)
