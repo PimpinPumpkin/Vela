@@ -347,9 +347,6 @@ Small items, one pull request each.
   restored, and it ran at about 0.4x realtime when last bundled, so measure first.
 - Explore: a sheet of nearby restaurants and things to do from the bare map. Events have no
   keyless source.
-- Timed speed limits from a downloaded region. The hosted tiles apply `maxspeed:conditional`;
-  the obf path reads OsmAnd's plain limit, so a downloaded region shows 100 where the tiles show
-  130 at night. Needs the obf bake to keep the tag and `currentRoadLimit` to read it.
 
 ### Built, switched off
 
@@ -1233,8 +1230,8 @@ Each says what a check would look at. Take one off the list when it has been see
 - "Warn before a route with tolls" (#909, `TollWarning`), off by default, seen on an emulator: the
   question on a phone, with the classic chooser, "Don't ask again", a link set to start a drive,
   and D-pad focus in the dialog.
-- Timed speed limits (#728): the hosted tiles carry `maxspeed:conditional` since the October
-  bake; the 130 at night on a Dutch motorway has not been seen on a phone.
+- Timed speed limits (#728). Check a Dutch motorway's 130 km/h night limit and a school zone's
+  hours on a phone, using the hosted tiles and a downloaded region.
 - The project's links from one place (`VelaLinks`, SPEC 11.4): no `links` push yet, so a move has
   not been rehearsed.
 - The remote limits of the open services (SPEC 11, Community services): no bundle sets any yet.

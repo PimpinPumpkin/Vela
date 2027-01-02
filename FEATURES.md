@@ -286,8 +286,8 @@ What Vela Maps does today, one line per feature. How each one works is in [SPEC.
   is set to the US, and the red ring elsewhere, in mph in the UK. "Show speed and speed limit"
   hides them. "Show upcoming speed limit changes" shows the next limit on your route and how far
   ahead it starts (looking 100 m to 1 km ahead), on the phone and the car screen.
-- Timed limits follow the clock, such as 100 by day and 130 at night on Dutch motorways. Online
-  only for now.
+- Timed limits follow the phone's clock online and in downloads that include the tags. Examples
+  include school-zone hours, winter limits, and 130 km/h at night on Dutch motorways.
 - "Road ahead bar" (off by default) is a strip with the traffic, lights, stop signs, crossings and
   cameras still ahead. Once on, it stays up for the whole drive; "Hide when nothing is ahead"
   hides it while the next 5 km have none of them. "Road ahead bar on the car screen" (off by

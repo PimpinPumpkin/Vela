@@ -5450,11 +5450,15 @@ ends shows as dropped map frames (33 against 57 fps on a 117 km demo drive from 
   navigating or in Driving mode, and the map reads the limit under the car every 2.5 s in Driving
   mode too, parked included. A recorded-trip replay mounts no streamed archive and keeps no
   streamed limit. Mounted as an invisible layer, every tile the tilted view covered was requested.
-- The streamed archive carries `maxspeed:conditional`. `OsmMaxspeed.conditionalKmh` applies its
-  time rules at the phone's local time on every lookup: hour ranges, past midnight included,
-  optionally after weekdays. The last rule in force wins. Weather, weight, date ranges and a rule
-  with a quoted comment are never in force, so the plain `maxspeed` shows. The obf path reads
-  OsmAnd's plain limit and does not apply them.
+- The streamed and obf lookups apply `maxspeed:conditional` at the phone's local time. The parser
+  supports hours (including overnight), weekdays, and recurring seasons such as `Nov-Mar` or
+  `Aug 15-Jun 15`. The last matching schedule part controls whether a rule is active, including
+  exceptions like `Su off`. Every condition joined by `AND` must hold. The last active speed rule
+  wins. Holiday-only parts such as `PH off` are skipped, so school-zone hours still apply on
+  holidays. Rules that depend on weather, weight, flashing lights, sunset, specific years, or
+  quoted comments are skipped. The plain speed applies when no supported rule is active or the
+  file lacks the tag. Directional conditional tags are unsupported. All `limitSpans` on an obf
+  route use the same local time from route construction.
 - Whether a downloaded region answers the limit is decided by its boundary
   (`RoadLimit.holdsRoads`, the phone's `limitsOnPhone` and the car's sign), not the engine's box. Dial `debug.vela.tune.streamLimits 1` reads the streamed limits over a
   downloaded region too.
