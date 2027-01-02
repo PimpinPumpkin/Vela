@@ -332,9 +332,10 @@ With no internet a streamed style cannot load. A snapshot fails whole when any t
 or icon sheet fails to load, and a failed snapshot draws nothing, so the car screen goes black;
 the live map shows only the tiles it already holds. With a downloaded basemap the car map draws
 the downloaded files instead, as the phone map does. Before it loads a style, the renderer asks
-whether the network has reached the internet (a car Wi-Fi with no data counts as offline, as on
-the phone) and, if not, which downloaded file the view is in, by the phone's own offline pick
-(`planStyle`). The live map and the snapshots load the same plan. The style is the phone's
+whether the network has reached the internet (a car Wi-Fi with no data, or a VPN with no
+underlying physical network, counts as offline, as on the phone) and, if not, which downloaded
+file the view is in, by the phone's own offline pick (`planStyle`). The live map and the snapshots
+load the same plan. The style is the phone's
 offline style with the car layers added, then rewritten so that it needs nothing from the
 network: fonts and icons from the files the phone uses offline, Natural Earth's relief and the
 traffic raster dropped, and the vector tiles from an address no network serves, which the phone's
